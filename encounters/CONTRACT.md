@@ -87,8 +87,9 @@ names or anything else from the session.
   (`.<source>.<instance>.json.tmp-<random>`), then rename it over the final name: `rename(2)` on macOS,
   `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` on Windows. Delete with `unlink(2)` or
   `DeleteFileW`. On Windows a rename over a file that a reader has open may fail (error 5); a delete may fail
-  (error 32) if something opened the file without sharing delete. Retry briefly within the time budget below. If it still fails, delete the temporary file and give up: the previous
-  complete snapshot stays, and its TTL cleans it up.
+  (error 32) if something opened the file without sharing delete. Retry briefly within the time budget below.
+  If it still fails, delete the temporary file and give up: the previous complete snapshot stays, and its TTL
+  cleans it up.
 - **Ownership under a lock.** Hook processes for the same instance can overlap, so every decision is made and
   carried out while holding an exclusive lock on `signal-locks/<source>.lock`, one permanent file per source
   (`flock(2)` on macOS, `LockFileEx` on Windows), taken with short retries inside the time budget. Without the
@@ -150,9 +151,9 @@ Each file in `replays/` is a timed sequence of directory changes with the expect
 ```
 
 - `at` is seconds after `start`; the reader's clock reads `start + at`. Steps run in order.
-- `write` creates or atomically replaces a file and sets its modification time to `start + at`. Its body is `snapshot` (a JSON value, written compactly) or
-  `text` (written verbatim, for malformed files). `remove` deletes a file. `restartReader: true` discards all
-  reader and trigger state, as after an app restart.
+- `write` creates or atomically replaces a file and sets its modification time to `start + at`. Its body is
+  `snapshot` (a JSON value, written compactly) or `text` (written verbatim, for malformed files). `remove`
+  deletes a file. `restartReader: true` discards all reader and trigger state, as after an app restart.
 - The runner makes one reader pass after every step, at that step's time, with nothing in between.
 - `expect.valid` is the sorted list of valid file names. `expect.guest` is `"absent"`, `"present"` or `"lingering"`
   (3.2), using the replay's `lingerSeconds`.
@@ -333,8 +334,9 @@ To be settled by measurement, mostly in Step 1, and written back here:
   only `session_id`. `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop` carry `session_id` and
   `turn_id`, both lowercase UUIDs; `turn_id` serves as `turn`. `Stop` fires when a turn ends with the chat still
   open, with the same ids as its start, and no `SessionEnd` came with it. One `SessionEnd` carrying only
-  `session_id` arrived about 60 seconds after a `Stop`; what triggered it is not known yet. Two overlapping chats kept separate ids. Still
-  to measure: approval requests and resuming, interrupting, force quit, and reopening a chat.
+  `session_id` arrived about 60 seconds after a `Stop`; what triggered it is not known yet. Two overlapping
+  chats kept separate ids. Still to measure: approval requests and resuming, interrupting, force quit, and
+  reopening a chat.
 - **`ttlSeconds` default**: from the longest silent gaps seen during long thinking and long approval waits, and how
   long a force-quit file may linger.
 - **`waiting`**: which waits each adapter can really tell apart. v0.3 treats `waiting` like `working`.
