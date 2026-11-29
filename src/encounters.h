@@ -3,6 +3,7 @@
 #include "animation.h"
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <random>
@@ -15,10 +16,15 @@ namespace encounters {
 
 using Clock = cat::Animation::Clock;
 using WallClock = std::chrono::system_clock;
-using HuntLevel = cat::Animation::GuestHuntLevel;
-
 enum class WorkState { Working, Waiting };
 enum class Presence { Absent, Present, Lingering };
+enum class GuestRequest { Doze, Peek, AttendZero, AttendOne, AttendTwo };
+
+struct CatResponse {
+    bool looking = false;
+    bool attentionOnGuest = false;
+    bool bracedAtGuest = false;
+};
 
 struct Snapshot {
     std::wstring name;
@@ -26,16 +32,25 @@ struct Snapshot {
     WorkState state;
 };
 
+struct SecondsRange { float minimum = 0; float maximum = 0; };
+
 struct Scene {
     std::vector<std::wstring> sources;
     std::vector<WorkState> states;
     std::chrono::duration<double> linger{};
     float farDistance = 0;
     float nearDistance = 0;
-    float waitMin = 0;
-    float waitMax = 0;
+    SecondsRange wait;
+    SecondsRange step;
+    SecondsRange pause;
+    SecondsRange dash;
+    SecondsRange peekEvery;
+    SecondsRange peek;
     float approachSpeed = 0;
+    float dashChance = 0;
+    float dashSpeed = 0;
     float retreatSpeed = 0;
+    float stare = 0;
     float react = 0;
     float settle = 0;
     float resume = 0;
@@ -78,33 +93,54 @@ struct GuestFrame {
     float leftExtent = 0;
     float gait = 0;
     float opacity = 0;
-    std::optional<HuntLevel> request;
+    float blink = 0;
+    std::optional<GuestRequest> request;
 
     bool SameDrawing(const GuestFrame& other) const;
     Gdiplus::PointF Target() const;
+    void ApplyRequest(cat::Animation& animation) const;
 };
 
 class Choreography {
 public:
+    explicit Choreography(std::uint32_t seed = std::random_device{}());
     GuestFrame Advance(const Scene& scene, Presence presence, std::optional<float> room, bool reduceMotion,
-                       bool attentionOnGuest, bool bracedAtGuest, float elapsed);
+                       CatResponse cat, float elapsed);
 
 private:
-    enum class Phase { Hidden, Enter, Wait, Approach, Near, Retreat, Settle, Leave };
-    void EnterPhase(Phase phase, float delay = 0);
+    enum class Phase { Hidden, Enter, Wait, Sneak, Near, RunHome, Watch, Leave };
+    float Draw(SecondsRange range);
     void BeginWait(const Scene& scene);
+    void BeginStep(const Scene& scene);
+    void Sneak(const Scene& scene, bool atEase, float elapsed);
+    void WatchAtNear(const Scene& scene, CatResponse cat, float elapsed);
+    void RunHome(const Scene& scene, float destination, float elapsed);
     void MoveTowards(float destination, float speed, float dt);
-    std::optional<HuntLevel> Request() const;
+    std::optional<GuestRequest> Request() const;
+    float Blink(bool canBlink, float elapsed);
 
     Phase phase_ = Phase::Hidden;
-    bool attentionLost_ = false;
     bool stationary_ = false;
+    bool hadAttention_ = false;
+    bool returningAttention_ = false;
+    bool dashing_ = false;
     float distance_ = 0;
     float remaining_ = 0;
+    float entranceHold_ = 0;
+    float closedRemaining_ = 0;
+    float peekIn_ = 0;
+    float peekRemaining_ = 0;
+    float stepRemaining_ = 0;
+    float pauseRemaining_ = 0;
+    float stareRemaining_ = 0;
     float reactElapsed_ = 0;
     float resumeRemaining_ = 0;
+    float runSpeed_ = 0;
     float gait_ = 0;
-    std::mt19937 random_{std::random_device{}()};
+    float blinkIn_ = 0;
+    float blinkRemaining_ = 0;
+    std::mt19937 random_;
+    std::mt19937 blinkRandom_;
 };
 
 class Runtime {
@@ -112,7 +148,7 @@ public:
     void SetEnabled(bool enabled);
     void SetPaused(bool paused);
     GuestFrame Frame(Clock::time_point now, std::optional<float> room, bool reduceMotion,
-                     bool attentionOnGuest, bool bracedAtGuest);
+                     CatResponse cat);
 
 private:
     bool enabled_ = false;

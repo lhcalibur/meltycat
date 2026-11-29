@@ -39,7 +39,7 @@ constexpr auto trayFocusHandoff = std::chrono::milliseconds(500);
 Clock::duration PerchFrameInterval(const cat::Pose& pose, bool recentInput) {
     if (recentInput || pose.hunt > 0 || pose.brace > 0 || pose.chatter > 0 ||
         pose.squint > 0 || pose.petSymbolCount > 0 || pose.tailMotion > 0 ||
-        pose.dreamCount > 0 || pose.earTwitch > 0) {
+        pose.dreamCount > 0 || pose.earTwitch > 0 || (pose.alert == 0 && pose.eyeOpen > 0)) {
         return frameInterval;
     }
     return pose.alert > 0 ? frameInterval * 2 : frameInterval * 4;
@@ -495,9 +495,8 @@ struct App {
         encounters.SetPaused(displayOff || systemSuspended || sessionLocked);
         const auto room = hasPerch ? std::optional<float>(placement.GuestRoom()) : std::nullopt;
         const auto guest = encounters.Frame(now, room, enabled && hasPerch && ReduceMotion(),
-                                            animation.AttentionOnGuest(), animation.BracedAtGuest());
-        if (guest.request) animation.AttendGuest(guest.Target(), *guest.request);
-        else animation.ReleaseGuest();
+                                            {animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest()});
+        guest.ApplyRequest(animation);
 
         if (!hasPerch) {
             if (displayed) ShowWindow(overlay, SW_HIDE);
@@ -516,7 +515,7 @@ struct App {
         }
         const auto nextFrame = (presence.Settling() || arrival || !poofs.empty() || guest.visible) ? frameInterval
             : PerchFrameInterval(pose, inputTick && GetTickCount() - *inputTick < 800);
-        const bool resting = pose.alert == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 &&
+        const bool resting = pose.alert == 0 && pose.eyeOpen == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 &&
                              pose.earTwitch == 0 && pose.squint == 0 && pose.petSymbolCount == 0;
         const auto& skin = trayMenu.ActiveSkin();
         if (!arriving && resting && samePlacement && displayed->resting && displayed->skin == skin &&

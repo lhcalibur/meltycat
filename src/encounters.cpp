@@ -157,7 +157,7 @@ std::optional<Scene> ParseScene(std::string_view bytes) {
         const auto trigger = json.GetNamedObject(L"trigger");
         const auto signal = trigger.GetNamedObject(L"signal");
         const auto choreography = json.GetNamedObject(L"choreography");
-        if (choreography.GetNamedString(L"kind") != L"approach-retreat") return std::nullopt;
+        if (choreography.GetNamedString(L"kind") != L"sneak") return std::nullopt;
 
         Scene scene;
         for (const auto& entry : signal.GetNamedArray(L"sources")) {
@@ -171,24 +171,38 @@ std::optional<Scene> ParseScene(std::string_view bytes) {
             scene.states.push_back(*state);
         }
         if (scene.sources.empty() || scene.states.empty()) return std::nullopt;
-        const auto number = [](double value) {
-            if (!(value >= 0 && value <= std::numeric_limits<float>::max())) throw winrt::hresult_invalid_argument();
+        const auto number = [](double value, float minimum = 0.0f) {
+            if (!(value >= minimum && value <= std::numeric_limits<float>::max())) throw winrt::hresult_invalid_argument();
             return static_cast<float>(value);
+        };
+        const auto range = [&](std::wstring_view key, bool positive) {
+            const auto values = choreography.GetNamedArray(key);
+            if (values.Size() != 2) throw winrt::hresult_invalid_argument();
+            const SecondsRange result{number(values.GetNumberAt(0)), number(values.GetNumberAt(1))};
+            if (result.minimum > result.maximum || (positive && result.minimum == 0.0f)) {
+                throw winrt::hresult_invalid_argument();
+            }
+            return result;
         };
         scene.linger = std::chrono::duration<double>(number(trigger.GetNamedNumber(L"lingerSeconds")));
         scene.farDistance = number(choreography.GetNamedNumber(L"farDistance"));
-        scene.nearDistance = number(choreography.GetNamedNumber(L"nearDistance"));
+        scene.nearDistance = number(choreography.GetNamedNumber(L"nearDistance"), -crabWidth);
+        scene.wait = range(L"waitSeconds", false);
+        scene.step = range(L"stepSeconds", true);
+        scene.pause = range(L"pauseSeconds", true);
+        scene.dash = range(L"dashSeconds", true);
+        scene.peekEvery = range(L"peekEverySeconds", true);
+        scene.peek = range(L"peekSeconds", true);
         scene.approachSpeed = number(choreography.GetNamedNumber(L"approachSpeed"));
+        scene.dashChance = std::min(number(choreography.GetNamedNumber(L"dashChance")), 1.0f);
+        scene.dashSpeed = number(choreography.GetNamedNumber(L"dashSpeed"));
         scene.retreatSpeed = number(choreography.GetNamedNumber(L"retreatSpeed"));
+        scene.stare = number(choreography.GetNamedNumber(L"stareSeconds"));
         scene.react = number(choreography.GetNamedNumber(L"reactSeconds"));
         scene.settle = number(choreography.GetNamedNumber(L"settleSeconds"));
         scene.resume = number(choreography.GetNamedNumber(L"resumeSeconds"));
-        const auto wait = choreography.GetNamedArray(L"waitSeconds");
-        if (wait.Size() != 2) return std::nullopt;
-        scene.waitMin = number(wait.GetNumberAt(0));
-        scene.waitMax = number(wait.GetNumberAt(1));
-        if (scene.farDistance < scene.nearDistance || scene.waitMax < scene.waitMin ||
-            scene.approachSpeed <= 0 || scene.retreatSpeed <= 0) return std::nullopt;
+        if (scene.farDistance <= scene.nearDistance || scene.approachSpeed <= 0 ||
+            scene.retreatSpeed <= 0 || scene.dashSpeed <= 0) return std::nullopt;
         return scene;
     } catch (const winrt::hresult_error&) {
         return std::nullopt;
@@ -294,7 +308,7 @@ void Runtime::SetPaused(bool paused) {
 }
 
 GuestFrame Runtime::Frame(Clock::time_point now, std::optional<float> room, bool reduceMotion,
-                          bool attentionOnGuest, bool bracedAtGuest) {
+                          CatResponse cat) {
     if (!scene_ || paused_) return {};
     if (!nextRead_ || now >= *nextRead_) {
         trigger_.Update(*scene_, reader_->Read(WallClock::now()), now);
@@ -304,7 +318,7 @@ GuestFrame Runtime::Frame(Clock::time_point now, std::optional<float> room, bool
     const float elapsed = lastFrame_ && fits ? std::chrono::duration<float>(now - *lastFrame_).count() : 0;
     lastFrame_ = fits ? std::optional<Clock::time_point>(now) : std::nullopt;
     return choreography_->Advance(*scene_, trigger_.State(*scene_, now), room, reduceMotion,
-                                  attentionOnGuest, bracedAtGuest, std::min(elapsed, maxFrameSeconds));
+                                  cat, std::min(elapsed, maxFrameSeconds));
 }
 
 } // namespace encounters

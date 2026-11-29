@@ -54,15 +54,18 @@ void CheckGuestRequests(int& failures) {
           "a level-one request wakes the cat and presents hunt without a brace", failures);
 
     const Gdiplus::PointF movedGuest{12.0f, 63.0f};
-    driver.animation.AttendGuest(movedGuest, Level::LevelTwo);
+    driver.animation.AttendGuest(movedGuest, Level::LevelZero);
     pose = driver.Hold(100, 100);
-    Check(driver.animation.AttentionOnGuest() && !driver.animation.BracedAtGuest() &&
-          pose.brace > 0.0f && pose.brace < 1.0f && Near(pose.cursor.X, movedGuest.X) &&
-          Near(pose.cursor.Y, movedGuest.Y),
-          "the cat follows the updated target and does not report a partial brace", failures);
-    pose = driver.Hold(100, 50);
+    Check(driver.animation.AttentionOnGuest() && !driver.animation.BracedAtGuest() && pose.hunt == 0.0f &&
+          pose.brace == 0.0f && Near(pose.cursor.X, movedGuest.X) && Near(pose.cursor.Y, movedGuest.Y),
+          "level zero watches the updated target without hunting", failures);
+    driver.animation.AttendGuest(movedGuest, Level::LevelTwo);
+    pose = driver.Hold(100, 18);
+    Check(!driver.animation.BracedAtGuest() && pose.brace > 0.0f && pose.brace < 1.0f,
+          "the cat does not report a partial guest brace", failures);
+    pose = driver.Frame(100);
     Check(driver.animation.BracedAtGuest() && pose.brace == 1.0f && pose.chatter == 0.0f,
-          "the full level-two brace reports success for the guest", failures);
+          "the guest brace reaches full level two in 0.19 seconds", failures);
 
     driver.animation.ReleaseGuest();
     pose = driver.Hold(100, 60);
@@ -134,11 +137,65 @@ void CheckPettingAndSleep(int& failures) {
     Driver idle;
     idle.animation.AttendGuest(guest, Level::LevelOne);
     pose = idle.Hold(100, 2100);
-    Check(pose.alert == 1.0f, "a present guest keeps the cat visibly awake without input", failures);
+    Check(pose.alert == 1.0f, "an attend request keeps the cat visibly awake without input", failures);
     idle.animation.ReleaseGuest();
     pose = idle.Hold(100, 60);
     Check(pose.alert == 0.0f && pose.tailMotion > 0.9f,
           "release restores real idle and eases into the sleep animation", failures);
+}
+
+void CheckDozeAndPeek(int& failures) {
+    Driver driver;
+    driver.Frame(100);
+    driver.Frame(124);
+    driver.Hold(124, 30);
+    driver.animation.DozeForGuest(false);
+    auto pose = driver.Hold(124, 50);
+    Check(!driver.animation.CatLooking() && !driver.animation.AttentionOnGuest() &&
+          pose.alert == 0.0f && pose.pawTuckLeft == 0.0f && pose.pawTuckRight == 0.0f,
+          "doze closes the cat's eyes with both paws out", failures);
+    for (int i = 1; i <= 120; ++i) pose = driver.Frame(i % 2 ? 125 : 124);
+    Check(!driver.animation.CatLooking() && pose.alert == 0.0f && pose.hunt == 0.0f,
+          "ordinary cursor activity does not override a doze", failures);
+
+    const auto sleeping = pose;
+    driver.animation.DozeForGuest(true);
+    pose = driver.Hold(124, 24);
+    Check(driver.animation.CatLooking() && pose.eyeOpen > 0.0f && pose.eyeOpen < 0.6f,
+          "peek opens the eyes gradually while catLooking follows", failures);
+    pose = driver.Hold(124, 100);
+    Check(Near(pose.eyeOpen, 0.6f) && pose.alert == sleeping.alert && pose.swing == sleeping.swing &&
+          pose.tailMotion == sleeping.tailMotion && pose.tailWave == sleeping.tailWave &&
+          pose.cursor.X == sleeping.cursor.X && pose.cursor.Y == sleeping.cursor.Y &&
+          pose.earTwitch == 0.0f && pose.dreamCount == 0,
+          "an early peek freezes the sleeping pose including the still-active tail", failures);
+    driver.animation.DozeForGuest(false);
+    pose = driver.Hold(124, 30);
+    Check(driver.animation.CatLooking() && pose.eyeOpen > 0 && pose.eyeOpen < 0.6f && pose.swing == sleeping.swing,
+          "the body remains still while the peek closes", failures);
+    pose = driver.Hold(124, 50);
+    Check(!driver.animation.CatLooking() && pose.alert == 0.0f && pose.eyeOpen == 0.0f,
+          "the peek closes back into a doze", failures);
+
+    driver.animation.ReleaseGuest();
+    pose = driver.Hold(124, 30);
+    Check(driver.animation.CatLooking() && pose.alert == 1.0f,
+          "release restores real activity that accumulated under doze", failures);
+
+    Driver idle;
+    idle.Frame(100);
+    idle.Frame(124);
+    idle.Hold(124, 30);
+    idle.animation.DozeForGuest(false);
+    pose = idle.Hold(124, 1300);
+    Check(pose.tailMotion == 0.0f && pose.pawTuckLeft == 0.0f && pose.pawTuckRight == 0.0f,
+          "real idle does not restart the doze's visible nap", failures);
+    for (int i = 1; i <= 45; ++i) pose = idle.Frame(i % 2 ? 144 : 124);
+    Check(idle.animation.CatLooking() && pose.alert > 0.5f && pose.hunt > 0.0f,
+          "the existing shake overrides the sleeping presentation", failures);
+    pose = idle.Hold(144, 230);
+    Check(!idle.animation.CatLooking() && pose.alert == 0.0f,
+          "after the shake and cursor hold, the guest's doze applies again", failures);
 }
 
 } // namespace
@@ -148,5 +205,6 @@ int main() {
     CheckGuestRequests(failures);
     CheckPlayerHunt(failures);
     CheckPettingAndSleep(failures);
+    CheckDozeAndPeek(failures);
     return failures ? 1 : 0;
 }

@@ -11,23 +11,27 @@ namespace cat {
 class Animation {
 public:
     using Clock = std::chrono::steady_clock;
-    enum class GuestHuntLevel { LevelOne, LevelTwo };
+    enum class GuestHuntLevel { LevelZero, LevelOne, LevelTwo };
 
     void Observe(Clock::time_point now, POINT cursor, std::optional<DWORD> inputTick, float scale, bool overCat);
     Pose Sample(Clock::time_point now, Gdiplus::PointF cursor, float tailDirection, bool newPerch);
 
     void AttendGuest(Gdiplus::PointF target, GuestHuntLevel level);
+    void DozeForGuest(bool peek);
     void ReleaseGuest();
-    // Both results describe the most recent Sample.
+    // These results describe the most recent Sample.
+    bool CatLooking() const { return catLooking_; }
     bool AttentionOnGuest() const { return attentionOnGuest_; }
     bool BracedAtGuest() const { return bracedAtGuest_; }
 
 private:
     enum class HuntStage { Ordinary, LevelOne, LevelTwo, LevelThree };
+    enum class GuestMode { Attend, Doze, Peek };
 
     struct GuestRequest {
-        Gdiplus::PointF target;
-        GuestHuntLevel level;
+        GuestMode mode;
+        Gdiplus::PointF target{};
+        GuestHuntLevel level = GuestHuntLevel::LevelZero;
     };
 
     void BeginSleep(Clock::time_point now);
@@ -53,9 +57,12 @@ private:
     std::optional<Clock::time_point> lastCursorMotion_;
     std::optional<GuestRequest> guestRequest_;
     bool followingPlayer_ = false;
+    bool presentedAwake_ = false;
     bool guestKeptAwake_ = false;
+    bool catLooking_ = false;
     bool attentionOnGuest_ = false;
     bool bracedAtGuest_ = false;
+    float peek_ = 0;
 
     std::optional<Clock::time_point> petStarted_;
     Clock::time_point lastPetMotion_{};

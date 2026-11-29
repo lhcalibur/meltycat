@@ -62,7 +62,7 @@ if /i "%~1"=="--test" (
     build\windows-encounters-core.exe
     if errorlevel 1 goto failed
     cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-encounters-step2.exe tests\windows-encounters-step2.cpp ^
-       build\encounters.obj build\crab_scene.obj build\meltycat.res ^
+       build\encounters.obj build\crab_scene.obj build\animation.obj build\meltycat.res ^
        /link /MACHINE:X64 /SUBSYSTEM:CONSOLE shell32.lib ole32.lib windowsapp.lib gdiplus.lib
     if errorlevel 1 goto failed
     build\windows-encounters-step2.exe
