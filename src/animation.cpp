@@ -293,7 +293,10 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
     gaze_.X += (target.X - gaze_.X) * follow;
     gaze_.Y += (target.Y - gaze_.Y) * follow;
 
-    alert_ = Approach(alert_, awake ? 1.0f : 0.0f, poseDt / (awake ? 0.24f : 0.48f));
+    // Put the braced body down before letting the head and eyes settle into the nap.
+    if (!dozing || brace_ == 0.0f) {
+        alert_ = Approach(alert_, awake ? 1.0f : 0.0f, poseDt / (awake ? 0.24f : 0.48f));
+    }
     const float previousHunt = hunt_;
     const float release = brace_ > 0 ? huntRelease / braceReleaseSpeed : huntRelease;
     hunt_ = awake || dozing
@@ -404,7 +407,7 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
             tailMotion_, dreamAge, visibleDreams, hunt, brace, tailTwitch, chatter_,
             chatterCode.empty() ? -1.0f : chatterAge_, earTwitch, chatterCode, squint, petSymbolAge, petSymbolCount_,
             smooth(pawTuckLeft_), smooth(pawTuckRight_), poseAmount,
-            6.2831853f * waveCycles_ * std::clamp(posePhase, 0.0f, 1.0f), petIsNote_};
+            6.2831853f * waveCycles_ * std::clamp(posePhase, 0.0f, 1.0f), petIsNote_, dozing && alert_ > 0};
 }
 
 } // namespace cat

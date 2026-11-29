@@ -284,21 +284,27 @@ void DrawEye(Graphics& g, float side, const Gaze& gaze, const Pose& pose, const 
     g.TranslateTransform(center.X, center.Y);
     g.RotateTransform(side * 3.4f + gaze.x * 2.0f);
 
-    if (pose.eyeOpen < 0.18f) {
+    float openOpacity = pose.eyeOpen < 0.18f ? 0.0f : 1.0f;
+    if (pose.blendDozeEyes) openOpacity = std::clamp((pose.eyeOpen - 0.08f) / 0.24f, 0.0f, 1.0f);
+    if (openOpacity < 1.0f) {
         const float lidAlert = skin.longhair && pose.squint > 0 ? 0.0f : pose.alert;
         const auto tint = [lidAlert](BYTE resting, BYTE awake) {
             return static_cast<BYTE>(resting + (awake - resting) * lidAlert);
         };
-        const Color lid(255, tint(skin.eyelid.GetR(), skin.iris.GetR()),
+        const Color lid(static_cast<BYTE>(255 * (1.0f - openOpacity)), tint(skin.eyelid.GetR(), skin.iris.GetR()),
                         tint(skin.eyelid.GetG(), skin.iris.GetG()),
                         tint(skin.eyelid.GetB(), skin.iris.GetB()));
         const float lidWidth = radiusX * (0.77f + 0.23f * pose.alert);
         const float lidCurve = 2.1f - 2.8f * pose.squint;
         Stroke(g, {{-lidWidth, 0}, {-lidWidth * 0.48f, lidCurve}, {lidWidth * 0.43f, lidCurve}, {lidWidth, 0}},
                lid, 1.35f + 0.4f * pose.squint);
-    } else {
+    }
+    if (openOpacity > 0.0f) {
+        const auto fade = [openOpacity](Color color) {
+            return Color(static_cast<BYTE>(color.GetA() * openOpacity), color.GetR(), color.GetG(), color.GetB());
+        };
         g.ScaleTransform(1.0f, pose.eyeOpen);
-        SolidBrush iris(skin.iris);
+        SolidBrush iris(fade(skin.iris));
         g.FillEllipse(&iris, -radiusX, -radiusY, 2 * radiusX, 2 * radiusY);
 
         const float pupilX = gaze.x * (2.1f - 1.0f * pose.hunt);
@@ -308,13 +314,13 @@ void DrawEye(Graphics& g, float side, const Gaze& gaze, const Pose& pose, const 
         const float slitY = radiusY * 0.72f;
         const float pupilRadiusX = slitX + (huntPupil - slitX) * pose.hunt;
         const float pupilRadiusY = slitY + (huntPupil - slitY) * pose.hunt;
-        SolidBrush dark(skin.pupil);
+        SolidBrush dark(fade(skin.pupil));
         g.FillEllipse(&dark, pupilX - pupilRadiusX, pupilY - pupilRadiusY,
                       2.0f * pupilRadiusX, 2.0f * pupilRadiusY);
         const float shine = std::max(skin.eyeShine, (pose.hunt - 0.20f) / 0.80f);
         if (shine > 0) {
             const float size = 2.7f * shine;
-            SolidBrush reflection(Color(static_cast<BYTE>(237 * shine), 255, 255, 247));
+            SolidBrush reflection(Color(static_cast<BYTE>(237 * shine * openOpacity), 255, 255, 247));
             g.FillEllipse(&reflection, pupilX - 0.47f * pupilRadiusX,
                           pupilY - 0.56f * pupilRadiusY, size, size);
         }

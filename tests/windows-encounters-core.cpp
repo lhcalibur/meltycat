@@ -211,16 +211,34 @@ void CheckReturnToDoze(int& failures) {
           asleep.alert == 0.0f && asleep.hunt == 0.0f,
           "returning to doze eases the remaining player hunt and closes the eyes", failures);
 
-    Driver levelTwo;
-    levelTwo.animation.DozeForGuest(false);
-    levelTwo.Hold(100, 60);
-    for (int i = 1; i <= 340; ++i) levelTwo.Frame(i % 2 ? 120 : 100);
-    const auto braced = levelTwo.Hold(100, 199);
-    const auto relaxing = levelTwo.Frame(100);
-    const auto settled = levelTwo.Hold(100, 90);
-    Check(braced.brace == 1.0f && relaxing.brace > 0.9f && relaxing.brace < braced.brace &&
-          relaxing.hunt > 0.0f && relaxing.hunt < braced.hunt && settled.brace == 0.0f,
-          "returning to doze lowers the player's brace over several frames", failures);
+    for (const int shakeFrames : {380, 610}) {
+        Driver bracing;
+        bracing.animation.DozeForGuest(false);
+        bracing.Hold(100, 60);
+        cat::Pose hunting{};
+        for (int i = 1; i <= shakeFrames; ++i) hunting = bracing.Frame(i % 2 ? 120 : 100);
+        const bool levelThree = shakeFrames == 610;
+        const bool reachedLevel = hunting.brace > 0.9f && (hunting.chatter > 0.9f) == levelThree;
+        auto previous = bracing.Hold(100, 199);
+        bool staysSmooth = previous.brace == 1.0f && previous.alert == 1.0f;
+        int loweringFrames = 0;
+        int closingFrames = 0;
+        for (int i = 0; i < 140; ++i) {
+            const auto pose = bracing.Frame(100);
+            staysSmooth &= pose.brace <= previous.brace && previous.brace - pose.brace < 0.04f &&
+                           pose.alert <= previous.alert && previous.alert - pose.alert < 0.03f;
+            if (pose.brace > 0.0f && pose.brace < 1.0f) {
+                staysSmooth &= pose.alert == 1.0f;
+                ++loweringFrames;
+            }
+            if (pose.alert > 0.0f && pose.alert < 1.0f) ++closingFrames;
+            previous = pose;
+        }
+        Check(reachedLevel && staysSmooth && loweringFrames >= 65 && closingFrames >= 40 &&
+              previous.brace == 0.0f && previous.alert == 0.0f && previous.hunt == 0.0f,
+              levelThree ? "level three settles the brace before closing the eyes"
+                         : "level two settles the brace before closing the eyes", failures);
+    }
 
     Driver withPeek;
     withPeek.animation.DozeForGuest(false);
