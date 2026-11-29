@@ -2,7 +2,7 @@
  "format": "meltycat-scene",
  "formatVersion": 1,
  "name": "Crab",
- "version": "0.3.0-fixture.1",
+ "version": "0.3.0-fixture.2",
  "trigger": {
   "signal": {
    "sources": ["claude-code", "codex"],
@@ -14,14 +14,22 @@
   "look": "crab"
  },
  "choreography": {
-  "kind": "approach-retreat",
-  "farDistance": 96,
-  "nearDistance": 16,
-  "waitSeconds": [6, 14],
+  "kind": "sneak",
+  "farDistance": 180,
+  "nearDistance": -11,
+  "waitSeconds": [0.2, 0.8],
   "approachSpeed": 12,
-  "retreatSpeed": 20,
-  "reactSeconds": 0.8,
-  "settleSeconds": 1.5,
-  "resumeSeconds": 1.0
+  "stepSeconds": [0.5, 1.2],
+  "pauseSeconds": [0.3, 1.0],
+  "dashChance": 0.25,
+  "dashSpeed": 36,
+  "dashSeconds": [0.4, 0.8],
+  "peekEverySeconds": [3, 8],
+  "peekSeconds": [2, 10],
+  "stareSeconds": 1.2,
+  "reactSeconds": 0.1,
+  "retreatSpeed": 165,
+  "settleSeconds": 4.5,
+  "resumeSeconds": 2.0
  }
 }
