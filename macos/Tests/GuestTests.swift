@@ -151,6 +151,24 @@ func dozeTests() {
         check(d.still(1.5).last!.alert < 0.01 && !d.animation.catLooking, "doze: a still mouse lets it doze again")
     }
 
+    // Taken into a level-2 brace and left alone, the cat eases out of the brace before it dozes off again.
+    do {
+        var d = Driver(seed: 24)
+        _ = d.jiggle(1)
+        d.animation.dozeForGuest(peekingAt: nil)
+        _ = d.still(1.5)
+        let shaken = d.shake(4)
+        check((shaken.last?.brace ?? 0) > 0.9, "doze: the shake builds a brace, \(shaken.last?.brace ?? 0)")
+        let calm = d.still(6)
+        let pairs = zip(calm, calm.dropFirst())
+        let drop = pairs.map { max($0.0.brace - $0.1.brace, $0.0.hunt - $0.1.hunt) }.max() ?? 0
+        check(drop < 0.1, "doze: brace and hunt relax smoothly, largest frame drop \(drop)")
+        let closing = calm.firstIndex { $0.alert < 0.99 } ?? calm.count
+        check(calm[..<min(closing + 1, calm.count)].last.map { $0.brace < 0.01 && $0.hunt < 0.01 } ?? false,
+              "doze: the brace is down before the eyes start to close")
+        check(calm.last!.alert < 0.01, "doze: and the cat is asleep again")
+    }
+
     // A guest's doze always shows every paw, however long it lasts and however often the cat dozes off again.
     do {
         for seed in UInt64(30)..<UInt64(40) {
