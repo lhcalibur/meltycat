@@ -55,6 +55,11 @@ if /i "%~1"=="--test" (
     if errorlevel 1 goto failed
     build\windows-update-check.exe
     if errorlevel 1 goto failed
+    cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-encounters-core.exe tests\windows-encounters-core.cpp ^
+       build\animation.obj /link /MACHINE:X64 /SUBSYSTEM:CONSOLE
+    if errorlevel 1 goto failed
+    build\windows-encounters-core.exe
+    if errorlevel 1 goto failed
 )
 popd
 exit /b 0

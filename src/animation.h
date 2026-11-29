@@ -11,12 +11,24 @@ namespace cat {
 class Animation {
 public:
     using Clock = std::chrono::steady_clock;
+    enum class GuestHuntLevel { LevelOne, LevelTwo };
 
     void Observe(Clock::time_point now, POINT cursor, std::optional<DWORD> inputTick, float scale, bool overCat);
     Pose Sample(Clock::time_point now, Gdiplus::PointF cursor, float tailDirection, bool newPerch);
 
+    void AttendGuest(Gdiplus::PointF target, GuestHuntLevel level);
+    void ReleaseGuest();
+    // Both results describe the most recent Sample.
+    bool AttentionOnGuest() const { return attentionOnGuest_; }
+    bool BracedAtGuest() const { return bracedAtGuest_; }
+
 private:
     enum class HuntStage { Ordinary, LevelOne, LevelTwo, LevelThree };
+
+    struct GuestRequest {
+        Gdiplus::PointF target;
+        GuestHuntLevel level;
+    };
 
     void BeginSleep(Clock::time_point now);
     void ObserveHunt(Clock::time_point now, float elapsed, Gdiplus::PointF delta, float distance);
@@ -37,6 +49,13 @@ private:
     Clock::time_point lastHuntMotion_{};
     Clock::time_point lastLevelTwoFastSample_{};
     float stageMotionTime_ = 0;
+
+    std::optional<Clock::time_point> lastCursorMotion_;
+    std::optional<GuestRequest> guestRequest_;
+    bool followingPlayer_ = false;
+    bool guestKeptAwake_ = false;
+    bool attentionOnGuest_ = false;
+    bool bracedAtGuest_ = false;
 
     std::optional<Clock::time_point> petStarted_;
     Clock::time_point lastPetMotion_{};
