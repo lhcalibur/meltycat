@@ -1,0 +1,526 @@
+import CoreGraphics
+import Foundation
+
+// Encounters, as defined once for both platforms in encounters/CONTRACT.md.
+
+struct SceneError: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
+}
+
+// The pure data MeltyCat reads (section 3). v0.3 only loads the built-in Crab Scene.
+struct Scene {
+    struct Trigger {
+        var sources: Set<String>
+        var states: Set<String>
+        var lingerSeconds: Double
+    }
+
+    struct Choreography {
+        var farDistance: CGFloat
+        var nearDistance: CGFloat
+        var waitSeconds: ClosedRange<Double>
+        var approachSpeed: CGFloat
+        var retreatSpeed: CGFloat
+        var reactSeconds: Double
+        var settleSeconds: Double
+        var resumeSeconds: Double
+        // How the guest creeps: steps and hesitations, and how often and how long the dozing cat peeks.
+        var stepSeconds: ClosedRange<Double> = 0.5...1.2
+        var pauseSeconds: ClosedRange<Double> = 0.3...1.0
+        var peekEverySeconds: ClosedRange<Double> = 3...8
+        var peekSeconds: ClosedRange<Double> = 1...2
+        // Beside the cat, how long it stares at level 1 before it springs up.
+        var stareSeconds: Double = 0
+        // Now and then a bold dash instead of a careful step.
+        var dashChance: Double = 0
+        var dashSpeed: CGFloat = 36
+        var dashSeconds: ClosedRange<Double> = 0.4...0.8
+    }
+
+    var name: String
+    var version: String
+    var look: String
+    var trigger: Trigger
+    var choreography: Choreography
+
+    static func parse(_ data: Data) throws -> Scene {
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            throw SceneError("not a JSON object")
+        }
+        guard root["format"] as? String == "meltycat-scene", number(root["formatVersion"]) == 1 else {
+            throw SceneError("not a meltycat-scene, format version 1")
+        }
+        let trigger = root["trigger"] as? [String: Any], signal = trigger?["signal"] as? [String: Any]
+        let moves = root["choreography"] as? [String: Any] ?? [:]
+        guard moves["kind"] as? String == "sneak" else { throw SceneError("unknown choreography") }
+        func value(_ key: String, least: Double = 0) throws -> Double {
+            guard let value = number(moves[key]), value >= least else { throw SceneError("choreography.\(key)") }
+            return value
+        }
+        let wait = (moves["waitSeconds"] as? [Any])?.compactMap(number)
+        guard let name = root["name"] as? String, let version = root["version"] as? String,
+              let look = (root["guest"] as? [String: Any])?["look"] as? String,
+              let sources = signal?["sources"] as? [String], let states = signal?["states"] as? [String],
+              let linger = number(trigger?["lingerSeconds"]), linger >= 0,
+              let wait, wait.count == 2, wait[0] <= wait[1] else {
+            throw SceneError("missing or invalid field")
+        }
+        // The guest may come into the empty left part of the cat's box, up to a footprint deep.
+        let far = try value("farDistance"), near = try value("nearDistance", least: -Double(CrabRenderer.footprint.width))
+        var choreography = Choreography(
+            farDistance: CGFloat(far), nearDistance: CGFloat(near),
+            waitSeconds: wait[0]...wait[1], approachSpeed: CGFloat(try value("approachSpeed")),
+            retreatSpeed: CGFloat(try value("retreatSpeed")), reactSeconds: try value("reactSeconds"),
+            settleSeconds: try value("settleSeconds"), resumeSeconds: try value("resumeSeconds"))
+        func range(_ key: String) throws -> ClosedRange<Double> {
+            guard let pair = (moves[key] as? [Any])?.compactMap(number), pair.count == 2, 0 < pair[0],
+                  pair[0] <= pair[1] else { throw SceneError("choreography.\(key)") }
+            return pair[0]...pair[1]
+        }
+        choreography.stepSeconds = try range("stepSeconds")
+        choreography.pauseSeconds = try range("pauseSeconds")
+        choreography.peekEverySeconds = try range("peekEverySeconds")
+        choreography.peekSeconds = try range("peekSeconds")
+        choreography.stareSeconds = try value("stareSeconds")
+        choreography.dashChance = min(try value("dashChance"), 1)
+        choreography.dashSpeed = CGFloat(try value("dashSpeed"))
+        choreography.dashSeconds = try range("dashSeconds")
+        guard near < far, choreography.approachSpeed > 0,
+              choreography.retreatSpeed > 0 else {
+            throw SceneError("choreography distances or speeds")
+        }
+        return Scene(name: name, version: version, look: look,
+                     trigger: Trigger(sources: Set(sources), states: Set(states), lingerSeconds: linger),
+                     choreography: choreography)
+    }
+}
+
+private func number(_ value: Any?) -> Double? {
+    guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+    return number.doubleValue.isFinite ? number.doubleValue : nil
+}
+
+private func integer(_ value: Any?) -> Int? {
+    guard let value = number(value), value == value.rounded(), abs(value) < 1e9 else { return nil }
+    return Int(value)
+}
+
+struct Signal: Equatable {
+    var file: String
+    var source: String
+    var state: String
+}
+
+// One bounded pass over the signal directory (section 2.5). Never writes there.
+enum SignalReader {
+    struct Entry {
+        var name: String
+        var modified: TimeInterval
+        var size: Int
+        var contents: () -> Data?
+    }
+
+    static let maxEntries = 256, maxReads = 64, maxBytes = 4096
+
+    static var directory: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("meltycat/signals", isDirectory: true)
+    }
+
+    private static let namePattern = try! NSRegularExpression(pattern: "^([a-z0-9-]{1,32})\\.([A-Za-z0-9_-]{1,64})\\.json$")
+    private static let idPattern = try! NSRegularExpression(pattern: "^[A-Za-z0-9_-]{1,64}$")
+    private static let timePattern = try! NSRegularExpression(
+        pattern: "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(\\.\\d+)?Z$")
+    private static let wholeSeconds: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+    private static let fractionalSeconds: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    private static func matches(_ pattern: NSRegularExpression, _ text: String) -> [String]? {
+        let range = NSRange(text.startIndex..., in: text)
+        guard let match = pattern.firstMatch(in: text, range: range) else { return nil }
+        return (0..<match.numberOfRanges).map { i in
+            Range(match.range(at: i), in: text).map { String(text[$0]) } ?? ""
+        }
+    }
+
+    static func pass(_ entries: [Entry], now: TimeInterval, log: inout SignalLog) -> [Signal] {
+        if entries.count > maxEntries { log.limit() }
+        let named = entries.prefix(maxEntries)
+            .filter { matches(namePattern, $0.name) != nil }
+            .sorted { $0.modified != $1.modified ? $0.modified > $1.modified : $0.name < $1.name }
+        if named.count > maxReads { log.limit() }
+        return named.prefix(maxReads).compactMap { entry -> Signal? in
+            guard entry.size <= maxBytes, let data = entry.contents(), data.count <= maxBytes,
+                  let signal = signal(entry.name, data, now: now) else {
+                log.ignore(entry.name)
+                return nil
+            }
+            return signal
+        }.sorted { $0.file < $1.file }
+    }
+
+    static func pass(directory: URL, now: TimeInterval, log: inout SignalLog) -> [Signal] {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+        guard let walk = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: keys,
+                                                        options: [.skipsSubdirectoryDescendants]) else { return [] }
+        var entries: [Entry] = []
+        // One past the limit, so a full directory is noticed.
+        while entries.count <= maxEntries, let url = walk.nextObject() as? URL {
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            entries.append(Entry(name: url.lastPathComponent,
+                                 modified: values?.contentModificationDate?.timeIntervalSince1970 ?? 0,
+                                 size: values?.fileSize ?? Int.max) {
+                guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+                defer { try? handle.close() }
+                return try? handle.read(upToCount: maxBytes + 1)
+            })
+        }
+        return pass(entries, now: now, log: &log)
+    }
+
+    static func signal(_ name: String, _ data: Data, now: TimeInterval) -> Signal? {
+        guard let parts = matches(namePattern, name),
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              json["protocol"] as? String == "meltycat-signal", integer(json["protocolVersion"]) == 1,
+              json["source"] as? String == parts[1], json["instance"] as? String == parts[2],
+              let state = json["state"] as? String, state == "working" || state == "waiting",
+              let stamp = json["updatedAt"] as? String, matches(timePattern, stamp) != nil,
+              let updated = (wholeSeconds.date(from: stamp) ?? fractionalSeconds.date(from: stamp))?
+                  .timeIntervalSince1970,
+              let ttl = integer(json["ttlSeconds"]), (10...86400).contains(ttl) else { return nil }
+        if let turn = json["turn"], !((turn as? String).map { matches(idPattern, $0) != nil } ?? false) { return nil }
+        guard updated <= now + 60, now <= updated + Double(ttl) else { return nil }
+        return Signal(file: name, source: parts[1], state: state)
+    }
+}
+
+// Section 2.5: each ignored file is logged at most once, and hitting a limit once. Names stay out of the log.
+struct SignalLog {
+    private let write: (String) -> Void
+    private var ignored: Set<String> = []
+    private var limitLogged = false
+
+    init(_ write: @escaping (String) -> Void = { NSLog("%@", $0) }) { self.write = write }
+
+    mutating func limit() {
+        guard !limitLogged else { return }
+        limitLogged = true
+        write("MeltyCat: Encounters reader reached a directory or candidate limit.")
+    }
+
+    mutating func ignore(_ name: String) {
+        guard ignored.count < SignalReader.maxEntries, ignored.insert(name).inserted else { return }
+        write("MeltyCat: Encounters ignored an unreadable, invalid or expired signal.")
+    }
+}
+
+// Turns the valid signals into the guest's presence (section 3.2).
+struct EncounterTrigger {
+    enum Presence: String { case absent, present, lingering }
+
+    let trigger: Scene.Trigger
+    private(set) var presence = Presence.absent
+    private var lingerFrom: TimeInterval?
+
+    init(_ trigger: Scene.Trigger) { self.trigger = trigger }
+
+    mutating func update(_ signals: [Signal], now: TimeInterval) -> Presence {
+        if signals.contains(where: { trigger.sources.contains($0.source) && trigger.states.contains($0.state) }) {
+            presence = .present
+            lingerFrom = nil
+        } else if presence != .absent && lingerFrom == nil {
+            presence = .lingering
+            lingerFrom = now
+        }
+        if presence == .lingering, let lingerFrom, now - lingerFrom >= trigger.lingerSeconds {
+            presence = .absent
+            self.lingerFrom = nil
+        }
+        return presence
+    }
+}
+
+// The guest's loop (section 5), in its sneaking form: the cat dozes, the guest creeps closer only while the cat's
+// eyes are shut, the cat peeks now and then, and once the guest is right beside it the cat springs up and the guest
+// bolts home. Distances are cat units left of the cat's box.
+struct GuestChoreography {
+    enum Phase { case hidden, entering, waiting, sneaking, near, retreating, settling, leaving }
+
+    // What the guest asks of the cat.
+    enum Ask: Equatable {
+        case doze
+        case peek
+        case attend(Int)
+    }
+
+    struct Frame: Equatable {
+        var visible: Bool
+        var distance: CGFloat
+        var ask: Ask?
+    }
+
+    // How far beyond the far point the guest walks in from and out to, and how much faster than it creeps.
+    static let offstage: CGFloat = 40
+    static let strollFactor: CGFloat = 2
+    // A new guest holds still this long before it moves.
+    static let entranceHold = 1.0
+    // After its watch at home, the cat calms down a level at a time: level 1, then merely watching, then dozing.
+    static let calmDown = 1.8
+    static let watchSeconds = 1.0
+    // The run home: full speed within this long, and braking over the last stretch to stop right at home.
+    static let boltSeconds = 0.12
+    static let brakeDistance: CGFloat = 40
+
+    let choreography: Scene.Choreography
+    private var random: AnyGenerator
+    private(set) var phase = Phase.hidden
+    // The cat's eyes have stayed shut long enough for the guest to relax: to creep, and to blink.
+    private(set) var atEase = false
+    private var placed = false
+    private var distance: CGFloat = 0
+    private var timer: Double = 0
+    private var braceHeld: Double = 0
+    private var stareLeft: Double = 0
+    // Waiting for the cat to be properly asleep again, and for its attention to come back.
+    private var settleLeft: Double = 0
+    private var attentionLeft: Double = 0
+    private var attending = false
+    private var stepLeft: Double = 0
+    private var dashing = false
+    private var runSpeed: CGFloat = 0
+    private var pauseLeft: Double = 0
+    private var peekIn: Double = 0
+    private var peekLeft: Double = 0
+
+    init(_ choreography: Scene.Choreography, random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
+        self.choreography = choreography
+        self.random = AnyGenerator(base: random)
+    }
+
+    private mutating func draw(_ range: ClosedRange<Double>) -> Double { Double.random(in: range, using: &random) }
+
+    private mutating func drawStep() {
+        dashing = Double.random(in: 0..<1, using: &random) < choreography.dashChance
+        stepLeft = draw(dashing ? choreography.dashSeconds : choreography.stepSeconds)
+    }
+
+    mutating func advance(dt: Double, presence: EncounterTrigger.Presence, catLooking: Bool, attentionOnGuest: Bool,
+                          bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool) -> Frame {
+        let c = choreography
+        let wanted = presence != .absent
+        let far = min(c.farDistance, room ?? 0)
+        let fits = room.map { $0 >= c.nearDistance } ?? false
+        let outside = min(far + Self.offstage, room ?? 0)
+
+        if !wanted {
+            if phase != .hidden && phase != .leaving { phase = reduceMotion ? .hidden : .leaving }
+        } else if phase == .hidden || phase == .leaving {
+            // A new guest appears at the far point once the perch is known; one called back while leaving walks there.
+            if phase == .hidden { placed = false }
+            phase = .entering
+        }
+        if reduceMotion {
+            if phase == .leaving { phase = .hidden }
+            if phase != .hidden {
+                phase = .waiting
+                distance = far
+            }
+        }
+        atEase = false
+        guard phase != .hidden else { return Frame(visible: false, distance: distance, ask: nil) }
+        // Without room the guest is hidden and everything waits.
+        guard fits else { return Frame(visible: false, distance: distance, ask: nil) }
+        if !placed {
+            distance = far
+            placed = true
+            settleLeft = max(settleLeft, Self.entranceHold)
+        }
+        if reduceMotion { return Frame(visible: true, distance: far, ask: nil) }
+
+        // The guest moves only while the cat's eyes are shut, and gives a freshly closed pair resumeSeconds.
+        if catLooking {
+            settleLeft = c.resumeSeconds
+        } else {
+            settleLeft = max(0, settleLeft - dt)
+        }
+        let unseen = !catLooking && settleLeft == 0
+        atEase = unseen
+        if attending && !attentionOnGuest {
+            attentionLeft = c.resumeSeconds
+        } else if attentionOnGuest {
+            attentionLeft = max(0, attentionLeft - dt)
+        }
+        attending = attentionOnGuest
+        let ready = attentionOnGuest && attentionLeft == 0
+        let step = CGFloat(dt)
+        switch phase {
+        case .hidden:
+            break
+        case .entering:
+            if unseen {
+                // A guest called back while leaving may be nearer than the far point.
+                let move = c.approachSpeed * Self.strollFactor * step
+                distance = distance > far ? max(far, distance - move) : min(far, distance + move)
+            }
+            if distance == far {
+                phase = .waiting
+                timer = draw(c.waitSeconds)
+            }
+        case .waiting:
+            distance = min(distance, far)
+            if unseen { timer -= dt }
+            if timer <= 0 {
+                phase = .sneaking
+                drawStep()
+                peekIn = draw(c.peekEverySeconds)
+                peekLeft = 0
+            }
+        case .sneaking:
+            if peekLeft > 0 {
+                peekLeft -= dt
+                if peekLeft <= 0 { peekIn = draw(c.peekEverySeconds) }
+            } else if unseen {
+                peekIn -= dt
+                if peekIn <= 0 { peekLeft = draw(c.peekSeconds) }
+            }
+            if unseen && peekLeft <= 0 {
+                if stepLeft > 0 {
+                    distance = max(c.nearDistance, distance - (dashing ? c.dashSpeed : c.approachSpeed) * step)
+                    stepLeft -= dt
+                    if stepLeft <= 0 { pauseLeft = draw(c.pauseSeconds) }
+                } else {
+                    pauseLeft -= dt
+                    if pauseLeft <= 0 { drawStep() }
+                }
+            }
+            if distance <= c.nearDistance {
+                phase = .near
+                braceHeld = 0
+                stareLeft = c.stareSeconds
+                peekLeft = 0
+            }
+        case .near:
+            if stareLeft > 0 {
+                if ready { stareLeft -= dt }
+                braceHeld = 0
+            } else {
+                braceHeld = ready && bracedAtGuest ? braceHeld + dt : 0
+            }
+            if braceHeld > 0 && braceHeld >= c.reactSeconds - 1e-9 {
+                phase = .retreating
+                runSpeed = 0
+            }
+        case .retreating:
+            // Constant braking that ends at rest exactly at home, never slower than a crawl so it gets there.
+            let braking = max(sqrt(c.retreatSpeed * c.retreatSpeed / Self.brakeDistance * (far - distance)), 3)
+            runSpeed = min(runSpeed + c.retreatSpeed / CGFloat(Self.boltSeconds) * step, c.retreatSpeed, braking)
+            distance = min(far, distance + runSpeed * step)
+            if far - distance < 0.05 { distance = far }
+            if distance >= far {
+                phase = .settling
+                timer = c.settleSeconds + Self.calmDown
+            }
+        case .settling:
+            timer -= dt
+            if timer <= 0 {
+                phase = .waiting
+                timer = draw(c.waitSeconds)
+            }
+        case .leaving:
+            distance = min(outside, distance + c.approachSpeed * Self.strollFactor * step)
+            if distance >= outside { phase = .hidden }
+        }
+
+        let ask: Ask?
+        switch phase {
+        case .hidden, .leaving: ask = nil
+        case .entering, .waiting: ask = .doze
+        case .sneaking: ask = peekLeft > 0 ? .peek : .doze
+        // Springing up from a doze: level 2 straight away, unless the player has just taken the cat.
+        case .near: ask = .attend(stareLeft <= 0 && (ready || !attending && attentionLeft == 0) ? 2 : 1)
+        case .retreating: ask = .attend(2)
+        case .settling: ask = .attend(timer > Self.calmDown ? 2 : timer > Self.watchSeconds ? 1 : 0)
+        }
+        return Frame(visible: phase != .hidden, distance: distance, ask: ask)
+    }
+}
+
+// One Scene driven from the signal directory, owned by the app while Encounters is enabled.
+struct EncounterRuntime {
+    struct Guest: Equatable {
+        var distance: CGFloat
+        var walk: CGFloat
+        var blink: CGFloat
+        var alpha: CGFloat
+        // How far left of the cat's box the overlay must reach, in cat units.
+        var extent: CGFloat
+        // Where the cat looks, in cat-local coordinates.
+        var target: CGPoint {
+            CGPoint(x: -distance - CrabRenderer.footprint.width / 2,
+                    y: CGFloat(CatGeometry.cornerY) - CrabRenderer.footprint.height / 2)
+        }
+    }
+
+    static let pollInterval: TimeInterval = 2
+
+    let scene: Scene
+    private var trigger: EncounterTrigger
+    private var loop: GuestChoreography
+    private var signals: [Signal] = []
+    private var log = SignalLog()
+    private var nextPoll = -TimeInterval.infinity
+    private var lastTime: TimeInterval?
+    private var lastDistance: CGFloat?
+    private var walk: CGFloat = 0
+    private var blink = CrabBlink()
+
+    init(scene: Scene) {
+        self.scene = scene
+        trigger = EncounterTrigger(scene.trigger)
+        loop = GuestChoreography(scene.choreography)
+    }
+
+    static func load() -> EncounterRuntime? {
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("encounters/crab.scene.json"),
+              let data = try? Data(contentsOf: url), let scene = try? Scene.parse(data) else { return nil }
+        return EncounterRuntime(scene: scene)
+    }
+
+    // After the screens wake, read the signals before anything else moves.
+    mutating func pollSoon() { nextPoll = -.infinity }
+
+    // `now` is the frame clock; signal times are wall-clock seconds since 1970.
+    mutating func advance(now: TimeInterval, wallClock: TimeInterval, catLooking: Bool, attentionOnGuest: Bool,
+                          bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool)
+        -> (guest: Guest?, ask: GuestChoreography.Ask?) {
+        if now >= nextPoll {
+            signals = SignalReader.directory.map { SignalReader.pass(directory: $0, now: wallClock, log: &log) } ?? []
+            nextPoll = now + Self.pollInterval
+        }
+        let presence = trigger.update(signals, now: wallClock)
+        // Long gaps (a stalled frame, a sleeping display) never fast-forward the choreography.
+        let dt = min(max(now - (lastTime ?? now), 0), 0.1)
+        lastTime = now
+        let frame = loop.advance(dt: dt, presence: presence, catLooking: catLooking, attentionOnGuest: attentionOnGuest,
+                                 bracedAtGuest: bracedAtGuest, room: room, reduceMotion: reduceMotion)
+        guard frame.visible, let room else {
+            lastDistance = nil
+            return (nil, nil)
+        }
+        if let lastDistance { walk += abs(frame.distance - lastDistance) * 0.9 }
+        let blink = self.blink.advance(dt: dt, watched: !loop.atEase)
+        lastDistance = frame.distance
+        let far = min(scene.choreography.farDistance, room)
+        let alpha = min(max(1 - (frame.distance - far) / GuestChoreography.offstage, 0), 1)
+        let extent = min(room, far + GuestChoreography.offstage) + CrabRenderer.footprint.width + 2
+        return (Guest(distance: frame.distance, walk: walk, blink: blink, alpha: alpha, extent: extent), frame.ask)
+    }
+}

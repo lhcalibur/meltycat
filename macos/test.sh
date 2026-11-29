@@ -8,8 +8,8 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 FILES=()
-for name in CatRenderer Animation Placement Cadence Localization MenuIcon SkinSpec SkinLibrary Poof Updates; do
+for name in CatRenderer Animation Placement Cadence Localization MenuIcon SkinSpec SkinLibrary Poof Updates Encounters CrabRenderer; do
     FILES+=("$ROOT/Sources/$name.swift")
 done
 swiftc -swift-version 5 -framework CoreGraphics -framework ImageIO "${FILES[@]}" "$ROOT"/Tests/*.swift -o "$TMP/tests"
-"$TMP/tests" "$ROOT/../skins" "$ROOT/Tests/golden"
+"$TMP/tests" "$ROOT/../skins" "$ROOT/Tests/golden" "$ROOT/../encounters"

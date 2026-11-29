@@ -178,6 +178,15 @@ struct PoofText {
 extension Language {
     var poofText: PoofText { Self.poofTexts[setting] ?? Self.poofTexts["en"]! }
 
+    var encountersTitle: String { Self.encountersTitles[setting] ?? Self.encountersTitles["en"]! }
+
+    private static let encountersTitles: [String: String] = [
+        "zh-CN": "启用际遇", "zh-TW": "啟用際遇", "en": "Enable Encounters", "ja": "出会いを有効にする",
+        "ko": "만남 켜기", "es": "Activar encuentros", "fr": "Activer les rencontres", "ru": "Включить встречи",
+        "th": "เปิดใช้การพบปะ", "vi": "Bật cuộc gặp gỡ", "de": "Begegnungen aktivieren", "id": "Aktifkan pertemuan",
+        "pt": "Ativar encontros", "tr": "Karşılaşmaları etkinleştir", "it": "Attiva incontri",
+    ]
+
     private static let poofTexts: [String: PoofText] = [
         "zh-CN": PoofText(title: "出场烟雾", modes: ["安静一分钟后才有", "每次都有", "关闭"]),
         "zh-TW": PoofText(title: "出場煙霧", modes: ["安靜一分鐘後才有", "每次都有", "關閉"]),

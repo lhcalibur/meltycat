@@ -4,14 +4,18 @@ final class CatView: NSView {
     var pose = Pose.awake
     var spec: SkinSpec?
     var placement: Placement?
+    var guest: EncounterRuntime.Guest?
 
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let placement, let spec, let g = NSGraphicsContext.current?.cgContext else { return }
         g.clear(bounds)
-        g.translateBy(x: 0, y: placement.topPadding)
+        // A guest widens the overlay to the left; the cat keeps its place at the right.
+        g.translateBy(x: (guest?.extent ?? 0) * placement.scale, y: placement.topPadding)
         g.scaleBy(x: placement.scale, y: placement.scale)
+        if let guest { CrabRenderer.draw(in: g, distance: guest.distance, walk: guest.walk, blink: guest.blink,
+                                              alpha: guest.alpha) }
         CatRenderer.draw(in: g, pose: pose, spec: spec, headroom: placement.topPadding / placement.scale)
     }
 }

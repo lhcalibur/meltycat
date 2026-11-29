@@ -55,6 +55,8 @@ final class Animation {
     // The Mac reports seconds since the last input rather than a tick count, so allow for clock jitter.
     private static let inputJitter: TimeInterval = 0.004
     private static let returnStillSeconds: TimeInterval = 1.5
+    // A guest startles the cat into its brace; a hunt the player builds rises over 1.25 s.
+    private static let guestBraceTime: CGFloat = 0.19
     private static let longAgo: TimeInterval = -1e9
 
     private static let chatterWords = ["food", "chicken", "salmon", "fish"]
@@ -127,18 +129,37 @@ final class Animation {
     // A guest only requests what the cat shows; it never touches the real-input state above.
     private var guestTarget: CGPoint?
     private var guestLevel = 1
+    private var guestDoze = false
+    private var guestPeek: CGPoint?
+    private var peek: CGFloat = 0
     private var followingPlayer = false
     private var guestKeptAwake = false
+    private var presentedAwake = false
     private var lastCursorMotion = longAgo
     private(set) var attentionOnGuest = false
     private(set) var bracedAtGuest = false
+    // The cat's eyes are open, for any reason: awake, waking, or peeking from a doze.
+    private(set) var catLooking = false
 
     func attendGuest(at point: CGPoint, level: Int) {
         guestTarget = point
-        guestLevel = min(max(level, 1), 2)
+        guestLevel = min(max(level, 0), 2)
+        guestDoze = false
+        guestPeek = nil
     }
 
-    func releaseGuest() { guestTarget = nil }
+    // Look asleep whatever ordinary input does; with a target, crack the eyes open without stirring.
+    func dozeForGuest(peekingAt target: CGPoint?) {
+        guestTarget = nil
+        guestDoze = true
+        guestPeek = target
+    }
+
+    func releaseGuest() {
+        guestTarget = nil
+        guestDoze = false
+        guestPeek = nil
+    }
 
     init(random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         self.random = AnyGenerator(base: random)
@@ -293,7 +314,8 @@ final class Animation {
             if stationaryInput { stationaryInputAt = now }
 
             if let lastActivity, now - lastActivity >= Self.idleDuration {
-                beginSleep(lastActivity + Self.idleDuration)
+                // A cat a guest has put to sleep is already napping; real idle time mustn't restart its nap.
+                if !guestDoze { beginSleep(lastActivity + Self.idleDuration) }
                 self.lastActivity = nil
             }
             let mouseBurst = distance > 0 && mouseTravel >= Self.mouseWakeDistance
@@ -342,20 +364,30 @@ final class Animation {
 
         let realAwake = lastActivity != nil
         let playerHasCat = petting || huntStage != .ordinary
-        if guestTarget == nil {
+        // Only the hunt shake leaves the cat following the cursor; once petting ends, the request applies at once.
+        if guestTarget == nil && !guestDoze {
             followingPlayer = false
-        } else if playerHasCat {
+        } else if huntStage != .ordinary {
             followingPlayer = true
         } else if followingPlayer && now - lastCursorMotion >= Self.returnStillSeconds {
             followingPlayer = false
         }
-        let guest = playerHasCat || followingPlayer ? nil : guestTarget
-        // The cat stays up for its guest; once the guest is gone, a cat that real input has let fall asleep
-        // starts its nap afresh.
-        if guestKeptAwake && guestTarget == nil && !realAwake { beginSleep(now) }
-        guestKeptAwake = guestTarget != nil && !realAwake
-        let awake = realAwake || guestTarget != nil
-        let hunting = guest != nil || (awake && huntStage != .ordinary)
+        let yielded = playerHasCat || followingPlayer
+        let guest = yielded ? nil : guestTarget
+        let dozing = guestDoze && !yielded
+        let awake = !dozing && (realAwake || guestTarget != nil || guestDoze)
+        // Whenever a guest puts the cat to sleep, or stops keeping it up, the nap starts afresh.
+        if presentedAwake && !awake && (dozing || guestKeptAwake) {
+            beginSleep(now)
+        }
+        // A guest's doze keeps every paw out, so the cat looks the same each time it nods off again.
+        if dozing {
+            tuckLeft = false
+            tuckRight = false
+        }
+        guestKeptAwake = awake && !realAwake
+        presentedAwake = awake
+        let hunting = guest != nil ? guestLevel >= 1 : awake && huntStage != .ordinary
         let chattering = guest == nil && awake && huntStage == .levelThree
         let bracing = guest != nil ? guestLevel == 2 : chattering || (awake && huntStage == .levelTwo)
         let target = guest ?? cursor
@@ -379,7 +411,7 @@ final class Animation {
         hunt = awake ? approach(hunt, hunting ? 1 : 0, dt / (hunting ? 0.18 : release)) : 0
         let smoothHunt = hunt * hunt * (3 - 2 * hunt)
         if bracing {
-            brace = approach(brace, 1, dt / 1.25)
+            brace = approach(brace, 1, dt / (guest != nil ? Self.guestBraceTime : 1.25))
         } else if !hunting && previousHunt > 0 {
             // A partly raised body relaxes over the same interval as the pupils.
             brace *= hunt / previousHunt
@@ -387,6 +419,10 @@ final class Animation {
             brace = approach(brace, 0, dt / release)
         }
         let smoothBrace = brace * brace * (3 - 2 * brace)
+        let peeking = dozing && guestPeek != nil
+        peek = approach(peek, peeking ? 1 : 0, dt / (peeking ? 0.25 : 0.7))
+        let smoothPeek = peek * peek * (3 - 2 * peek)
+        catLooking = alert > 0.05 || peek > 0.05
         attentionOnGuest = guest != nil
         bracedAtGuest = guest != nil && guestLevel == 2 && brace >= 1
         tailTipPhase = smoothBrace > 0
@@ -411,6 +447,8 @@ final class Animation {
         if awake {
             tailMotion = approach(tailMotion, 1, dt / 0.35)
         } else {
+            // A peeking cat holds perfectly still: its nap, tail settling included, waits until the eyes shut.
+            if peek > 0 { sleepStarted += TimeInterval(dt) }
             let sleepAge = CGFloat(now - sleepStarted)
             let settle = clamp01((sleepAge - Self.tailFadeStarts) / (Self.tailStops - Self.tailFadeStarts))
             tailMotion = 1 - settle * settle * (3 - 2 * settle)
@@ -435,6 +473,10 @@ final class Animation {
                 let phase = fmod(twitchAge, Self.earTwitchSpacing) / Self.earTwitchDuration
                 if phase < 1 { earTwitch = earTwitchSide * sin(.pi * phase) }
             }
+            if peek > 0 {
+                earTwitch = 0
+                visibleDreams = 0
+            }
         }
 
         let tuckStep = dt / (tuckPaws ? Self.pawTuckDuration : Self.pawUntuckDuration)
@@ -442,7 +484,7 @@ final class Animation {
         pawTuckRight = approach(pawTuckRight, tuckPaws && tuckRight ? 1 : 0, tuckStep)
         let smooth = { (v: CGFloat) in v * v * (3 - 2 * v) }
 
-        if tailMotion > 0 { animationTime += dt }
+        if tailMotion > 0 && (awake || peek == 0) { animationTime += dt }
         let t = animationTime
         if t > nextCurl + Self.curlDuration { nextCurl = t + uniform(10.5...21) }
         if t > nextBlink + Self.blinkDuration { nextBlink = t + uniform(3...7) }
@@ -478,7 +520,8 @@ final class Animation {
         // While the tail ripples, the ordinary swing eases down to half its reach.
         pose.swing = swing * (1 - 0.5 * poseAmount) * tailMotion
         pose.curl = curl * curl * tailMotion * alert
-        pose.eyeOpen = eyelid
+        // A peek opens the eyes partway while the head and body stay asleep.
+        pose.eyeOpen = max(eyelid, 0.6 * smoothPeek)
         pose.tailDirection = tailDirection
         pose.alert = alert
         pose.tailMotion = tailMotion
