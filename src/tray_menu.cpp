@@ -13,6 +13,7 @@ constexpr UINT exitCommand = 1;
 
 constexpr UINT changeSkinCommand = 25;
 constexpr UINT checkForUpdatesCommand = 30;
+constexpr UINT encountersCommand = 31;
 constexpr UINT firstCustomCommand = 1000;
 
 constexpr struct { UINT command; const char* setting; } skinChoices[]{
@@ -119,6 +120,15 @@ constexpr PoofText poofTexts[]{
 };
 
 static_assert(std::size(poofTexts) == std::size(languageChoices));
+
+constexpr const wchar_t* encountersTexts[]{
+    L"启用际遇", L"啟用際遇", L"Enable Encounters", L"出会いを有効にする", L"만남 켜기",
+    L"Activar encuentros", L"Activer les rencontres", L"Включить встречи", L"เปิดใช้การพบปะ",
+    L"Bật cuộc gặp gỡ", L"Begegnungen aktivieren", L"Aktifkan pertemuan", L"Ativar encontros",
+    L"Karşılaşmaları etkinleştir", L"Attiva incontri",
+};
+
+static_assert(std::size(encountersTexts) == std::size(languageChoices));
 
 constexpr UpdateText updateTexts[]{
     {L"检查更新…", L"自动检查更新", L"有新版本：{new}…",
@@ -294,6 +304,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
         skinSettings_ = directory / L"meltycat-skin.txt";
         languageSettings_ = directory / L"meltycat-language.txt";
         poofSettings_ = directory / L"meltycat-poof.txt";
+        encountersSettings_ = directory / L"meltycat-encounters.txt";
         autoUpdateSettings_ = directory / L"meltycat-update-check.txt";
         lastUpdateSettings_ = directory / L"meltycat-last-update-check.txt";
     }
@@ -311,6 +322,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
             break;
         }
     }
+    encountersEnabled_ = ReadSetting(encountersSettings_) == "on";
     autoCheckUpdates_ = ReadSetting(autoUpdateSettings_) != "off";
     const auto lastCheck = ReadSetting(lastUpdateSettings_);
     std::chrono::seconds::rep seconds = 0;
@@ -390,6 +402,8 @@ HMENU TrayMenu::Create(std::wstring_view availableUpdate) const {
             DestroyMenu(poof);
         }
     }
+    AppendMenuW(menu, MF_STRING | (encountersEnabled_ ? MF_CHECKED : MF_UNCHECKED),
+                encountersCommand, encountersTexts[languageIndex_]);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     const auto& update = UpdateLabels();
     const std::wstring updateTitle = availableUpdate.empty() ? update.checkNow : update.Available(availableUpdate);
@@ -403,6 +417,11 @@ TrayMenu::Action TrayMenu::Select(UINT command) {
     if (command == exitCommand) return Action::Exit;
     if (command == changeSkinCommand) return Action::ChangeSkin;
     if (command == checkForUpdatesCommand) return Action::CheckForUpdates;
+    if (command == encountersCommand) {
+        encountersEnabled_ = !encountersEnabled_;
+        SaveSetting(encountersSettings_, encountersEnabled_ ? "on" : "off");
+        return Action::EncountersChanged;
+    }
 
     for (std::size_t i = 0; i < std::size(languageChoices); ++i) {
         const auto& choice = languageChoices[i];

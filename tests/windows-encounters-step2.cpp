@@ -1,0 +1,495 @@
+#include "../src/encounters.h"
+
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Data.Json.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <stdexcept>
+#include <thread>
+
+namespace {
+
+using namespace encounters;
+using namespace std::chrono_literals;
+using namespace winrt::Windows::Data::Json;
+namespace fs = std::filesystem;
+
+template<class Operation>
+bool RetryFileOperation(Operation operation) {
+    const auto deadline = Clock::now() + 100ms;
+    do {
+        if (operation()) return true;
+        const DWORD error = GetLastError();
+        if (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION) return false;
+        Sleep(1);
+    } while (Clock::now() < deadline);
+    return false;
+}
+
+class ReplayDirectory {
+public:
+    ReplayDirectory() {
+        auto path = fs::temp_directory_path() / (L"meltycat-replay-" + std::to_wstring(GetCurrentProcessId()) +
+                                                L"-" + std::to_wstring(GetTickCount64()));
+        if (!fs::create_directory(path)) throw std::runtime_error("could not create isolated replay directory");
+        path_ = std::move(path);
+    }
+
+    ~ReplayDirectory() {
+        std::error_code error;
+        for (fs::directory_iterator entry(path_, error), end; !error && entry != end; entry.increment(error)) {
+            std::error_code removeError;
+            fs::remove(entry->path(), removeError);
+        }
+        fs::remove(path_, error);
+    }
+
+    const fs::path& Path() const { return path_; }
+
+    fs::path File(std::wstring_view name) const {
+        const fs::path leaf(name);
+        if (leaf.empty() || leaf.filename() != leaf || name == L"." || name == L".." ||
+            name.find(L':') != std::wstring_view::npos) throw std::runtime_error("invalid replay path");
+        return path_ / leaf;
+    }
+
+    void Write(const std::wstring& name, std::string_view bytes, WallClock::time_point now) const {
+        const auto temp = path_ / L".replay-tmp";
+        {
+            std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+            out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+            if (!out) throw std::runtime_error("could not write replay step");
+        }
+        {
+            const HANDLE file = CreateFileW(temp.c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                                            nullptr, OPEN_EXISTING, 0, nullptr);
+            if (file == INVALID_HANDLE_VALUE) throw std::runtime_error("could not open replay step for timestamp");
+            const winrt::handle handle{file};
+            using FileDuration = std::chrono::duration<std::int64_t, std::ratio<1, 10000000>>;
+            ULARGE_INTEGER time{};
+            time.QuadPart = static_cast<ULONGLONG>(std::chrono::duration_cast<FileDuration>(now.time_since_epoch()).count()
+                                                   + 116444736000000000LL);
+            const FILETIME written{time.LowPart, time.HighPart};
+            if (!SetFileTime(handle.get(), nullptr, nullptr, &written)) throw std::runtime_error("could not set replay mtime");
+        }
+        const auto path = File(name);
+        if (!RetryFileOperation([&] {
+                return MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+            })) {
+            throw std::runtime_error("could not replace replay snapshot");
+        }
+    }
+
+private:
+    fs::path path_;
+};
+
+void Check(bool condition, std::string_view label, int& failures) {
+    std::cout << (condition ? "PASS " : "FAIL ") << label << '\n';
+    failures += !condition;
+}
+
+std::wstring_view PresenceName(Presence presence) {
+    switch (presence) {
+    case Presence::Present: return L"present";
+    case Presence::Lingering: return L"lingering";
+    case Presence::Absent: return L"absent";
+    }
+    return {};
+}
+
+int RunReplay(const fs::path& file, Scene scene) {
+    std::ifstream stream(file, std::ios::binary);
+    if (!stream) throw std::runtime_error("could not open shared replay");
+    const std::string data(std::istreambuf_iterator<char>{stream}, {});
+    const auto replay = JsonObject::Parse(winrt::to_hstring(data));
+    const auto start = ParseUtc(replay.GetNamedString(L"start"));
+    if (!start || replay.GetNamedString(L"format") != L"meltycat-signal-replay" ||
+        replay.GetNamedNumber(L"formatVersion") != 1) throw std::runtime_error("invalid shared replay header");
+    scene.linger = std::chrono::duration<double>(replay.GetNamedNumber(L"lingerSeconds"));
+    const ReplayDirectory directory;
+    SignalReader reader(directory.Path());
+    Trigger trigger;
+    int assertions = 0;
+    int index = 0;
+    for (const auto& value : replay.GetNamedArray(L"steps")) {
+        ++index;
+        const auto step = value.GetObject();
+        const auto offset = std::chrono::duration<double>(step.GetNamedNumber(L"at"));
+        const auto wall = *start + std::chrono::duration_cast<WallClock::duration>(offset);
+        const Clock::time_point now(std::chrono::duration_cast<Clock::duration>(offset));
+        if (const auto write = step.TryLookup(L"write")) {
+            const auto text = step.TryLookup(L"text");
+            const auto bytes = text ? text.GetString() : step.GetNamedValue(L"snapshot").Stringify();
+            directory.Write(std::wstring(write.GetString()), winrt::to_string(bytes), wall);
+        }
+        if (const auto remove = step.TryLookup(L"remove")) fs::remove(directory.File(remove.GetString()));
+        if (step.GetNamedBoolean(L"restartReader", false)) {
+            reader = SignalReader(directory.Path());
+            trigger = Trigger{};
+        }
+        const auto actual = reader.Read(wall);
+        trigger.Update(scene, actual, now);
+        if (const auto expected = step.TryLookup(L"expect")) {
+            ++assertions;
+            const auto row = expected.GetObject();
+            const auto names = row.GetNamedArray(L"valid");
+            const bool namesMatch = names.Size() == actual.size() &&
+                std::equal(actual.begin(), actual.end(), names.begin(), [](const auto& snapshot, const auto& name) {
+                    return snapshot.name == std::wstring_view(name.GetString());
+                });
+            if (!namesMatch || row.GetNamedString(L"guest") != PresenceName(trigger.State(scene, now))) {
+                throw std::runtime_error("comparison failed at step " + std::to_string(index));
+            }
+        }
+    }
+    return assertions;
+}
+
+void CheckReplays(const fs::path& source, const Scene& scene, int& failures) {
+    int count = 0;
+    int assertions = 0;
+    for (const auto& entry : fs::directory_iterator(source)) {
+        if (entry.path().extension() != L".json") continue;
+        ++count;
+        try {
+            const int passed = RunReplay(entry.path(), scene);
+            assertions += passed;
+            std::cout << "PASS " << entry.path().filename().string() << " (" << passed << " assertions)\n";
+        } catch (const std::exception& error) {
+            ++failures;
+            std::cerr << "FAIL " << entry.path().filename().string() << ": " << error.what() << '\n';
+        }
+    }
+    Check(count > 0 && assertions > 0, "the native reader ran the shared replay directory", failures);
+    std::cout << "Shared replay coverage: " << count << " files, " << assertions << " passing assertions\n";
+}
+
+void CheckConcurrentPublication(int& failures) {
+    const ReplayDirectory directory;
+    const auto now = *ParseUtc(L"2026-11-28T23:00:00Z");
+    const std::wstring name = L"codex.concurrent.json";
+    const auto path = directory.File(name);
+    const std::string prefix = R"({"protocol":"meltycat-signal","protocolVersion":1,"source":"codex","instance":"concurrent","updatedAt":"2026-11-28T23:00:00Z","ttlSeconds":900,"state":)";
+    const std::string working = prefix + R"("working","padding":"left"})";
+    const std::string waiting = prefix + R"("waiting","padding":"a different length"})";
+    directory.Write(name, working, now);
+    std::atomic<bool> finished{false};
+    bool writerOkay = true;
+    std::thread writer([&] {
+        try {
+            for (int round = 0; round < 75; ++round) {
+                const auto& expected = round % 2 ? waiting : working;
+                directory.Write(name, expected, now);
+                {
+                    std::ifstream observed(path, std::ios::binary);
+                    const std::string bytes(std::istreambuf_iterator<char>{observed}, {});
+                    if (bytes != expected) throw std::runtime_error("claimed replacement did not publish the snapshot");
+                }
+                if (round % 3 == 0 && !RetryFileOperation([&] { return DeleteFileW(path.c_str()); })) {
+                    throw std::runtime_error("could not delete the current snapshot");
+                }
+            }
+        } catch (const std::exception&) {
+            writerOkay = false;
+        }
+        finished = true;
+    });
+    bool readerOkay = true;
+    int observations = 0;
+    try {
+        SignalReader reader(directory.Path());
+        do {
+            const auto snapshots = reader.Read(now);
+            readerOkay &= snapshots.empty() || (snapshots.size() == 1 && snapshots.front().name == name);
+            const auto file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                          nullptr, OPEN_EXISTING, 0, nullptr);
+            if (file == INVALID_HANDLE_VALUE) continue;
+            const winrt::handle handle{file};
+            std::array<char, 512> bytes{};
+            DWORD count = 0;
+            const BOOL read = ReadFile(handle.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &count, nullptr);
+            const std::string_view observed(bytes.data(), count);
+            readerOkay &= read && (observed == working || observed == waiting);
+            ++observations;
+        } while (!finished);
+    } catch (const std::exception&) {
+        readerOkay = false;
+    }
+    writer.join();
+    Check(writerOkay && readerOkay && observations > 0,
+          "concurrent native reads see whole snapshots while the writer replaces and deletes them", failures);
+}
+
+Scene TestScene(Scene scene) {
+    scene.farDistance = 50;
+    scene.nearDistance = -11;
+    scene.wait = {0.2f, 0.2f};
+    scene.step = {1.0f, 1.0f};
+    scene.pause = {0.2f, 0.2f};
+    scene.peekEvery = {0.5f, 0.5f};
+    scene.peek = {0.2f, 0.2f};
+    scene.dashChance = 0;
+    scene.approachSpeed = 20;
+    scene.retreatSpeed = 80;
+    scene.stare = 0.3f;
+    scene.react = 0.1f;
+    scene.settle = 0.4f;
+    scene.resume = 0.3f;
+    return scene;
+}
+
+struct Game {
+    Scene scene;
+    Choreography crab{42};
+    GuestFrame frame;
+
+    GuestFrame Tick(CatResponse cat = {}, Presence presence = Presence::Present,
+                    std::optional<float> room = 200.0f, bool reduceMotion = false) {
+        frame = crab.Advance(scene, presence, room, reduceMotion, cat, 0.01f);
+        return frame;
+    }
+
+    GuestFrame Play(int frames, CatResponse cat = {}) {
+        for (int i = 0; i < frames; ++i) Tick(cat);
+        return frame;
+    }
+};
+
+void CheckPeeking(Scene scene, int& failures) {
+    Game game{TestScene(std::move(scene))};
+    const auto appeared = game.Tick({true, false, false});
+    Check(appeared.visible && appeared.distance == game.scene.farDistance && appeared.opacity == 1 &&
+          appeared.request == GuestRequest::Doze,
+          "the crab appears at home and asks the cat to doze", failures);
+    game.Play(60, {true, false, false});
+    auto frame = game.Play(35);
+    Check(frame.distance == appeared.distance && frame.blink == 0,
+          "the entrance hold and shut-eye interval both gate movement", failures);
+    game.Play(50);
+    Check(game.frame.distance < appeared.distance,
+          "the crab starts creeping after the cat closes its eyes", failures);
+    for (int i = 0; i < 80 && game.frame.request != GuestRequest::Peek; ++i) game.Tick();
+    const float caught = game.frame.distance;
+    Check(game.frame.request == GuestRequest::Peek, "a scheduled peek starts mid-step", failures);
+
+    bool still = true;
+    int peekFrames = 0;
+    while (game.frame.request == GuestRequest::Peek && peekFrames < 40) {
+        frame = game.Tick({true, false, false});
+        still &= frame.distance == caught && frame.blink == 0;
+        ++peekFrames;
+    }
+    Check(still && peekFrames >= 19 && peekFrames <= 21 && game.frame.request == GuestRequest::Doze,
+          "an active peek expires while the cat is looking and the crab stays frozen", failures);
+    frame = game.Play(25);
+    Check(frame.distance == caught && frame.blink == 0,
+          "the crab stays frozen during the shut-eye recovery after a peek", failures);
+    for (int i = 0; i < 60 && game.frame.distance == caught; ++i) game.Tick();
+    Check(game.frame.distance < caught, "after recovery the crab resumes its interrupted step", failures);
+
+    Game blinking{TestScene(game.scene)};
+    blinking.scene.peekEvery = {60.0f, 60.0f};
+    blinking.scene.approachSpeed = 2;
+    bool sawBlink = false;
+    for (int i = 0; i < 780; ++i) {
+        frame = blinking.Tick();
+        sawBlink |= frame.blink > 0;
+    }
+    const float watched = frame.distance;
+    bool frozen = true;
+    for (int i = 0; i < 150; ++i) {
+        frame = blinking.Tick({true, false, false});
+        frozen &= frame.blink == 0 && frame.distance == watched;
+    }
+    Check(sawBlink && frozen, "the crab blinks at ease and freezes with eyes open when watched", failures);
+}
+
+void CheckNearAndReturn(Scene scene, int& failures) {
+    Game game{TestScene(std::move(scene))};
+    game.scene.peekEvery = {60.0f, 60.0f};
+    game.scene.react = 0;
+    for (int i = 0; i < 1000 && game.frame.request != GuestRequest::AttendOne; ++i) game.Tick();
+    Check(game.frame.distance == game.scene.nearDistance && game.frame.request == GuestRequest::AttendOne &&
+          game.frame.Target().X < 0,
+          "the signed near point starts the stare with the crab partly inside the cat box", failures);
+    const CatResponse attending{true, true, false};
+    game.Play(10, attending);
+    const auto interrupted = game.Play(60, {true, false, true});
+    Check(interrupted.distance == game.scene.nearDistance && interrupted.request == GuestRequest::AttendOne,
+          "attention loss freezes the stare even with an unrelated brace", failures);
+    game.Play(20, attending);
+    Check(game.frame.request == GuestRequest::AttendOne,
+          "returned attention waits out the recovery before finishing the stare", failures);
+    game.Play(150, attending);
+    Check(game.frame.distance == game.scene.nearDistance && game.frame.request == GuestRequest::AttendTwo,
+          "zero react time still requires a target-specific brace", failures);
+    game.Tick({true, true, true});
+    const auto nearPoint = game.frame.distance;
+
+    float fastest = 0;
+    float lastSpeed = 0;
+    auto first = game.Tick({true, false, false});
+    const float firstSpeed = (first.distance - nearPoint) / 0.01f;
+    for (int i = 0; i < 250 && game.frame.distance < game.scene.farDistance; ++i) {
+        const float previous = game.frame.distance;
+        game.Tick({true, false, false});
+        lastSpeed = (game.frame.distance - previous) / 0.01f;
+        fastest = std::max(fastest, lastSpeed);
+    }
+    Check(firstSpeed > 0 && firstSpeed < game.scene.retreatSpeed / 2 && fastest > 0.99f * game.scene.retreatSpeed &&
+          lastSpeed < game.scene.retreatSpeed / 3 && game.frame.distance == game.scene.farDistance &&
+          game.frame.request == GuestRequest::AttendTwo,
+          "the crab bolts even without attention and brakes at home", failures);
+    game.Play(50, attending);
+    Check(game.frame.request == GuestRequest::AttendOne, "the cat steps down from its brace to level one", failures);
+    game.Play(80, attending);
+    Check(game.frame.request == GuestRequest::AttendZero, "the cat watches without hunting before dozing", failures);
+    game.Play(100, attending);
+    Check(game.frame.request == GuestRequest::Doze, "the game goes back to doze and wait", failures);
+}
+
+void CheckGeometryAndCancellation(Scene scene, int& failures) {
+    Game game{TestScene(std::move(scene))};
+    const auto noPerch = game.Tick({}, Presence::Present, std::nullopt);
+    Check(!noPerch.visible && !noPerch.request, "the crab waits to be placed until there is a perch", failures);
+    const auto narrow = game.Tick({}, Presence::Lingering, 25.0f);
+    Check(narrow.visible && narrow.distance == 25 && narrow.leftExtent == 25 + crabWidth,
+          "a narrower perch clamps home and protects the full footprint", failures);
+    const auto noRoom = game.Tick({}, Presence::Present, -12.0f);
+    Check(!noRoom.visible && !noRoom.request, "a perch narrower than the signed near point hides the crab", failures);
+    const auto reduced = game.Tick({}, Presence::Present, 200.0f, true);
+    Check(reduced.visible && reduced.distance == game.scene.farDistance && !reduced.request && reduced.blink == 0,
+          "reduced motion keeps the crab static and leaves the cat alone", failures);
+    const auto removed = game.Tick({}, Presence::Absent, 200.0f, true);
+    Check(!removed.visible && !removed.request, "reduced-motion departures are immediate", failures);
+
+    game.scene.wait = {10.0f, 10.0f};
+    game.Play(130);
+    const auto leaving = game.Tick({}, Presence::Absent);
+    Check(leaving.visible && !leaving.request && leaving.distance > game.scene.farDistance,
+          "losing the last signal releases the cat and starts departure", failures);
+    const auto calledBack = game.Tick();
+    Check(calledBack.visible && calledBack.request == GuestRequest::Doze && calledBack.distance < leaving.distance,
+          "a signal during departure calls the crab back at stroll speed", failures);
+}
+
+void CheckFixtureWithAnimation(const Scene& scene, int& failures) {
+    cat::Animation animation;
+    Choreography crab{42};
+    GuestFrame previous;
+    const auto start = Clock::time_point{} + 120s;
+    bool peeked = false;
+    bool braced = false;
+    bool watchedAtHome = false;
+    bool safeMotion = true;
+    int rounds = 0;
+    for (int i = 0; i < 40000 && rounds < 3; ++i) {
+        const auto now = start + 16667us * i;
+        const CatResponse cat{animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest()};
+        animation.Observe(now, POINT{100, 80}, DWORD{1}, 1.0f, false);
+        const auto guest = crab.Advance(scene, Presence::Present, 300.0f, false, cat, 0.016667f);
+        guest.ApplyRequest(animation);
+        const auto pose = animation.Sample(now, {100.0f, 80.0f}, 1.0f, i == 0);
+        peeked |= guest.request == GuestRequest::Peek && pose.eyeOpen > 0.2f && pose.alert == 0.0f;
+        braced |= animation.BracedAtGuest();
+        if (previous.visible && guest.distance < previous.distance) {
+            safeMotion &= !cat.looking && guest.request != GuestRequest::Peek;
+        }
+        if (previous.visible && guest.distance > previous.distance) safeMotion &= braced;
+        watchedAtHome |= guest.distance == scene.farDistance && guest.request == GuestRequest::AttendZero;
+        if (watchedAtHome && guest.request == GuestRequest::Doze) {
+            ++rounds;
+            braced = false;
+            watchedAtHome = false;
+        }
+        previous = guest;
+    }
+    Check(rounds == 3 && peeked && safeMotion,
+          "the actual Windows animation drives three full rounds of the bundled fixture", failures);
+}
+
+void CheckMovingTime(Scene scene, int& failures) {
+    scene = TestScene(std::move(scene));
+    scene.peekEvery = {60.0f, 60.0f};
+    scene.step = scene.dash = {30.0f, 30.0f};
+    const auto countMovingFrames = [](Scene values) {
+        Game game{std::move(values)};
+        game.Tick();
+        int moved = 0;
+        for (int i = 0; i < 2000 && game.frame.distance > game.scene.nearDistance; ++i) {
+            const auto before = game.frame.distance;
+            const auto frame = game.Tick();
+            if (frame.distance < before) ++moved;
+        }
+        return game.frame.distance == game.scene.nearDistance ? moved : 0;
+    };
+    bool doubled = true;
+    for (const float chance : {0.0f, 1.0f}) {
+        scene.dashChance = chance;
+        auto half = scene;
+        half.approachSpeed *= 0.5f;
+        half.dashSpeed *= 0.5f;
+        const auto original = countMovingFrames(scene);
+        doubled &= original > 0 && std::abs(countMovingFrames(half) - 2 * original) <= 2;
+    }
+    Check(doubled, "halving speed doubles active movement time for a fixed creep or dash", failures);
+}
+
+void CheckDrawing(int& failures) {
+    using namespace Gdiplus;
+    GdiplusStartupInput input;
+    ULONG_PTR token = 0;
+    const bool started = GdiplusStartup(&token, &input, nullptr) == Ok;
+    Check(started, "GDI+ starts for the Windows fixture rendering test", failures);
+    if (!started) return;
+    {
+        Bitmap bitmap(224, 190, PixelFormat32bppARGB);
+        Graphics graphics(&bitmap);
+        graphics.Clear(Color(0, 0, 0, 0));
+        graphics.TranslateTransform(150.0f, 0.0f);
+        DrawCrab(graphics, {true, 96.0f, 126.0f, 0, 1.0f, 0, std::nullopt});
+        Color shell;
+        Color empty;
+        const bool drawn = bitmap.GetPixel(39, 65, &shell) == Ok && bitmap.GetPixel(9, 65, &empty) == Ok;
+        Check(drawn && shell.GetValue() == Color(255, 0xE3, 0x57, 0x30).GetValue() && empty.GetA() == 0,
+              "GDI+ paints the placeholder at the requested gap inside a transparent footprint", failures);
+    }
+    GdiplusShutdown(token);
+}
+
+} // namespace
+
+int main() {
+    winrt::init_apartment(winrt::apartment_type::single_threaded);
+    int failures = 0;
+    try {
+        const auto scene = LoadCrabScene();
+        Check(scene.has_value(), "the executable resource contains a valid shared Crab Scene", failures);
+        if (scene) {
+            CheckReplays(L"encounters/replays", *scene, failures);
+            CheckConcurrentPublication(failures);
+            CheckPeeking(*scene, failures);
+            CheckNearAndReturn(*scene, failures);
+            CheckGeometryAndCancellation(*scene, failures);
+            CheckFixtureWithAnimation(*scene, failures);
+            CheckMovingTime(*scene, failures);
+            CheckDrawing(failures);
+        }
+        Check(ParseUtc(L"2026-11-28T23:00:00.0000001Z") > ParseUtc(L"2026-11-28T23:00:00Z") &&
+              !ParseUtc(L"2026-02-30T23:00:00Z") && !ParseUtc(L"2026-11-28T23:00:00+00:00"),
+              "timestamp validation preserves UTC fractions and rejects invalid dates or offsets", failures);
+    } catch (const std::exception& error) {
+        std::cerr << "FAIL " << error.what() << '\n';
+        ++failures;
+    }
+    winrt::uninit_apartment();
+    return failures ? 1 : 0;
+}

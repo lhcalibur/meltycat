@@ -1,4 +1,5 @@
 #include "animation.h"
+#include "encounters.h"
 #include "poof.h"
 #include "skin_window.h"
 #include "updates.h"
@@ -8,10 +9,12 @@
 #include <roapi.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
+#include <wtsapi32.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <cwchar>
 #include <future>
 #include <iterator>
@@ -36,7 +39,7 @@ constexpr auto trayFocusHandoff = std::chrono::milliseconds(500);
 Clock::duration PerchFrameInterval(const cat::Pose& pose, bool recentInput) {
     if (recentInput || pose.hunt > 0 || pose.brace > 0 || pose.chatter > 0 ||
         pose.squint > 0 || pose.petSymbolCount > 0 || pose.tailMotion > 0 ||
-        pose.dreamCount > 0 || pose.earTwitch > 0) {
+        pose.dreamCount > 0 || pose.earTwitch > 0 || (pose.alert == 0 && pose.eyeOpen > 0)) {
         return frameInterval;
     }
     return pose.alert > 0 ? frameInterval * 2 : frameInterval * 4;
@@ -208,6 +211,7 @@ struct Placement {
     float scale = 1.0f;
     float tailDirection = 1.0f;
     LONG topPadding = 0;
+    LONG leftEdge = 0;
 
     bool operator==(const Placement& other) const {
         return target == other.target && origin.x == other.origin.x && origin.y == other.origin.y &&
@@ -216,6 +220,10 @@ struct Placement {
 
     Gdiplus::PointF LocalCursor(POINT cursor) const {
         return {(cursor.x - origin.x) / scale, (cursor.y - origin.y - topPadding) / scale};
+    }
+
+    float GuestRoom() const {
+        return (origin.x - leftEdge) / scale - encounters::crabWidth;
     }
 };
 
@@ -276,7 +284,7 @@ bool FindPlacement(HWND foreground, HWND overlay, Placement& placement) {
     const LONG topPadding = std::clamp(normalTop - work.top, 0L, pixels(cat::topPadding));
     placement = {target,
                  {std::clamp(desiredX, work.left, rightLimit), normalTop - topPadding},
-                 scale, tailOutside ? 1.0f : -1.0f, topPadding};
+                 scale, tailOutside ? 1.0f : -1.0f, topPadding, std::max(work.left, frame.left)};
     return true;
 }
 
@@ -286,18 +294,27 @@ struct DisplayedFrame {
     Skin skin;
     bool resting;
     BYTE opacity;
+    encounters::GuestFrame guest;
+
+    LONG LeftOutset() const {
+        if (!guest.visible) return 0;
+        return std::min(placement.origin.x - placement.leftEdge,
+                        static_cast<LONG>(std::ceil(guest.leftExtent * placement.scale)));
+    }
 };
 
 bool RenderCat(Surface& surface, const DisplayedFrame& frame) {
     const auto& placement = frame.placement;
-    const LONG width = std::lround(cat::width * placement.scale);
+    const auto leftOutset = frame.LeftOutset();
+    const LONG width = std::lround(cat::width * placement.scale) + leftOutset;
     const LONG height = std::lround(cat::height * placement.scale) + placement.topPadding;
     if (!surface.Resize(width, height)) return false;
     Gdiplus::Bitmap bitmap(width, height, width * 4, PixelFormat32bppPARGB, surface.Pixels());
     Gdiplus::Graphics g(&bitmap);
     g.Clear(Gdiplus::Color(0, 0, 0, 0));
-    g.TranslateTransform(0.0f, static_cast<float>(placement.topPadding));
+    g.TranslateTransform(static_cast<float>(leftOutset), static_cast<float>(placement.topPadding));
     g.ScaleTransform(placement.scale, placement.scale);
+    encounters::DrawCrab(g, frame.guest);
     cat::Draw(g, frame.pose, *frame.skin, placement.topPadding / placement.scale);
     return true;
 }
@@ -319,7 +336,9 @@ public:
           window_(CreateOverlay(L"MeltyCat poof")) {
         if (leaving) {
             opacity_ = leaving->opacity;
-            RenderCat(snapshot_, *leaving);
+            auto catOnly = *leaving;
+            catOnly.guest = {};
+            RenderCat(snapshot_, catOnly);
         }
     }
 
@@ -383,6 +402,12 @@ struct App {
     POINT cursor{};
     Surface surface;
     cat::Animation animation;
+    encounters::Runtime encounters;
+    HPOWERNOTIFY displayNotification = nullptr;
+    bool sessionNotification = false;
+    bool displayOff = false;
+    bool systemSuspended = false;
+    bool sessionLocked = false;
     NOTIFYICONDATAW tray{};
     SkinLibrary skins;
     TrayMenu trayMenu{skins};
@@ -465,6 +490,14 @@ struct App {
         const auto inputTick = GetLastInputInfo(&input) ? std::optional<DWORD>(input.dwTime) : std::nullopt;
         animation.Observe(now, cursor, inputTick, placement.scale, overCat);
 
+        const bool enabled = trayMenu.EncountersEnabled();
+        encounters.SetEnabled(enabled);
+        encounters.SetPaused(displayOff || systemSuspended || sessionLocked);
+        const auto room = hasPerch ? std::optional<float>(placement.GuestRoom()) : std::nullopt;
+        const auto guest = encounters.Frame(now, room, enabled && hasPerch && ReduceMotion(),
+                                            {animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest()});
+        guest.ApplyRequest(animation);
+
         if (!hasPerch) {
             if (displayed) ShowWindow(overlay, SW_HIDE);
             displayed.reset();
@@ -480,19 +513,21 @@ struct App {
             opacity = static_cast<BYTE>(std::lround(255 * PoofCatOpacity(true, arrival->reduceMotion, progress)));
             if (progress >= 1) arrival.reset();
         }
-        const auto nextFrame = (presence.Settling() || arrival || !poofs.empty()) ? frameInterval
+        const auto nextFrame = (presence.Settling() || arrival || !poofs.empty() || guest.visible) ? frameInterval
             : PerchFrameInterval(pose, inputTick && GetTickCount() - *inputTick < 800);
-        const bool resting = pose.alert == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 &&
+        const bool resting = pose.alert == 0 && pose.eyeOpen == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 &&
                              pose.earTwitch == 0 && pose.squint == 0 && pose.petSymbolCount == 0;
         const auto& skin = trayMenu.ActiveSkin();
         if (!arriving && resting && samePlacement && displayed->resting && displayed->skin == skin &&
+            guest.SameDrawing(displayed->guest) &&
             pose.pawTuckLeft == displayed->pose.pawTuckLeft && pose.pawTuckRight == displayed->pose.pawTuckRight) {
             return nextFrame;
         }
 
-        const DisplayedFrame frame{placement, pose, skin, resting, opacity};
+        const DisplayedFrame frame{placement, pose, skin, resting, opacity, guest};
         if (!RenderCat(surface, frame)) return nextFrame;
-        if (!Present(overlay, surface, placement.origin, opacity, newPerch)) return nextFrame;
+        const POINT overlayOrigin{placement.origin.x - frame.LeftOutset(), placement.origin.y};
+        if (!Present(overlay, surface, overlayOrigin, opacity, newPerch)) return nextFrame;
         if (event == PerchEvent::Appear && style == PoofStyle::Cloud) {
             // The arrival cloud is above the main overlay.
             poofs.emplace_back(placement, now, false);
@@ -587,6 +622,11 @@ struct App {
             StartUpdateCheck(true);
             return;
         }
+        if (action == TrayMenu::Action::EncountersChanged) {
+            const HWND foreground = GetForegroundWindow();
+            Frame(foreground ? foreground : menuOwner);
+            return;
+        }
         if (action == TrayMenu::Action::ChangeSkin) {
             skinWindow.Show();
         } else {
@@ -674,11 +714,32 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         if (wParam == trayTimer) app->RegisterTrayIcon();
         if (wParam == updateTimer) app->StartUpdateCheck(false);
         return 0;
+    case WM_POWERBROADCAST:
+        if (wParam == PBT_APMSUSPEND) app->systemSuspended = true;
+        if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) app->systemSuspended = false;
+        if (wParam == PBT_POWERSETTINGCHANGE && lParam) {
+            const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lParam);
+            if (setting->PowerSetting == GUID_SESSION_DISPLAY_STATUS && setting->DataLength == sizeof(DWORD)) {
+                DWORD state;
+                std::memcpy(&state, setting->Data, sizeof(state));
+                app->displayOff = state == 0;
+            }
+        }
+        app->encounters.SetPaused(app->displayOff || app->systemSuspended || app->sessionLocked);
+        return TRUE;
+    case WM_WTSSESSION_CHANGE:
+        if (wParam == WTS_SESSION_LOCK || wParam == WTS_SESSION_UNLOCK) {
+            app->sessionLocked = wParam == WTS_SESSION_LOCK;
+            app->encounters.SetPaused(app->displayOff || app->systemSuspended || app->sessionLocked);
+        }
+        return 0;
     case trayMessage:
         if (lParam == WM_LBUTTONDOWN || lParam == WM_RBUTTONDOWN) app->RememberTrayPerch();
         if (lParam == WM_LBUTTONUP || lParam == WM_RBUTTONUP) app->ShowTrayMenu();
         return 0;
     case WM_DESTROY:
+        if (app->displayNotification) UnregisterPowerSettingNotification(app->displayNotification);
+        if (app->sessionNotification) WTSUnRegisterSessionNotification(window);
         KillTimer(window, trayTimer);
         KillTimer(window, updateTimer);
         Shell_NotifyIconW(NIM_DELETE, &app->tray);
@@ -702,6 +763,9 @@ int Run(HINSTANCE instance, const std::filesystem::path& skinFile) {
 
     app.overlay = CreateOverlay(L"meltycat", &app);
     if (!app.overlay) return 1;
+    app.displayNotification = RegisterPowerSettingNotification(app.overlay, &GUID_SESSION_DISPLAY_STATUS,
+                                                               DEVICE_NOTIFY_WINDOW_HANDLE);
+    app.sessionNotification = WTSRegisterSessionNotification(app.overlay, NOTIFY_FOR_THIS_SESSION) != FALSE;
 
     app.tray.cbSize = sizeof(app.tray);
     app.tray.hWnd = app.overlay;
