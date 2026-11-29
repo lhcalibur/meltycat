@@ -12,7 +12,8 @@ Changing them takes a PR that both sides review. A platform PR never edits them 
 | `replays/*.json` | Signal sequences with the expected reader result, for unit tests and for replaying by hand |
 | `ACCEPTANCE.md` | Behaviour scenarios both builds must pass, by gate |
 
-Status: Step 0 draft. Values marked *provisional* are starting points that Step 1 measurements may change; they are
+Status: Gate 0 passed at `a897b78`. The cat's requests (section 4) and the choreography (section 5) were reworked
+after play-testing on macOS on 2026-11-29. Values marked *provisional* may still change with measurements; they are
 listed again under [Open items](#8-open-items).
 
 ## 1. Terms
@@ -191,108 +192,147 @@ A valid snapshot **matches** when its `source` and `state` are listed. The guest
 - `absent` otherwise. Going from `absent` to `present` starts the choreography; going from `lingering` to `absent`
   ends it (5.4).
 
-## 4. Attention and hunt requests
+## 4. What a guest may ask of the cat
 
-This is the only way a Scene acts on the cat. The names are the contract's; each build may name its code as it likes.
+This is the only way a Scene acts on the cat. Every request changes only what the cat *shows*; none of them touches
+real-input state. The names are the contract's; each build may name its code as it likes.
 
 ### 4.1 Requests (choreography → cat)
 
-- `attend(level)` with level 1 or 2: look at the guest's current position and present that hunt level towards it.
-  The guest's position is updated every frame.
-- `release()`: drop all guest requests.
+At most one at a time; a new request replaces the last.
 
-### 4.2 Who has the cat's attention
+- `doze`: look asleep, whatever ordinary input does. The nap shows every paw (no paw tucks), however often the cat
+  dozes off again.
+- `peek`: while dozing, open the eyes partway (to 0.6) without lifting the head, moving the body or the tail, and
+  without ear twitches or dreams. The eyes open over 0.25 s and close over 0.7 s.
+- `attend(level)`, level 0, 1 or 2: awake, looking at the guest's current position, presenting that hunt level
+  towards it (0 means just watching). The guest's position is updated every frame. A guest's level 2 brace is
+  fully shown 0.19 s after it is asked for; a brace the player builds keeps its own timing.
+- `release()`: no request; the cat lives its own life from real input.
+
+### 4.2 Who has the cat
 
 Highest first:
 
 1. **Petting.** Unchanged from today.
 2. **The player's hunt**: the real-input hunt stage is level 1 or above.
-3. **Following the player**: after the player's hunt has taken the cat from the guest, the cat keeps watching the
-   cursor, at any speed, until the mouse has been still for `returnStillSeconds` (*provisional* 1.5).
-4. **The guest**, while it has an `attend` request.
+3. **Following the player**: after the player's hunt has taken the cat from a guest's request, the cat keeps
+   watching the cursor, at any speed, until the mouse has been still for `returnStillSeconds` (1.5).
+4. **The guest's request.**
 5. Default behaviour, as today.
 
-Ordinary mouse movement never takes the cat from the guest; only the existing level-1 shake gesture does.
+Ordinary mouse movement never takes the cat from a guest's request, a `doze` included; only the existing level-1
+shake gesture or petting does. When petting ends the request applies again at once.
 
 ### 4.3 Invariants
 
-- The real-input hunt stage, its timers and its thresholds are computed from real input only. A guest request
-  never sets, raises, sustains or resets them, and gesture detection while the cat watches the guest starts from
-  the real stage. The level the cat *presents* comes from whoever has attention.
-- Petting hit-testing, sleep, skins and rendering stay as they are. `Pose` stays internal: it is not part of this
+- The real-input hunt stage, its timers and its thresholds are computed from real input only. A request never sets,
+  raises, sustains or resets them, and gesture detection while a request applies starts from the real stage.
+- The real idle history keeps running under every request. While a `doze` applies it doesn't restart the nap.
+  Whenever a request puts the cat to sleep, or stops keeping it awake, the nap starts afresh at that moment, so the
+  tail settles from its full swing instead of stopping at once.
+- Petting hit-testing, skins and rendering stay as they are. `Pose` stays internal: it is not part of this
   contract.
-- While a guest is present the cat doesn't fall asleep; a guest arriving wakes a sleeping cat. This overrides what
-  is shown only: the real idle history keeps running, so once the guest is gone the cat sleeps or stays awake as
-  real input says.
 - With Encounters disabled, or with no guest, the cat behaves exactly as in v0.2.1.
 
 ### 4.4 Observable results (cat → choreography)
 
 Sampled every frame:
 
-- `attentionOnGuest`: the guest has the cat's attention (rule 4 above won).
+- `catLooking`: the cat's eyes are open for any reason: awake, waking, falling asleep, or peeking.
+- `attentionOnGuest`: an `attend` request has the cat (rule 4 won).
 - `bracedAtGuest`: `attentionOnGuest`, the request is level 2, and the level-2 brace is fully shown.
 
 The choreography reacts to these, never to the global hunt level.
 
-## 5. Choreography `approach-retreat`
+## 5. Choreography `sneak`
 
-The only `choreography.kind` in v0.3. A fixed loop, tuned by these fields (distances in cat units, speeds in cat
-units per second, times in seconds):
+The only `choreography.kind` in v0.3, a game of grandmother's footsteps: the cat dozes, the guest creeps closer
+only while the cat's eyes are shut, the cat peeks now and then, and once the guest is right beside it the cat stares,
+springs up, and the guest bolts home. All fields are required. Distances are cat units, speeds cat units per second,
+times seconds; a pair is a range drawn uniformly each time it is used.
 
 | Field | Fixture | Meaning |
 | --- | --- | --- |
-| `farDistance` | 96 | Where the guest waits |
-| `nearDistance` | 16 | How close the guest comes |
-| `waitSeconds` | [6, 14] | Wait at the far point, drawn uniformly each time the guest gets back there |
-| `approachSpeed` | 12 | Speed towards the cat |
-| `retreatSpeed` | 20 | Speed back to the far point |
-| `reactSeconds` | 0.8 | How long the guest holds once `bracedAtGuest` turns true, before retreating |
-| `settleSeconds` | 1.5 | Pause at the far point before the next wait starts |
-| `resumeSeconds` | 1.0 | After attention comes back to the guest, how long before the guest moves again |
+| `farDistance` | 180 | Home: where the guest appears, waits, and runs back to |
+| `nearDistance` | -11 | How close it creeps. At least −30: it may come into the empty left part of the cat's box |
+| `waitSeconds` | [0.2, 0.8] | Extra wait at home before creeping, once the cat is asleep |
+| `approachSpeed` | 12 | A careful step |
+| `stepSeconds` | [0.5, 1.2] | How long a careful step lasts |
+| `pauseSeconds` | [0.3, 1.0] | The hesitation after each step or dash |
+| `dashChance` | 0.25 | Chance that a step is a bold dash instead |
+| `dashSpeed` | 36 | A dash |
+| `dashSeconds` | [0.4, 0.8] | How long a dash lasts |
+| `peekEverySeconds` | [3, 8] | Time between peeks, counted only while the guest is at ease |
+| `peekSeconds` | [2, 10] | How long a peek lasts |
+| `stareSeconds` | 1.2 | Beside the cat, how long it stares at level 1 before springing up |
+| `reactSeconds` | 0.1 | How long the guest freezes once the brace is shown, before it bolts |
+| `retreatSpeed` | 165 | Full speed on the run home |
+| `settleSeconds` | 4.5 | How long the braced cat watches the guest at home |
+| `resumeSeconds` | 2.0 | How long the cat's eyes must stay shut, or its attention back, before the guest acts |
+
+Fixed for every Scene in v0.3: walking in or out goes at `2 × approachSpeed`; a new guest holds still 1 s after it
+appears; the run home reaches full speed within 0.12 s and brakes evenly over its last 40 units, never slower than
+3, to stop right at home; after the watch at home the cat spends 0.8 s at level 1 and 1 s at level 0 before it
+dozes.
 
 ### 5.1 Geometry
 
 The guest stands on the cat's perch line, the top edge of the window (cat-local `y = 72`, the corner the cat lies
 on), to the left of the cat. Its distance is the horizontal gap from the guest's right edge to the left edge of the
-cat's box (cat-local `x = 0`). The crab's footprint is 30 × 18 cat units (*provisional*). Each build extends its
-overlay to the left far enough to draw it; it reuses the cat's window and frame loop. The guest never stands past
-the left edge of the window it is on: when the window is narrower than `farDistance`, the far point moves in. If
-even `nearDistance` doesn't fit, the guest is hidden and the choreography paused until a perch fits.
+cat's box (cat-local `x = 0`). The crab's footprint is 30 × 18 cat units. Each build extends its overlay to the left
+far enough to draw it; it reuses the cat's window and frame loop. The guest never stands past the left edge of the
+window it is on, or of the screen's work area: when there is less room than `farDistance`, home moves in. If even
+`nearDistance` doesn't fit, the guest is hidden and the choreography paused until a perch fits. Home is placed only
+once the perch is known.
 
-### 5.2 Loop
+### 5.2 At ease
+
+The guest is **at ease** when `catLooking` has been false for `resumeSeconds`, and for at least 1 s after it first
+appears. Only an at-ease guest creeps, dashes, counts down to a peek or to the end of its wait, and blinks (5.6).
+`attentionLeft` is the same idea for the cat's attention: it restarts at `resumeSeconds` whenever
+`attentionOnGuest` turns false.
+
+### 5.3 Loop
 
 Movement advances with elapsed time, so the rhythm is the same at any frame rate.
 
-1. **Enter**: the guest walks in from the left to the far point and sends `attend(1)`.
-2. **Wait** at the far point for the drawn time.
-3. **Approach** at `approachSpeed` until the distance is `nearDistance`.
-4. **Near**: send `attend(2)`. When `bracedAtGuest` has been true for `reactSeconds`, go on. There is no timeout:
-   the guest retreats only after seeing the cat brace at it. With attention on the guest, `attend(2)` always ends
-   in the brace (ACCEPTANCE.md, scenario 2); without it, 5.3 applies.
-5. **Retreat** to the far point at `retreatSpeed`; send `attend(1)` as it starts.
-6. **Settle** for `settleSeconds`, then go to 2.
+| Phase | Asks | What happens |
+| --- | --- | --- |
+| **Enter** | `doze` | The guest appears at home (5.1); one called back while leaving walks back home at `2 × approachSpeed` while at ease |
+| **Wait** | `doze` | Once at ease, waits a drawn `waitSeconds` |
+| **Sneak** | `doze`, `peek` | Steps and hesitations: each step is a dash with `dashChance`, else a careful step; a pause follows each. While at ease, `peekEverySeconds` counts down to a peek of `peekSeconds`, asked as `peek`. The guest moves only while at ease and not peeking, so a peek freezes it mid-step or mid-dash |
+| **Near** | `attend(1)`, then `attend(2)` | At `nearDistance`: `attend(1)` while `stareSeconds` count down (only while the request has the cat), then `attend(2)`. When `bracedAtGuest` has held for `reactSeconds`, go on. No timeout |
+| **Run home** | `attend(2)` | From standing, full speed, then braking to a stop at home |
+| **Watch** | `attend(2)`, `attend(1)`, `attend(0)` | At home, the guest holds still: `settleSeconds` braced, 0.8 s at level 1, 1 s at level 0 |
+| back to **Wait** | `doze` | The cat dozes off; the guest waits until at ease again |
 
-### 5.3 Interruptions
+### 5.4 Interruptions
 
-- **Attention taken** (`attentionOnGuest` turns false): an approaching guest stops where it is; a guest that is
-  near withdraws its level-2 request (keeps `attend(1)`) and stops its reaction timers; waiting, retreating and
-  settling continue. When attention returns, wait `resumeSeconds`, then carry on from the current position: at the
-  far point, wait; between, approach; at the near point, back to step 4.
-- **Perch change**: the guest is placed on the new perch at the same distance, clamped as in 5.1, and the
-  choreography continues.
-- **No perch** (the cat is hidden, for example by a full-screen window): the guest is hidden too and the
-  choreography paused.
-- **Screen sleep or session lock**: pause. On wake, read the signals first. Timers count only active time, so
-  missed loops are never replayed.
-- **Reduce motion** (system setting): the guest appears at the far point without walking, the cat gets `attend(1)`,
-  and there is no approach or retreat. Leaving is immediate.
+- **The player takes the cat** (petting, or the hunt shake): the cat's eyes are open, so the guest freezes wherever
+  it is, waiting and peek timers included. Once the cat dozes again and its eyes stay shut for `resumeSeconds`, the
+  game carries on. While **near**, a cat taken away gets `attend(1)` instead of 2 and its stare and brace don't
+  count; once its attention has been back for `resumeSeconds`, the stare or `attend(2)` carries on. The **run home**
+  carries on regardless.
+- **Perch change**: the guest keeps its distance on the new perch, clamped as in 5.1, and the game continues.
+- **No perch** (the cat is hidden, for example by a full-screen window): the guest is hidden, nothing is asked, and
+  the game is paused.
+- **Screen sleep or session lock**: pause. On wake, read the signals first. Timers count only active time, so missed
+  loops are never replayed.
+- **Reduce motion** (system setting): the guest stands still at home, nothing is asked, and it leaves at once.
 
-### 5.4 Ending
+### 5.5 Ending
 
-When the trigger becomes `absent`, or Encounters is disabled: cancel whatever step is running, `release()`, and
-the guest walks out to the left (or vanishes, under reduce motion or when Encounters is disabled). The cat picks up
-its life from real input. A match while the guest is leaving starts a new entrance.
+When the trigger becomes `absent`, or Encounters is disabled: cancel whatever phase is running, `release()`, and
+the guest walks out to the left at `2 × approachSpeed`, fading over the 40 units past home (or vanishes, under
+reduce motion or when Encounters is disabled). The cat picks up its life from real input. A match while the guest
+is leaving brings it back home.
+
+### 5.6 The crab
+
+The fixture's crab is a placeholder until Step 3. It blinks every 2.5–6 s (a 0.18 s blink), but only while at ease:
+never while the cat is looking at it, nor in the `resumeSeconds` after. Its legs step with the distance it travels,
+so they are still whenever it is.
 
 ## 6. Settings
 
@@ -335,13 +375,15 @@ To be settled by measurement, mostly in Step 1, and written back here:
   `turn_id`, both lowercase UUIDs; `turn_id` serves as `turn`. `Stop` fires when a turn ends with the chat still
   open, with the same ids as its start, and no `SessionEnd` came with it. One `SessionEnd` carrying only
   `session_id` arrived about 60 seconds after a `Stop`; what triggered it is not known yet. Two overlapping
-  chats kept separate ids. Still to measure: approval requests and resuming, interrupting, force quit, and
-  reopening a chat.
+  chats kept separate ids. An automatically reviewed tool use runs `PermissionRequest` → `PostToolUse` → `Stop`;
+  pressing stop sends `Interrupt`. Back in the same chat, the next turn reuses the `session_id` with a new
+  `turn_id`. Still to measure: a manual approval, a force quit and reopening, and the late `SessionEnd`.
 - **`ttlSeconds` default**: from the longest silent gaps seen during long thinking and long approval waits, and how
   long a force-quit file may linger.
 - **`waiting`**: which waits each adapter can really tell apart. v0.3 treats `waiting` like `working`.
-- **Reader interval** (2 s), **`returnStillSeconds`** (1.5 s), **`lingerSeconds`** (4 s), **crab footprint**
-  (30 × 18) and the **choreography fixture values**: tuned on both target machines in Step 2.
+- **Reader interval** (2 s) and **`lingerSeconds`** (4 s): confirmed with real adapters in Step 4.
+- **Rhythm**: the fixture values and the fixed timings in section 5 were tuned by play-testing on macOS. Windows
+  checks the same rhythm on its machine in Gate 2; any change goes through a shared PR.
 - **Overlay growth**: how far left each build can extend its window, and behaviour near screen edges and on
   narrow windows.
 - **Performance budget**: CPU, memory, wake-ups and entrance latency, old build vs Encounters off vs idle vs guest
