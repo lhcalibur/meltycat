@@ -132,6 +132,8 @@ final class Animation {
     private var guestDoze = false
     private var guestPeek: CGPoint?
     private var peek: CGFloat = 0
+    // The paws a guest's doze tucks, kept for the whole visit.
+    private var guestPose: (left: Bool, right: Bool)?
     private var followingPlayer = false
     private var guestKeptAwake = false
     private var presentedAwake = false
@@ -159,6 +161,7 @@ final class Animation {
         guestTarget = nil
         guestDoze = false
         guestPeek = nil
+        guestPose = nil
     }
 
     init(random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
@@ -314,7 +317,8 @@ final class Animation {
             if stationaryInput { stationaryInputAt = now }
 
             if let lastActivity, now - lastActivity >= Self.idleDuration {
-                beginSleep(lastActivity + Self.idleDuration)
+                // A cat a guest has put to sleep is already napping; real idle time mustn't restart its nap.
+                if !guestDoze { beginSleep(lastActivity + Self.idleDuration) }
                 self.lastActivity = nil
             }
             let mouseBurst = distance > 0 && mouseTravel >= Self.mouseWakeDistance
@@ -375,7 +379,14 @@ final class Animation {
         let dozing = guestDoze && !yielded
         let awake = !dozing && (realAwake || guestTarget != nil || guestDoze)
         // Whenever a guest puts the cat to sleep, or stops keeping it up, the nap starts afresh.
-        if presentedAwake && !awake && (dozing || guestKeptAwake) { beginSleep(now) }
+        if presentedAwake && !awake && (dozing || guestKeptAwake) {
+            beginSleep(now)
+            if dozing, let guestPose {
+                tuckLeft = guestPose.left
+                tuckRight = guestPose.right
+            }
+        }
+        if dozing && guestPose == nil { guestPose = (tuckLeft, tuckRight) }
         guestKeptAwake = awake && !realAwake
         presentedAwake = awake
         let hunting = guest != nil || (awake && huntStage != .ordinary)

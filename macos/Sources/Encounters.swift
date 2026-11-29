@@ -243,6 +243,9 @@ struct GuestChoreography {
     let choreography: Scene.Choreography
     private var random: AnyGenerator
     private(set) var phase = Phase.hidden
+    // The cat's eyes have stayed shut long enough for the guest to relax: to creep, and to blink.
+    private(set) var atEase = false
+    private var placed = false
     private var distance: CGFloat = 0
     private var timer: Double = 0
     private var braceHeld: Double = 0
@@ -274,8 +277,8 @@ struct GuestChoreography {
         if !wanted {
             if phase != .hidden && phase != .leaving { phase = reduceMotion ? .hidden : .leaving }
         } else if phase == .hidden || phase == .leaving {
-            // A new guest appears at the far point; one called back while leaving walks there.
-            if phase == .hidden { distance = far }
+            // A new guest appears at the far point once the perch is known; one called back while leaving walks there.
+            if phase == .hidden { placed = false }
             phase = .entering
         }
         if reduceMotion {
@@ -285,9 +288,14 @@ struct GuestChoreography {
                 distance = far
             }
         }
+        atEase = false
         guard phase != .hidden else { return Frame(visible: false, distance: distance, ask: nil) }
         // Without room the guest is hidden and everything waits.
         guard fits else { return Frame(visible: false, distance: distance, ask: nil) }
+        if !placed {
+            distance = far
+            placed = true
+        }
         if reduceMotion { return Frame(visible: true, distance: far, ask: nil) }
 
         // The guest moves only while the cat's eyes are shut, and gives a freshly closed pair resumeSeconds.
@@ -297,6 +305,7 @@ struct GuestChoreography {
             settleLeft = max(0, settleLeft - dt)
         }
         let unseen = !catLooking && settleLeft == 0
+        atEase = unseen
         if attending && !attentionOnGuest {
             attentionLeft = c.resumeSeconds
         } else if attentionOnGuest {
@@ -384,7 +393,7 @@ struct GuestChoreography {
         // Springing up from a doze: level 2 straight away, unless the player has just taken the cat.
         case .near: ask = .attend(stareLeft <= 0 && (ready || !attending && attentionLeft == 0) ? 2 : 1)
         case .retreating: ask = .attend(2)
-        case .settling: ask = .attend(1)
+        case .settling: ask = .attend(2)
         }
         return Frame(visible: phase != .hidden, distance: distance, ask: ask)
     }
@@ -452,7 +461,7 @@ struct EncounterRuntime {
             return (nil, nil)
         }
         if let lastDistance { walk += abs(frame.distance - lastDistance) * 0.9 }
-        let blink = self.blink.advance(dt: dt, watched: catLooking)
+        let blink = self.blink.advance(dt: dt, watched: !loop.atEase)
         lastDistance = frame.distance
         let far = min(scene.choreography.farDistance, room)
         let alpha = min(max(1 - (frame.distance - far) / GuestChoreography.offstage, 0), 1)

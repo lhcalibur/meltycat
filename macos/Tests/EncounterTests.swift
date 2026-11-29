@@ -133,13 +133,20 @@ private func choreographyTests(_ c: Scene.Choreography) {
         var c = c
         c.stareSeconds = 1.2
         var s = Stage(c)
+        // The first frames may come before the perch is known.
+        s.room = nil
+        s.run(0.3)
+        s.room = 400
         s.run(1.0 / 60)
         check(s.frame.visible && s.frame.ask == .doze && abs(s.frame.distance - c.farDistance) < 0.01,
-              "loop: appears at the far point and puts the cat to sleep")
+              "loop: appears at the far point and puts the cat to sleep, \(s.frame.distance)")
+        check(!s.loop.atEase, "loop: not at ease until the cat's eyes have stayed shut")
         s.until(.waiting)
         check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == .doze, "loop: waits at the far point")
         let waited = s.until(.sneaking)
-        check(waited >= c.waitSeconds.lowerBound - 0.05 && waited <= c.waitSeconds.upperBound + 0.05,
+        check(s.loop.atEase, "loop: at ease once the cat sleeps")
+        // The wait only runs once the cat's eyes have stayed shut for resumeSeconds.
+        check(waited >= c.waitSeconds.lowerBound - 0.05 && waited <= c.waitSeconds.upperBound + c.resumeSeconds + 0.05,
               "loop: wait drawn from waitSeconds, \(waited)")
         let from = s.history.count
         s.until(.near)
@@ -173,8 +180,8 @@ private func choreographyTests(_ c: Scene.Choreography) {
         s.run(1.0 / 60)
         check(s.frame.ask == .attend(2), "loop: the cat stays braced while the guest runs home")
         s.until(.settling)
-        check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == .attend(1),
-              "loop: home, the cat keeps watching")
+        check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == .attend(2) && !s.loop.atEase,
+              "loop: home, the cat keeps its brace and watches")
         let settled = s.until(.waiting)
         check(abs(settled - c.settleSeconds) < 0.05 && s.frame.ask == .doze,
               "loop: then dozes off again after settleSeconds, \(settled)")
