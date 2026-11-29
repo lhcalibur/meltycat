@@ -56,7 +56,7 @@ final class Animation {
     private static let inputJitter: TimeInterval = 0.004
     private static let returnStillSeconds: TimeInterval = 1.5
     // A guest startles the cat into its brace; a hunt the player builds rises over 1.25 s.
-    private static let guestBraceTime: CGFloat = 0.3
+    private static let guestBraceTime: CGFloat = 0.25
     private static let longAgo: TimeInterval = -1e9
 
     private static let chatterWords = ["food", "chicken", "salmon", "fish"]

@@ -210,8 +210,9 @@ struct GuestChoreography {
         var attend: Int?
     }
 
-    // How far beyond the far point the guest walks in from and out to.
+    // How far beyond the far point the guest walks in from and out to, and how much faster than its approach.
     static let offstage: CGFloat = 40
+    static let strollFactor: CGFloat = 2
 
     let choreography: Scene.Choreography
     private var random: AnyGenerator
@@ -269,7 +270,7 @@ struct GuestChoreography {
             break
         case .entering:
             // A guest called back while leaving may be nearer than the far point.
-            let move = c.retreatSpeed * step
+            let move = c.approachSpeed * Self.strollFactor * step
             distance = distance > far ? max(far, distance - move) : min(far, distance + move)
             if distance == far {
                 phase = .waiting
@@ -304,7 +305,7 @@ struct GuestChoreography {
                 timer = drawWait()
             }
         case .leaving:
-            distance = min(outside, distance + c.retreatSpeed * step)
+            distance = min(outside, distance + c.approachSpeed * Self.strollFactor * step)
             if distance >= outside { phase = .hidden }
         }
 

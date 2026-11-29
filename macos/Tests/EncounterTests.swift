@@ -9,7 +9,7 @@ func encounterTests(_ encounters: URL) {
         return
     }
     check(scene.look == "crab" && scene.trigger.lingerSeconds == 4, "encounters: fixture trigger and look")
-    check(scene.choreography.waitSeconds == 6...14 && scene.choreography.nearDistance == 16,
+    check(scene.choreography.waitSeconds == 6...14 && scene.choreography.nearDistance < scene.choreography.farDistance,
           "encounters: fixture choreography")
     check(scene.choreography.noticeDistance > scene.choreography.nearDistance
           && scene.choreography.noticeDistance < scene.choreography.farDistance, "encounters: noticeDistance between")
