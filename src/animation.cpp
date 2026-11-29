@@ -10,6 +10,7 @@ using namespace std::chrono_literals;
 
 constexpr auto idleDuration = 6s;
 constexpr auto inputPairWindow = 700ms;
+constexpr auto returnStill = 1500ms;
 constexpr float mouseWakeDistance = 20.0f;
 constexpr float huntSpeed = 1450.0f;
 constexpr float huntMotionTime = 0.115f;
@@ -54,6 +55,15 @@ float Approach(float value, float target, float step) {
 }
 
 } // namespace
+
+void Animation::AttendGuest(Gdiplus::PointF target, GuestHuntLevel level) {
+    guestRequest_ = GuestRequest{target, level};
+}
+
+void Animation::ReleaseGuest() {
+    guestRequest_.reset();
+    followingPlayer_ = false;
+}
 
 void Animation::BeginSleep(Clock::time_point now) {
     sleepStarted_ = now;
@@ -169,6 +179,7 @@ void Animation::Observe(Clock::time_point now, POINT cursor, std::optional<DWORD
         const float elapsed = std::chrono::duration<float>(now - *lastObservation_).count();
         const Gdiplus::PointF delta{(cursor.x - previousCursor_.x) / scale, (cursor.y - previousCursor_.y) / scale};
         const float distance = std::hypot(delta.X, delta.Y);
+        if (distance > 0) lastCursorMotion_ = now;
         mouseTravel_ = mouseTravel_ * std::exp(-elapsed / 0.38f) + distance;
         ObservePetting(now, cursor, scale, elapsed, distance, overCat);
         if (petting_) {
@@ -234,13 +245,27 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
     const float dt = std::min(elapsed, 0.08f);
     lastFrame_ = now;
 
-    const bool awake = lastActivity_.has_value();
-    const bool hunting = awake && huntStage_ != HuntStage::Ordinary;
-    const bool chattering = awake && huntStage_ == HuntStage::LevelThree;
-    const bool bracing = chattering || (awake && huntStage_ == HuntStage::LevelTwo);
+    const bool playerHunting = huntStage_ != HuntStage::Ordinary;
+    if (guestRequest_ && playerHunting) {
+        followingPlayer_ = true;
+    } else if (followingPlayer_ && !petting_ && (!lastCursorMotion_ || now - *lastCursorMotion_ >= returnStill)) {
+        followingPlayer_ = false;
+    }
+    attentionOnGuest_ = guestRequest_ && !petting_ && !playerHunting && !followingPlayer_;
+    const bool guestBracing = attentionOnGuest_ && guestRequest_->level == GuestHuntLevel::LevelTwo;
+    const auto target = attentionOnGuest_ ? guestRequest_->target : cursor;
+
+    const bool realAwake = lastActivity_.has_value();
+    // Restart the visible sleep transition without changing the real idle history.
+    if (guestKeptAwake_ && !guestRequest_ && !realAwake) BeginSleep(now);
+    guestKeptAwake_ = guestRequest_ && !realAwake;
+    const bool awake = realAwake || guestRequest_.has_value();
+    const bool hunting = attentionOnGuest_ || (realAwake && playerHunting);
+    const bool chattering = realAwake && huntStage_ == HuntStage::LevelThree;
+    const bool bracing = guestBracing || chattering || (realAwake && huntStage_ == HuntStage::LevelTwo);
 
     if (newPerch) {
-        gaze_ = cursor;
+        gaze_ = target;
         squint_ = 0;
         petSymbolCount_ = 0;
         if (!awake) alert_ = 0;
@@ -249,8 +274,8 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
         if (!chattering) chatter_ = 0;
     }
     const float follow = 1.0f - std::exp(-19.0f * dt);
-    gaze_.X += (cursor.X - gaze_.X) * follow;
-    gaze_.Y += (cursor.Y - gaze_.Y) * follow;
+    gaze_.X += (target.X - gaze_.X) * follow;
+    gaze_.Y += (target.Y - gaze_.Y) * follow;
 
     alert_ = Approach(alert_, awake ? 1.0f : 0.0f, dt / (awake ? 0.24f : 0.48f));
     const float previousHunt = hunt_;
@@ -265,6 +290,7 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
     } else {
         brace_ = Approach(brace_, 0.0f, dt / release);
     }
+    bracedAtGuest_ = guestBracing && brace_ == 1.0f;
     const float brace = brace_ * brace_ * (3.0f - 2.0f * brace_);
     tailTipPhase_ = brace > 0 ? std::fmod(tailTipPhase_ + dt * (5.0f + 34.0f * brace), 2.0f * pi) : 0.0f;
     const float tailTwitch = 0.62f * brace * (0.45f + 0.55f * brace) * std::sin(tailTipPhase_);
