@@ -667,6 +667,7 @@ do {
 poofTests()
 updateTests()
 guestTests()
+encounterTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 
 print(failures == 0 ? "OK" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)
