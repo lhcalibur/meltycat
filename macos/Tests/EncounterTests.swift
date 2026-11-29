@@ -22,6 +22,7 @@ func encounterTests(_ encounters: URL) {
     }
 
     replayTests(encounters.appendingPathComponent("replays"), scene: scene)
+    readerLogTests()
     crabTests()
     blinkTests()
     choreographyTests(scene.choreography)
@@ -45,6 +46,7 @@ private func replayTests(_ directory: URL, scene: Scene) {
         check(linger == scene.trigger.lingerSeconds, "replay \(name) uses the fixture linger")
         var files: [String: (data: Data, modified: TimeInterval)] = [:]
         var trigger = EncounterTrigger(scene.trigger)
+        var log = SignalLog { _ in }
         for (index, step) in steps.enumerated() {
             let now = start + (step["at"] as? Double ?? 0)
             if let file = step["write"] as? String {
@@ -65,7 +67,7 @@ private func replayTests(_ directory: URL, scene: Scene) {
                     file.value.data
                 }
             }
-            let signals = SignalReader.pass(entries, now: now)
+            let signals = SignalReader.pass(entries, now: now, log: &log)
             let presence = trigger.update(signals, now: now)
             if let expect = step["expect"] as? [String: Any] {
                 let valid = signals.map(\.file)
@@ -76,6 +78,40 @@ private func replayTests(_ directory: URL, scene: Scene) {
             }
         }
     }
+}
+
+private func readerLogTests() {
+    let now = 2_000_000_000.0
+    let stamp = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: now))
+    func snapshot(_ name: String, ttl: Int = 60) -> Data {
+        let parts = name.split(separator: ".")
+        return Data("""
+            {"protocol":"meltycat-signal","protocolVersion":1,"source":"\(parts[0])","instance":"\(parts[1])",\
+            "state":"working","updatedAt":"\(stamp)","ttlSeconds":\(ttl)}
+            """.utf8)
+    }
+    func entry(_ name: String, _ data: Data, modified: TimeInterval = 0) -> SignalReader.Entry {
+        SignalReader.Entry(name: name, modified: modified, size: data.count) { data }
+    }
+    var lines: [String] = []
+    var log = SignalLog { lines.append($0) }
+    let good = entry("claude-code.a.json", snapshot("claude-code.a.json"))
+    let broken = entry("claude-code.b.json", Data("{".utf8))
+    let big = entry("claude-code.c.json", Data(count: SignalReader.maxBytes + 1))
+    for _ in 0..<3 { _ = SignalReader.pass([good, broken, big], now: now, log: &log) }
+    check(lines.count == 2, "reader: each invalid file is logged once, \(lines)")
+    check(!lines.joined().contains("claude-code"), "reader: log lines leave out file names")
+    _ = SignalReader.pass([good], now: now + 120, log: &log)
+    check(lines.count == 3, "reader: a file that expires is logged once more, \(lines.count)")
+
+    lines = []
+    log = SignalLog { lines.append($0) }
+    let many = (0..<(SignalReader.maxReads + 1)).map { entry("claude-code.s\($0).json", snapshot("claude-code.s\($0).json"), modified: Double($0)) }
+    for _ in 0..<2 { _ = SignalReader.pass(many, now: now, log: &log) }
+    check(lines.count == 1, "reader: hitting the read limit is logged once, \(lines)")
+    let crowd = (0..<(SignalReader.maxEntries + 1)).map { entry("note\($0).txt", Data()) }
+    _ = SignalReader.pass(crowd, now: now, log: &log)
+    check(lines.count == 1, "reader: limits share one log line, \(lines)")
 }
 
 private struct Stage {

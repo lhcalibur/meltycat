@@ -151,23 +151,29 @@ enum SignalReader {
         }
     }
 
-    static func pass(_ entries: [Entry], now: TimeInterval) -> [Signal] {
-        let candidates = entries.prefix(maxEntries)
+    static func pass(_ entries: [Entry], now: TimeInterval, log: inout SignalLog) -> [Signal] {
+        if entries.count > maxEntries { log.limit() }
+        let named = entries.prefix(maxEntries)
             .filter { matches(namePattern, $0.name) != nil }
             .sorted { $0.modified != $1.modified ? $0.modified > $1.modified : $0.name < $1.name }
-            .prefix(maxReads)
-        return candidates.compactMap { entry -> Signal? in
-            guard entry.size <= maxBytes, let data = entry.contents(), data.count <= maxBytes else { return nil }
-            return signal(entry.name, data, now: now)
+        if named.count > maxReads { log.limit() }
+        return named.prefix(maxReads).compactMap { entry -> Signal? in
+            guard entry.size <= maxBytes, let data = entry.contents(), data.count <= maxBytes,
+                  let signal = signal(entry.name, data, now: now) else {
+                log.ignore(entry.name)
+                return nil
+            }
+            return signal
         }.sorted { $0.file < $1.file }
     }
 
-    static func pass(directory: URL, now: TimeInterval) -> [Signal] {
+    static func pass(directory: URL, now: TimeInterval, log: inout SignalLog) -> [Signal] {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         guard let walk = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: keys,
                                                         options: [.skipsSubdirectoryDescendants]) else { return [] }
         var entries: [Entry] = []
-        while entries.count < maxEntries, let url = walk.nextObject() as? URL {
+        // One past the limit, so a full directory is noticed.
+        while entries.count <= maxEntries, let url = walk.nextObject() as? URL {
             let values = try? url.resourceValues(forKeys: Set(keys))
             entries.append(Entry(name: url.lastPathComponent,
                                  modified: values?.contentModificationDate?.timeIntervalSince1970 ?? 0,
@@ -177,7 +183,7 @@ enum SignalReader {
                 return try? handle.read(upToCount: maxBytes + 1)
             })
         }
-        return pass(entries, now: now)
+        return pass(entries, now: now, log: &log)
     }
 
     static func signal(_ name: String, _ data: Data, now: TimeInterval) -> Signal? {
@@ -193,6 +199,26 @@ enum SignalReader {
         if let turn = json["turn"], !((turn as? String).map { matches(idPattern, $0) != nil } ?? false) { return nil }
         guard updated <= now + 60, now <= updated + Double(ttl) else { return nil }
         return Signal(file: name, source: parts[1], state: state)
+    }
+}
+
+// Section 2.5: each ignored file is logged at most once, and hitting a limit once. Names stay out of the log.
+struct SignalLog {
+    private let write: (String) -> Void
+    private var ignored: Set<String> = []
+    private var limitLogged = false
+
+    init(_ write: @escaping (String) -> Void = { NSLog("%@", $0) }) { self.write = write }
+
+    mutating func limit() {
+        guard !limitLogged else { return }
+        limitLogged = true
+        write("MeltyCat: Encounters reader reached a directory or candidate limit.")
+    }
+
+    mutating func ignore(_ name: String) {
+        guard ignored.count < SignalReader.maxEntries, ignored.insert(name).inserted else { return }
+        write("MeltyCat: Encounters ignored an unreadable, invalid or expired signal.")
     }
 }
 
@@ -449,6 +475,7 @@ struct EncounterRuntime {
     private var trigger: EncounterTrigger
     private var loop: GuestChoreography
     private var signals: [Signal] = []
+    private var log = SignalLog()
     private var nextPoll = -TimeInterval.infinity
     private var lastTime: TimeInterval?
     private var lastDistance: CGFloat?
@@ -475,7 +502,7 @@ struct EncounterRuntime {
                           bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool)
         -> (guest: Guest?, ask: GuestChoreography.Ask?) {
         if now >= nextPoll {
-            signals = SignalReader.directory.map { SignalReader.pass(directory: $0, now: wallClock) } ?? []
+            signals = SignalReader.directory.map { SignalReader.pass(directory: $0, now: wallClock, log: &log) } ?? []
             nextPoll = now + Self.pollInterval
         }
         let presence = trigger.update(signals, now: wallClock)
