@@ -294,6 +294,22 @@ To be settled by measurement, mostly in Step 1, and written back here:
 - **Turn boundaries per tool** (Track A): which hook events start a turn, refresh it, mark a wait, and end it, for
   Claude Code on the Mac and for local Codex threads in the ChatGPT App on Windows. Whether a turn id is exposed;
   how cancel, a force quit, subagents, and two sessions at once look.
+
+  *Claude Code 2.1.332, measured 2026-11-28.* Every hook input carries `session_id`. `UserPromptSubmit`,
+  `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop` and `SessionEnd` also carry `prompt_id`, one per
+  turn, which serves as `turn`. Proposed mapping:
+
+  | Event | Adapter writes |
+  | --- | --- |
+  | `UserPromptSubmit` | `working`, `turn` = `prompt_id` |
+  | `PreToolUse`, `PostToolUse` | refresh (`working`) |
+  | `PermissionRequest` | `waiting` |
+  | `Stop` | delete if `turn` matches. Fires at the end of every turn, also while the session stays open |
+  | `SessionEnd` | delete. Also fires when a `-p` run is interrupted with SIGINT, which sends no `Stop` |
+
+  SIGKILL sends nothing, so the file stays until its TTL. No event arrives while the model thinks without using
+  tools, or while an approval prompt is open, so `ttlSeconds` has to cover those gaps. Still to measure in an
+  interactive session: Esc cancelling a turn, approving and resuming, and subagents.
 - **`ttlSeconds` default**: from the longest silent gaps seen during long thinking and long approval waits, and how
   long a force-quit file may linger.
 - **`waiting`**: which waits each adapter can really tell apart. v0.3 treats `waiting` like `working`.
