@@ -239,7 +239,8 @@ shake gesture or petting does. When petting ends the request applies again at on
 
 Sampled every frame:
 
-- `catLooking`: the cat's eyes are open for any reason: awake, waking, falling asleep, or peeking.
+- `catLooking`: the cat's eyes are open for any reason: awake, waking, falling asleep, or peeking. They count as
+  shut only once they are within 5 % of fully shut, so a closing peek ends near the end of its 0.7 s.
 - `attentionOnGuest`: an `attend` request has the cat (rule 4 won).
 - `bracedAtGuest`: `attentionOnGuest`, the request is level 2, and the level-2 brace is fully shown.
 
@@ -301,19 +302,19 @@ Movement advances with elapsed time, so the rhythm is the same at any frame rate
 | --- | --- | --- |
 | **Enter** | `doze` | The guest appears at home (5.1); one called back while leaving walks back home at `2 × approachSpeed` while at ease |
 | **Wait** | `doze` | Once at ease, waits a drawn `waitSeconds` |
-| **Sneak** | `doze`, `peek` | Steps and hesitations: each step is a dash with `dashChance`, else a careful step; a pause follows each. While at ease, `peekEverySeconds` counts down to a peek of `peekSeconds`, asked as `peek`. The guest moves only while at ease and not peeking, so a peek freezes it mid-step or mid-dash |
-| **Near** | `attend(1)`, then `attend(2)` | At `nearDistance`: `attend(1)` while `stareSeconds` count down (only while the request has the cat), then `attend(2)`. When `bracedAtGuest` has held for `reactSeconds`, go on. No timeout |
+| **Sneak** | `doze`, `peek` | Steps and hesitations: each step is a dash with `dashChance`, else a careful step; a pause follows each. While at ease, `peekEverySeconds` counts down to a peek of `peekSeconds`, asked as `peek`. A peek once begun runs its `peekSeconds` on every active frame: neither its own open eyes nor the player taking the cat pause it. The guest moves only while at ease and not peeking, so a peek freezes it mid-step or mid-dash |
+| **Near** | `attend(1)`, then `attend(2)` | At `nearDistance`: `attend(1)` while `stareSeconds` count down (only while the request has the cat), then `attend(2)`. Once `bracedAtGuest` has been seen and has held for `reactSeconds`, go on; with `reactSeconds` 0 the guest still waits for the brace. No timeout |
 | **Run home** | `attend(2)` | From standing, full speed, then braking to a stop at home |
 | **Watch** | `attend(2)`, `attend(1)`, `attend(0)` | At home, the guest holds still: `settleSeconds` braced, 0.8 s at level 1, 1 s at level 0 |
 | back to **Wait** | `doze` | The cat dozes off; the guest waits until at ease again |
 
 ### 5.4 Interruptions
 
-- **The player takes the cat** (petting, or the hunt shake): the cat's eyes are open, so the guest freezes wherever
-  it is, waiting and peek timers included. Once the cat dozes again and its eyes stay shut for `resumeSeconds`, the
-  game carries on. While **near**, a cat taken away gets `attend(1)` instead of 2 and its stare and brace don't
-  count; once its attention has been back for `resumeSeconds`, the stare or `attend(2)` carries on. The **run home**
-  carries on regardless.
+- **The player takes the cat** (petting, or the hunt shake): the cat's eyes are open, so the guest freezes wherever it
+  is, the wait and the countdown to the next peek included; a peek already under way runs out as usual. Once the cat
+  dozes again and its eyes stay shut for `resumeSeconds`, the game carries on. While **near**, a cat taken away gets
+  `attend(1)` instead of 2 and its stare and brace don't count; once its attention has been back for `resumeSeconds`,
+  the stare or `attend(2)` carries on. The **run home** carries on regardless.
 - **Perch change**: the guest keeps its distance on the new perch, clamped as in 5.1, and the game continues.
 - **No perch** (the cat is hidden, for example by a full-screen window): the guest is hidden, nothing is asked, and
   the game is paused.
