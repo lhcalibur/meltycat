@@ -11,7 +11,8 @@ enum CrabRenderer {
     private static let pupil = CGColor(srgbRed: 0.1, green: 0.08, blue: 0.09, alpha: 1)
 
     // `walk` advances with the distance travelled, so the legs step only while the crab moves.
-    static func draw(in g: CGContext, distance: CGFloat, walk: CGFloat, alpha: CGFloat) {
+    // `blink` runs 0 (open) to 1 (shut).
+    static func draw(in g: CGContext, distance: CGFloat, walk: CGFloat, blink: CGFloat, alpha: CGFloat) {
         g.saveGState()
         defer { g.restoreGState() }
         g.translateBy(x: -distance - footprint.width, y: CGFloat(CatGeometry.cornerY) - footprint.height)
@@ -60,12 +61,19 @@ enum CrabRenderer {
         g.fillPath()
         g.setBlendMode(.normal)
 
-        g.setFillColor(eyeWhite)
-        for x in [12.0, 18.0] { g.addEllipse(in: CGRect(x: x - 1.8, y: 0.8, width: 3.6, height: 3.6)) }
+        let open = 1 - 0.85 * min(max(blink, 0), 1)
+        g.setFillColor(open < 0.5 ? shade : eyeWhite)
+        for x in [12.0, 18.0] {
+            g.addEllipse(in: CGRect(x: x - 1.8, y: 2.6 - 1.8 * open, width: 3.6, height: 3.6 * open))
+        }
         g.fillPath()
         // It keeps an eye on the cat, who is to its right.
-        g.setFillColor(pupil)
-        for x in [12.6, 18.6] { g.addEllipse(in: CGRect(x: x - 0.9, y: 1.7, width: 1.8, height: 1.8)) }
-        g.fillPath()
+        if open >= 0.5 {
+            g.setFillColor(pupil)
+            for x in [12.6, 18.6] {
+                g.addEllipse(in: CGRect(x: x - 0.9, y: 2.6 - 0.9 * open, width: 1.8, height: 1.8 * open))
+            }
+            g.fillPath()
+        }
     }
 }

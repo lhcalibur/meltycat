@@ -147,9 +147,11 @@ private func choreographyTests(_ c: Scene.Choreography) {
         check(abs(held - c.reactSeconds) < 0.05, "loop: holds reactSeconds once braced, \(held)")
         s.braced = false
         s.run(1.0 / 60)
-        check(s.frame.attend == 1, "loop: retreat asks for level 1")
-        s.run(1)
-        check(abs(s.frame.distance - (c.nearDistance + c.retreatSpeed * (1 + 1.0 / 60))) < 0.5,
+        check(s.frame.attend == 2, "loop: the cat stays braced while the guest runs home")
+        let half = Double((c.farDistance - c.nearDistance) / c.retreatSpeed) / 2
+        s.run(half)
+        // Runs whole frames, so allow one frame's travel.
+        check(abs(s.frame.distance - (c.nearDistance + c.retreatSpeed * CGFloat(half + 1.0 / 60))) <= c.retreatSpeed / 60 + 0.1,
               "loop: retreats at retreatSpeed, \(s.frame.distance)")
         s.until(.settling)
         check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.attend == nil,
@@ -269,7 +271,7 @@ private func crabTests() {
     context.translateBy(x: 0, y: CGFloat(height))
     context.scaleBy(x: 1, y: -1)
     context.translateBy(x: CGFloat(width), y: -44)
-    CrabRenderer.draw(in: context, distance: 20, walk: 0, alpha: 1)
+    CrabRenderer.draw(in: context, distance: 20, walk: 0, blink: 0, alpha: 1)
     let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
     let alpha = { (x: Int, y: Int) -> Int in
         let px = x + width, py = y - 44
@@ -287,4 +289,18 @@ private func crabTests() {
     check(outside == 0, "crab: nothing drawn outside the footprint, \(outside) pixels")
     check(inside > 150, "crab: fills its footprint, \(inside) pixels")
     check(alpha(-35, CatGeometry.cornerY - 8) == 255, "crab: solid body")
+
+    // A blink squeezes the eyes shut: far less eye white shows.
+    func eyeWhite(_ blink: CGFloat) -> Int {
+        let ctx = CGContext(data: nil, width: 60, height: 30, bitsPerComponent: 8, bytesPerRow: 240,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.scaleBy(x: 2, y: 2)
+        ctx.translateBy(x: 30, y: -54)
+        CrabRenderer.draw(in: ctx, distance: 0, walk: 0, blink: blink, alpha: 1)
+        let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        return (0..<(60 * 30)).filter { px[$0 * 4] > 230 && px[$0 * 4 + 1] > 230 && px[$0 * 4 + 3] == 255 }.count
+    }
+    let open = eyeWhite(0), shut = eyeWhite(1)
+    check(open > 10 && shut * 3 < open, "crab: blink closes the eyes, \(open) vs \(shut) white pixels")
 }

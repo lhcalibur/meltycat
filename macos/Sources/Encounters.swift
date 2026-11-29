@@ -45,8 +45,8 @@ struct Scene {
         let trigger = root["trigger"] as? [String: Any], signal = trigger?["signal"] as? [String: Any]
         let moves = root["choreography"] as? [String: Any] ?? [:]
         guard moves["kind"] as? String == "approach-retreat" else { throw SceneError("unknown choreography") }
-        func value(_ key: String) throws -> Double {
-            guard let value = number(moves[key]), value >= 0 else { throw SceneError("choreography.\(key)") }
+        func value(_ key: String, least: Double = 0) throws -> Double {
+            guard let value = number(moves[key]), value >= least else { throw SceneError("choreography.\(key)") }
             return value
         }
         let wait = (moves["waitSeconds"] as? [Any])?.compactMap(number)
@@ -57,7 +57,8 @@ struct Scene {
               let wait, wait.count == 2, wait[0] <= wait[1] else {
             throw SceneError("missing or invalid field")
         }
-        let far = try value("farDistance"), near = try value("nearDistance")
+        // The guest may come into the empty left part of the cat's box, up to a footprint deep.
+        let far = try value("farDistance"), near = try value("nearDistance", least: -Double(CrabRenderer.footprint.width))
         let notice = moves["noticeDistance"] == nil ? (far + near) / 2 : try value("noticeDistance")
         let choreography = Choreography(
             farDistance: CGFloat(far), nearDistance: CGFloat(near), noticeDistance: CGFloat(notice),
@@ -315,7 +316,7 @@ struct GuestChoreography {
         case .approaching:
             return Frame(visible: true, distance: distance, attend: distance <= c.noticeDistance ? 1 : nil)
         case .near: return Frame(visible: true, distance: distance, attend: ready ? 2 : 1)
-        case .retreating: return Frame(visible: true, distance: distance, attend: 1)
+        case .retreating: return Frame(visible: true, distance: distance, attend: 2)
         default: return Frame(visible: true, distance: distance, attend: nil)
         }
     }
@@ -326,6 +327,7 @@ struct EncounterRuntime {
     struct Guest: Equatable {
         var distance: CGFloat
         var walk: CGFloat
+        var blink: CGFloat
         var alpha: CGFloat
         // How far left of the cat's box the overlay must reach, in cat units.
         var extent: CGFloat
@@ -346,6 +348,9 @@ struct EncounterRuntime {
     private var lastTime: TimeInterval?
     private var lastDistance: CGFloat?
     private var walk: CGFloat = 0
+    private var blinkClock: Double = 0
+    private var nextBlink = Double.random(in: 2.5...6)
+    private static let blinkDuration = 0.18
 
     init(scene: Scene) {
         self.scene = scene
@@ -380,10 +385,14 @@ struct EncounterRuntime {
             return (nil, nil)
         }
         if let lastDistance { walk += abs(frame.distance - lastDistance) * 0.9 }
+        blinkClock += dt
+        if blinkClock >= nextBlink + Self.blinkDuration { nextBlink = blinkClock + Double.random(in: 2.5...6) }
+        let blinkPhase = (blinkClock - nextBlink) / Self.blinkDuration
+        let blink = blinkPhase > 0 && blinkPhase < 1 ? CGFloat(sin(.pi * blinkPhase)) : 0
         lastDistance = frame.distance
         let far = min(scene.choreography.farDistance, room)
         let alpha = min(max(1 - (frame.distance - far) / GuestChoreography.offstage, 0), 1)
         let extent = min(room, far + GuestChoreography.offstage) + CrabRenderer.footprint.width + 2
-        return (Guest(distance: frame.distance, walk: walk, alpha: alpha, extent: extent), frame.attend)
+        return (Guest(distance: frame.distance, walk: walk, blink: blink, alpha: alpha, extent: extent), frame.attend)
     }
 }
