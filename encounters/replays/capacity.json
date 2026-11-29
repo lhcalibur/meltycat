@@ -1,0 +1,1028 @@
+{
+ "format": "meltycat-signal-replay",
+ "formatVersion": 1,
+ "name": "capacity",
+ "description": "Seventy short-lived snapshots expire and stay on disk; they sort before a fresh session by name, but the reader reads the newest 64 by modification time and still finds it.",
+ "start": "2026-11-28T23:00:00Z",
+ "lingerSeconds": 4,
+ "steps": [
+  {
+   "at": 0,
+   "write": "claude-code.o01.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o01",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o02.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o02",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o03.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o03",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o04.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o04",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o05.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o05",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o06.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o06",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o07.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o07",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o08.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o08",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o09.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o09",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o10.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o10",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o11.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o11",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o12.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o12",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o13.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o13",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o14.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o14",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o15.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o15",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o16.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o16",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o17.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o17",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o18.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o18",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o19.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o19",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o20.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o20",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o21.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o21",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o22.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o22",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o23.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o23",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o24.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o24",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o25.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o25",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o26.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o26",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o27.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o27",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o28.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o28",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o29.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o29",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o30.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o30",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o31.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o31",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o32.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o32",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o33.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o33",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o34.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o34",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o35.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o35",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o36.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o36",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o37.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o37",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o38.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o38",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o39.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o39",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o40.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o40",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o41.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o41",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o42.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o42",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o43.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o43",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o44.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o44",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o45.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o45",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o46.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o46",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o47.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o47",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o48.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o48",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o49.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o49",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o50.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o50",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o51.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o51",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o52.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o52",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o53.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o53",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o54.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o54",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o55.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o55",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o56.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o56",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o57.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o57",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o58.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o58",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o59.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o59",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o60.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o60",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o61.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o61",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o62.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o62",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o63.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o63",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o64.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o64",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o65.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o65",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o66.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o66",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o67.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o67",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o68.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o68",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o69.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o69",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.o70.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "o70",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 10
+   }
+  },
+  {
+   "at": 0,
+   "expect": {
+    "valid": [
+     "claude-code.o01.json",
+     "claude-code.o02.json",
+     "claude-code.o03.json",
+     "claude-code.o04.json",
+     "claude-code.o05.json",
+     "claude-code.o06.json",
+     "claude-code.o07.json",
+     "claude-code.o08.json",
+     "claude-code.o09.json",
+     "claude-code.o10.json",
+     "claude-code.o11.json",
+     "claude-code.o12.json",
+     "claude-code.o13.json",
+     "claude-code.o14.json",
+     "claude-code.o15.json",
+     "claude-code.o16.json",
+     "claude-code.o17.json",
+     "claude-code.o18.json",
+     "claude-code.o19.json",
+     "claude-code.o20.json",
+     "claude-code.o21.json",
+     "claude-code.o22.json",
+     "claude-code.o23.json",
+     "claude-code.o24.json",
+     "claude-code.o25.json",
+     "claude-code.o26.json",
+     "claude-code.o27.json",
+     "claude-code.o28.json",
+     "claude-code.o29.json",
+     "claude-code.o30.json",
+     "claude-code.o31.json",
+     "claude-code.o32.json",
+     "claude-code.o33.json",
+     "claude-code.o34.json",
+     "claude-code.o35.json",
+     "claude-code.o36.json",
+     "claude-code.o37.json",
+     "claude-code.o38.json",
+     "claude-code.o39.json",
+     "claude-code.o40.json",
+     "claude-code.o41.json",
+     "claude-code.o42.json",
+     "claude-code.o43.json",
+     "claude-code.o44.json",
+     "claude-code.o45.json",
+     "claude-code.o46.json",
+     "claude-code.o47.json",
+     "claude-code.o48.json",
+     "claude-code.o49.json",
+     "claude-code.o50.json",
+     "claude-code.o51.json",
+     "claude-code.o52.json",
+     "claude-code.o53.json",
+     "claude-code.o54.json",
+     "claude-code.o55.json",
+     "claude-code.o56.json",
+     "claude-code.o57.json",
+     "claude-code.o58.json",
+     "claude-code.o59.json",
+     "claude-code.o60.json",
+     "claude-code.o61.json",
+     "claude-code.o62.json",
+     "claude-code.o63.json",
+     "claude-code.o64.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 20,
+   "expect": {
+    "valid": [],
+    "guest": "lingering"
+   }
+  },
+  {
+   "at": 24,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  },
+  {
+   "at": 100,
+   "write": "codex.t1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "codex",
+    "instance": "t1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:01:40Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 100,
+   "expect": {
+    "valid": [
+     "codex.t1.json"
+    ],
+    "guest": "present"
+   }
+  }
+ ]
+}

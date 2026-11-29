@@ -1,0 +1,68 @@
+{
+ "format": "meltycat-signal-replay",
+ "formatVersion": 1,
+ "name": "unmatched-source",
+ "description": "A valid snapshot from a source the Scene doesn't list is read but doesn't bring the guest.",
+ "start": "2026-11-28T23:00:00Z",
+ "lingerSeconds": 4,
+ "steps": [
+  {
+   "at": 0,
+   "write": "other-tool.a1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "other-tool",
+    "instance": "a1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 0,
+   "expect": {
+    "valid": [
+     "other-tool.a1.json"
+    ],
+    "guest": "absent"
+   }
+  },
+  {
+   "at": 5,
+   "write": "claude-code.s1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:05Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 5,
+   "expect": {
+    "valid": [
+     "claude-code.s1.json",
+     "other-tool.a1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 10,
+   "remove": "claude-code.s1.json"
+  },
+  {
+   "at": 14,
+   "expect": {
+    "valid": [
+     "other-tool.a1.json"
+    ],
+    "guest": "absent"
+   }
+  }
+ ]
+}

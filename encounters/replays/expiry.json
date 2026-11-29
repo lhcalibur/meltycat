@@ -1,0 +1,62 @@
+{
+ "format": "meltycat-signal-replay",
+ "formatVersion": 1,
+ "name": "expiry",
+ "description": "A tool crashes and leaves its file; it counts until updatedAt + ttlSeconds, then the guest lingers and leaves. The file stays on disk.",
+ "start": "2026-11-28T23:00:00Z",
+ "lingerSeconds": 4,
+ "steps": [
+  {
+   "at": 0,
+   "write": "codex.t1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "codex",
+    "instance": "t1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 60
+   }
+  },
+  {
+   "at": 30,
+   "expect": {
+    "valid": [
+     "codex.t1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 60,
+   "expect": {
+    "valid": [
+     "codex.t1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 61,
+   "expect": {
+    "valid": [],
+    "guest": "lingering"
+   }
+  },
+  {
+   "at": 65,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  },
+  {
+   "at": 600,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  }
+ ]
+}

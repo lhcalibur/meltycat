@@ -1,0 +1,27 @@
+{
+ "format": "meltycat-scene",
+ "formatVersion": 1,
+ "name": "Crab",
+ "version": "0.3.0-fixture.1",
+ "trigger": {
+  "signal": {
+   "sources": ["claude-code", "codex"],
+   "states": ["working", "waiting"]
+  },
+  "lingerSeconds": 4
+ },
+ "guest": {
+  "look": "crab"
+ },
+ "choreography": {
+  "kind": "approach-retreat",
+  "farDistance": 96,
+  "nearDistance": 16,
+  "waitSeconds": [6, 14],
+  "approachSpeed": 12,
+  "retreatSpeed": 20,
+  "reactSeconds": 0.8,
+  "settleSeconds": 1.5,
+  "resumeSeconds": 1.0
+ }
+}
