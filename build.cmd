@@ -33,9 +33,10 @@ if errorlevel 1 goto failed
 set "MELTYCAT_CXXFLAGS=/nologo /std:c++17 %MELTYCAT_COROUTINES% /O2 /MT /EHsc /W4 /WX /utf-8 /Ibuild /DUNICODE /D_UNICODE /DNOMINMAX /D_WIN32_WINNT=0x0A00"
 cl %MELTYCAT_CXXFLAGS% ^
    /Fo:build\ /Fe:build\meltycat.exe src\main.cpp src\cat.cpp src\animation.cpp src\tray_menu.cpp ^
-   src\skin_spec.cpp src\skin_library.cpp src\skin_window.cpp src\poof.cpp src\updates.cpp build\meltycat.res ^
+   src\skin_spec.cpp src\skin_library.cpp src\skin_window.cpp src\poof.cpp src\updates.cpp ^
+   src\encounters.cpp src\crab_scene.cpp build\meltycat.res ^
    /link /MACHINE:X64 /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:src\meltycat.manifest ^
-   user32.lib gdi32.lib gdiplus.lib dwmapi.lib shell32.lib shcore.lib ole32.lib comdlg32.lib comctl32.lib advapi32.lib windowsapp.lib winhttp.lib
+   user32.lib gdi32.lib gdiplus.lib dwmapi.lib shell32.lib shcore.lib ole32.lib comdlg32.lib comctl32.lib advapi32.lib windowsapp.lib winhttp.lib wtsapi32.lib uuid.lib
 if errorlevel 1 goto failed
 echo Built "%CD%\build\meltycat.exe"
 if /i "%~1"=="--test" (
@@ -59,6 +60,12 @@ if /i "%~1"=="--test" (
        build\animation.obj /link /MACHINE:X64 /SUBSYSTEM:CONSOLE
     if errorlevel 1 goto failed
     build\windows-encounters-core.exe
+    if errorlevel 1 goto failed
+    cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-encounters-step2.exe tests\windows-encounters-step2.cpp ^
+       build\encounters.obj build\crab_scene.obj build\meltycat.res ^
+       /link /MACHINE:X64 /SUBSYSTEM:CONSOLE shell32.lib ole32.lib windowsapp.lib gdiplus.lib
+    if errorlevel 1 goto failed
+    build\windows-encounters-step2.exe
     if errorlevel 1 goto failed
 )
 popd

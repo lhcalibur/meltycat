@@ -40,13 +40,14 @@ struct UpdateText {
 
 class TrayMenu {
 public:
-    enum class Action { None, SkinChanged, ChangeSkin, CheckForUpdates, Exit };
+    enum class Action { None, SkinChanged, ChangeSkin, EncountersChanged, CheckForUpdates, Exit };
 
     explicit TrayMenu(const SkinLibrary& library);
 
     const Skin& ActiveSkin() const { return skin_; }
     const std::string& SkinId() const { return skinId_; }
     PoofMode PoofCloudMode() const { return poofMode_; }
+    bool EncountersEnabled() const { return encountersEnabled_; }
     const SkinText& Text() const;
     const UpdateText& UpdateLabels() const;
     bool AutoCheckUpdates() const { return autoCheckUpdates_; }
@@ -61,6 +62,7 @@ private:
     std::filesystem::path skinSettings_;
     std::filesystem::path languageSettings_;
     std::filesystem::path poofSettings_;
+    std::filesystem::path encountersSettings_;
     std::filesystem::path autoUpdateSettings_;
     std::filesystem::path lastUpdateSettings_;
     const SkinLibrary& library_;
@@ -68,6 +70,7 @@ private:
     Skin skin_;
     std::size_t languageIndex_;
     PoofMode poofMode_ = PoofMode::Quiet;
+    bool encountersEnabled_ = false;
     bool autoCheckUpdates_ = true;
     std::optional<std::chrono::seconds> lastUpdateCheck_;
 };
