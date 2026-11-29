@@ -77,8 +77,8 @@ func guestTests() {
         d.animation.attendGuest(at: guest, level: 1)
         let stroked = d.stroke(6).last!
         check(stroked.squint > 0.5 && !d.animation.attentionOnGuest, "guest: petting takes the cat")
-        _ = d.still(2.5)
-        check(d.animation.attentionOnGuest, "guest: the cat looks back after petting")
+        _ = d.still(1)
+        check(d.animation.attentionOnGuest, "guest: the cat looks back as soon as petting ends")
     }
 
     // A guest keeps the cat awake; once it leaves, the cat starts a fresh nap.

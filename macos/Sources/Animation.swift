@@ -364,9 +364,10 @@ final class Animation {
 
         let realAwake = lastActivity != nil
         let playerHasCat = petting || huntStage != .ordinary
+        // Only the hunt shake leaves the cat following the cursor; once petting ends, the request applies at once.
         if guestTarget == nil && !guestDoze {
             followingPlayer = false
-        } else if playerHasCat {
+        } else if huntStage != .ordinary {
             followingPlayer = true
         } else if followingPlayer && now - lastCursorMotion >= Self.returnStillSeconds {
             followingPlayer = false

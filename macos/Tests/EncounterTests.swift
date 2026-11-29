@@ -13,6 +13,13 @@ func encounterTests(_ encounters: URL) {
           "encounters: fixture choreography")
     check((try? Scene.parse(Data("{\"format\":\"meltycat-scene\",\"formatVersion\":2}".utf8))) == nil,
           "encounters: a newer Scene format is refused")
+    if var json = try? JSONSerialization.jsonObject(with: sceneData) as? [String: Any],
+       var moves = json["choreography"] as? [String: Any] {
+        moves["peekSeconds"] = nil
+        json["choreography"] = moves
+        let missing = try? JSONSerialization.data(withJSONObject: json)
+        check(missing.flatMap { try? Scene.parse($0) } == nil, "encounters: every choreography field is required")
+    }
 
     replayTests(encounters.appendingPathComponent("replays"), scene: scene)
     crabTests()

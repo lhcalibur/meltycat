@@ -53,7 +53,7 @@ struct Scene {
         }
         let trigger = root["trigger"] as? [String: Any], signal = trigger?["signal"] as? [String: Any]
         let moves = root["choreography"] as? [String: Any] ?? [:]
-        guard moves["kind"] as? String == "approach-retreat" else { throw SceneError("unknown choreography") }
+        guard moves["kind"] as? String == "sneak" else { throw SceneError("unknown choreography") }
         func value(_ key: String, least: Double = 0) throws -> Double {
             guard let value = number(moves[key]), value >= least else { throw SceneError("choreography.\(key)") }
             return value
@@ -73,21 +73,19 @@ struct Scene {
             waitSeconds: wait[0]...wait[1], approachSpeed: CGFloat(try value("approachSpeed")),
             retreatSpeed: CGFloat(try value("retreatSpeed")), reactSeconds: try value("reactSeconds"),
             settleSeconds: try value("settleSeconds"), resumeSeconds: try value("resumeSeconds"))
-        func range(_ key: String) throws -> ClosedRange<Double>? {
-            guard let raw = moves[key] else { return nil }
-            guard let pair = (raw as? [Any])?.compactMap(number), pair.count == 2, 0 < pair[0], pair[0] <= pair[1] else {
-                throw SceneError("choreography.\(key)")
-            }
+        func range(_ key: String) throws -> ClosedRange<Double> {
+            guard let pair = (moves[key] as? [Any])?.compactMap(number), pair.count == 2, 0 < pair[0],
+                  pair[0] <= pair[1] else { throw SceneError("choreography.\(key)") }
             return pair[0]...pair[1]
         }
-        if let r = try range("stepSeconds") { choreography.stepSeconds = r }
-        if let r = try range("pauseSeconds") { choreography.pauseSeconds = r }
-        if let r = try range("peekEverySeconds") { choreography.peekEverySeconds = r }
-        if let r = try range("peekSeconds") { choreography.peekSeconds = r }
-        if moves["stareSeconds"] != nil { choreography.stareSeconds = try value("stareSeconds") }
-        if moves["dashChance"] != nil { choreography.dashChance = min(try value("dashChance"), 1) }
-        choreography.dashSpeed = moves["dashSpeed"] == nil ? choreography.approachSpeed * 3 : CGFloat(try value("dashSpeed"))
-        if let r = try range("dashSeconds") { choreography.dashSeconds = r }
+        choreography.stepSeconds = try range("stepSeconds")
+        choreography.pauseSeconds = try range("pauseSeconds")
+        choreography.peekEverySeconds = try range("peekEverySeconds")
+        choreography.peekSeconds = try range("peekSeconds")
+        choreography.stareSeconds = try value("stareSeconds")
+        choreography.dashChance = min(try value("dashChance"), 1)
+        choreography.dashSpeed = CGFloat(try value("dashSpeed"))
+        choreography.dashSeconds = try range("dashSeconds")
         guard near < far, choreography.approachSpeed > 0,
               choreography.retreatSpeed > 0 else {
             throw SceneError("choreography distances or speeds")
