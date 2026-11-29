@@ -11,6 +11,8 @@ func encounterTests(_ encounters: URL) {
     check(scene.look == "crab" && scene.trigger.lingerSeconds == 4, "encounters: fixture trigger and look")
     check(scene.choreography.waitSeconds == 6...14 && scene.choreography.nearDistance == 16,
           "encounters: fixture choreography")
+    check(scene.choreography.noticeDistance > scene.choreography.nearDistance
+          && scene.choreography.noticeDistance < scene.choreography.farDistance, "encounters: noticeDistance between")
     check((try? Scene.parse(Data("{\"format\":\"meltycat-scene\",\"formatVersion\":2}".utf8))) == nil,
           "encounters: a newer Scene format is refused")
 
@@ -95,6 +97,15 @@ private struct Stage {
         return elapsed
     }
 
+    mutating func untilNoticed() {
+        var guard_ = 0
+        while frame.distance > loop.choreography.noticeDistance || !frame.visible, guard_ < 6000 {
+            run(1.0 / 60)
+            guard_ += 1
+        }
+    }
+
+    @discardableResult
     mutating func until(_ phase: GuestChoreography.Phase, within seconds: Double = 60) -> Double {
         run(seconds) { $0.phase == phase }
     }
@@ -113,15 +124,20 @@ private func choreographyTests(_ c: Scene.Choreography) {
     do {
         var s = Stage(c)
         s.run(1.0 / 60)
-        check(s.loop.phase == .entering && s.frame.visible && s.frame.attend == 1, "loop: entering asks for level 1")
+        check(s.loop.phase == .entering && s.frame.visible && s.frame.attend == nil, "loop: the cat ignores the entrance")
         check(s.frame.distance > c.farDistance, "loop: walks in from beyond the far point")
         s.until(.waiting)
-        check(abs(s.frame.distance - c.farDistance) < 0.01, "loop: waits at the far point, \(s.frame.distance)")
+        check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.attend == nil,
+              "loop: waits at the far point, unnoticed, \(s.frame.distance)")
         let waited = s.until(.approaching)
         check(waited >= 6 - 0.02 && waited <= 14 + 0.02, "loop: wait drawn from waitSeconds, \(waited)")
+        s.attention = false
         s.run(1)
-        check(abs(s.frame.distance - (c.farDistance - c.approachSpeed)) < 0.5,
-              "loop: approaches at approachSpeed, \(s.frame.distance)")
+        check(abs(s.frame.distance - (c.farDistance - c.approachSpeed)) < 0.5 && s.frame.attend == nil,
+              "loop: approaches unnoticed at approachSpeed whatever the cat does, \(s.frame.distance)")
+        s.attention = true
+        s.untilNoticed()
+        check(s.frame.attend == 1, "loop: past noticeDistance the cat goes to level 1")
         s.until(.near)
         check(abs(s.frame.distance - c.nearDistance) < 0.01 && s.frame.attend == 2, "loop: near asks for level 2")
         s.run(30)
@@ -136,7 +152,8 @@ private func choreographyTests(_ c: Scene.Choreography) {
         check(abs(s.frame.distance - (c.nearDistance + c.retreatSpeed * (1 + 1.0 / 60))) < 0.5,
               "loop: retreats at retreatSpeed, \(s.frame.distance)")
         s.until(.settling)
-        check(abs(s.frame.distance - c.farDistance) < 0.01, "loop: settles at the far point")
+        check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.attend == nil,
+              "loop: settles at the far point and the cat relaxes")
         let settled = s.until(.waiting)
         check(abs(settled - c.settleSeconds) < 0.05, "loop: settles settleSeconds, \(settled)")
     }
@@ -157,7 +174,8 @@ private func choreographyTests(_ c: Scene.Choreography) {
     do {
         var s = Stage(c)
         s.until(.approaching)
-        s.run(1)
+        s.untilNoticed()
+        s.run(0.5)
         s.attention = false
         let held = s.frame.distance
         s.run(3)
@@ -203,7 +221,7 @@ private func choreographyTests(_ c: Scene.Choreography) {
         check(s.frame.distance > from, "loop: walks out to the left")
         s.presence = .present
         s.run(1.0 / 60)
-        check(s.loop.phase == .entering && s.frame.attend == 1, "loop: a match while leaving re-enters")
+        check(s.loop.phase == .entering, "loop: a match while leaving re-enters")
         s.presence = .absent
         s.until(.hidden)
         check(!s.frame.visible, "loop: hidden once out")
@@ -223,7 +241,7 @@ private func choreographyTests(_ c: Scene.Choreography) {
         check(!s.frame.visible && s.loop.phase == .waiting, "loop: no perch hides and pauses")
         s.room = 400
         s.run(1.0 / 60)
-        check(s.frame.visible && s.frame.attend == 1, "loop: shows again with room")
+        check(s.frame.visible, "loop: shows again with room")
     }
 
     // Reduce motion: static at the far point, no approach, leaves at once.
@@ -231,7 +249,7 @@ private func choreographyTests(_ c: Scene.Choreography) {
         var s = Stage(c)
         s.reduceMotion = true
         s.run(1.0 / 60)
-        check(s.frame.visible && abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.attend == 1,
+        check(s.frame.visible && abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.attend == nil,
               "loop: reduce motion appears at the far point")
         s.run(40)
         check(abs(s.frame.distance - c.farDistance) < 0.01, "loop: reduce motion never approaches")

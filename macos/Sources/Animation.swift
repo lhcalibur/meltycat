@@ -55,6 +55,8 @@ final class Animation {
     // The Mac reports seconds since the last input rather than a tick count, so allow for clock jitter.
     private static let inputJitter: TimeInterval = 0.004
     private static let returnStillSeconds: TimeInterval = 1.5
+    // A guest startles the cat into its brace; a hunt the player builds rises over 1.25 s.
+    private static let guestBraceTime: CGFloat = 0.3
     private static let longAgo: TimeInterval = -1e9
 
     private static let chatterWords = ["food", "chicken", "salmon", "fish"]
@@ -379,7 +381,7 @@ final class Animation {
         hunt = awake ? approach(hunt, hunting ? 1 : 0, dt / (hunting ? 0.18 : release)) : 0
         let smoothHunt = hunt * hunt * (3 - 2 * hunt)
         if bracing {
-            brace = approach(brace, 1, dt / 1.25)
+            brace = approach(brace, 1, dt / (guest != nil ? Self.guestBraceTime : 1.25))
         } else if !hunting && previousHunt > 0 {
             // A partly raised body relaxes over the same interval as the pupils.
             brace *= hunt / previousHunt

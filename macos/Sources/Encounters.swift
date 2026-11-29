@@ -19,6 +19,8 @@ struct Scene {
     struct Choreography {
         var farDistance: CGFloat
         var nearDistance: CGFloat
+        // Closer than this, the cat notices the guest.
+        var noticeDistance: CGFloat
         var waitSeconds: ClosedRange<Double>
         var approachSpeed: CGFloat
         var retreatSpeed: CGFloat
@@ -55,12 +57,14 @@ struct Scene {
               let wait, wait.count == 2, wait[0] <= wait[1] else {
             throw SceneError("missing or invalid field")
         }
+        let far = try value("farDistance"), near = try value("nearDistance")
+        let notice = moves["noticeDistance"] == nil ? (far + near) / 2 : try value("noticeDistance")
         let choreography = Choreography(
-            farDistance: CGFloat(try value("farDistance")), nearDistance: CGFloat(try value("nearDistance")),
+            farDistance: CGFloat(far), nearDistance: CGFloat(near), noticeDistance: CGFloat(notice),
             waitSeconds: wait[0]...wait[1], approachSpeed: CGFloat(try value("approachSpeed")),
             retreatSpeed: CGFloat(try value("retreatSpeed")), reactSeconds: try value("reactSeconds"),
             settleSeconds: try value("settleSeconds"), resumeSeconds: try value("resumeSeconds"))
-        guard choreography.nearDistance < choreography.farDistance, choreography.approachSpeed > 0,
+        guard near < notice, notice <= far, choreography.approachSpeed > 0,
               choreography.retreatSpeed > 0 else {
             throw SceneError("choreography distances or speeds")
         }
@@ -216,6 +220,7 @@ struct GuestChoreography {
     private var timer: Double = 0
     private var resumeLeft: Double = 0
     private var braceHeld: Double = 0
+    private var attending = false
 
     init(_ choreography: Scene.Choreography, random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         self.choreography = choreography
@@ -248,9 +253,15 @@ struct GuestChoreography {
         guard phase != .hidden else { return Frame(visible: false, distance: distance, attend: nil) }
         // Without room the guest is hidden and everything waits.
         guard fits else { return Frame(visible: false, distance: distance, attend: nil) }
-        if reduceMotion { return Frame(visible: true, distance: far, attend: 1) }
+        if reduceMotion { return Frame(visible: true, distance: far, attend: nil) }
 
-        if !attentionOnGuest { resumeLeft = c.resumeSeconds } else { resumeLeft = max(0, resumeLeft - dt) }
+        // Only a cat taken away waits resumeSeconds before the guest moves on; a cat just noticing it doesn't.
+        if attending && !attentionOnGuest {
+            resumeLeft = c.resumeSeconds
+        } else if attentionOnGuest {
+            resumeLeft = max(0, resumeLeft - dt)
+        }
+        attending = attentionOnGuest
         let ready = attentionOnGuest && resumeLeft == 0
         let step = CGFloat(dt)
         switch phase {
@@ -269,7 +280,10 @@ struct GuestChoreography {
             timer -= dt
             if timer <= 0 { phase = .approaching }
         case .approaching:
-            if ready { distance = max(c.nearDistance, distance - c.approachSpeed * step) }
+            // Unnoticed, the guest creeps closer whatever the cat is doing.
+            if distance > c.noticeDistance || ready {
+                distance = max(c.nearDistance, distance - c.approachSpeed * step)
+            }
             if distance <= c.nearDistance {
                 phase = .near
                 braceHeld = 0
@@ -294,11 +308,14 @@ struct GuestChoreography {
             if distance >= outside { phase = .hidden }
         }
 
+        // The cat lives its own life until the guest creeps past noticeDistance, and watches it run back home.
         switch phase {
         case .hidden: return Frame(visible: false, distance: distance, attend: nil)
-        case .leaving: return Frame(visible: true, distance: distance, attend: nil)
+        case .approaching:
+            return Frame(visible: true, distance: distance, attend: distance <= c.noticeDistance ? 1 : nil)
         case .near: return Frame(visible: true, distance: distance, attend: ready ? 2 : 1)
-        default: return Frame(visible: true, distance: distance, attend: 1)
+        case .retreating: return Frame(visible: true, distance: distance, attend: 1)
+        default: return Frame(visible: true, distance: distance, attend: nil)
         }
     }
 }
