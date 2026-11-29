@@ -54,11 +54,11 @@ platform's PR: what was run, on which machine, and the result. Rhythm must match
 
 ## Gate 3: the formal Crab Scene
 
-16. **Data-only tuning.** Halve `approachSpeed` and `dashSpeed` and change nothing else: the creep takes twice as
-    long, and the cat still springs up only once the crab is beside it. Then change only the peek, pause and dash
-    values to make a timid crab (long hesitations, no dashes) and a bold one (short hesitations, frequent dashes).
-    Both platforms show the same rhythm from the same file. Needing to touch Swift or C++ timing to get there means
-    the boundary is wrong.
+16. **Data-only tuning.** Halve `approachSpeed` and `dashSpeed` and change nothing else: the crab's moving time over
+    the same distance doubles (peeks and hesitations not counted), and the cat still springs up only once the crab is
+    beside it. Then change only the peek, pause and dash values to make a timid crab (long hesitations, no dashes) and
+    a bold one (short hesitations, frequent dashes). Both platforms show the same rhythm from the same file. Needing
+    to touch Swift or C++ timing to get there means the boundary is wrong.
 
 ## Gate 4: real adapters and release
 
