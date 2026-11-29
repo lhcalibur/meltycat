@@ -183,7 +183,16 @@ private func choreographyTests(_ c: Scene.Choreography) {
         s.braced = false
         s.run(1.0 / 60)
         check(s.frame.ask == .attend(2), "loop: the cat stays braced while the guest runs home")
+        let runFrom = s.history.count - 2
         s.until(.settling)
+        // The run home: a sudden start, full speed, then braking to a stop right at the far point.
+        let run = s.history[runFrom...].map(\.distance)
+        let speeds = zip(run, run.dropFirst()).map { ($1 - $0) * 60 }
+        check(speeds.allSatisfy { $0 >= 0 }, "loop: runs home without turning back")
+        check(abs((speeds.max() ?? 0) - c.retreatSpeed) < 0.5, "loop: reaches retreatSpeed, \(speeds.max() ?? 0)")
+        check(speeds[0] < 0.5 * c.retreatSpeed && speeds[12] > 0.95 * c.retreatSpeed,
+              "loop: bolts from standing to full speed in a blink, \(speeds[0]) then \(speeds[12])")
+        check(speeds.suffix(3).allSatisfy { $0 < 0.3 * c.retreatSpeed }, "loop: brakes to a stop at home, \(speeds.suffix(3))")
         check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == .attend(2) && !s.loop.atEase,
               "loop: home, the cat keeps its brace and watches")
         // Then it calms down a level at a time before it dozes off: braced, level 1, merely watching, asleep.

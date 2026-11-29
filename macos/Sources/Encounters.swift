@@ -251,6 +251,9 @@ struct GuestChoreography {
     // After its watch at home, the cat calms down a level at a time: level 1, then merely watching, then dozing.
     static let calmDown = 1.8
     static let watchSeconds = 1.0
+    // The run home: full speed within this long, and braking over the last stretch to stop right at home.
+    static let boltSeconds = 0.12
+    static let brakeDistance: CGFloat = 40
 
     let choreography: Scene.Choreography
     private var random: AnyGenerator
@@ -268,6 +271,7 @@ struct GuestChoreography {
     private var attending = false
     private var stepLeft: Double = 0
     private var dashing = false
+    private var runSpeed: CGFloat = 0
     private var pauseLeft: Double = 0
     private var peekIn: Double = 0
     private var peekLeft: Double = 0
@@ -386,9 +390,16 @@ struct GuestChoreography {
             } else {
                 braceHeld = ready && bracedAtGuest ? braceHeld + dt : 0
             }
-            if braceHeld >= c.reactSeconds - 1e-9 { phase = .retreating }
+            if braceHeld >= c.reactSeconds - 1e-9 {
+                phase = .retreating
+                runSpeed = 0
+            }
         case .retreating:
-            distance = min(far, distance + c.retreatSpeed * step)
+            // Constant braking that ends at rest exactly at home, never slower than a crawl so it gets there.
+            let braking = max(sqrt(c.retreatSpeed * c.retreatSpeed / Self.brakeDistance * (far - distance)), 3)
+            runSpeed = min(runSpeed + c.retreatSpeed / CGFloat(Self.boltSeconds) * step, c.retreatSpeed, braking)
+            distance = min(far, distance + runSpeed * step)
+            if far - distance < 0.05 { distance = far }
             if distance >= far {
                 phase = .settling
                 timer = c.settleSeconds + Self.calmDown

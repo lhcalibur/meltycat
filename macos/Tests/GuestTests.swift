@@ -28,8 +28,8 @@ func guestTests() {
         check(early.brace > 0 && early.brace < 1, "guest: brace is rising, got \(early.brace)")
         check(!d.animation.bracedAtGuest, "guest: not braced while the brace rises")
         // A guest startles the cat: the brace snaps up far faster than a hunt the player builds.
-        let full = d.still(0.26).last!
-        check(full.brace > 0.999, "guest: level 2 braces within a quarter of a second, got \(full.brace)")
+        let full = d.still(0.1).last!
+        check(full.brace > 0.999, "guest: level 2 braces within a fifth of a second, got \(full.brace)")
         check(d.animation.bracedAtGuest, "guest: braced once the brace is fully shown")
         d.animation.releaseGuest()
         let released = d.still(2).last!
