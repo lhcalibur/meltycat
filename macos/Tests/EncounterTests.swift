@@ -132,6 +132,7 @@ private func choreographyTests(_ c: Scene.Choreography) {
     do {
         var c = c
         c.stareSeconds = 1.2
+        c.dashChance = 0
         var s = Stage(c)
         // The first frames may come before the perch is known.
         s.room = nil
@@ -141,6 +142,9 @@ private func choreographyTests(_ c: Scene.Choreography) {
         check(s.frame.visible && s.frame.ask == .doze && abs(s.frame.distance - c.farDistance) < 0.01,
               "loop: appears at the far point and puts the cat to sleep, \(s.frame.distance)")
         check(!s.loop.atEase, "loop: not at ease until the cat's eyes have stayed shut")
+        let appeared = s.frame.distance
+        s.run(GuestChoreography.entranceHold - 0.05)
+        check(s.frame.distance == appeared && !s.loop.atEase, "loop: holds still a moment after appearing")
         s.until(.waiting)
         check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == .doze, "loop: waits at the far point")
         let waited = s.until(.sneaking)
@@ -182,9 +186,13 @@ private func choreographyTests(_ c: Scene.Choreography) {
         s.until(.settling)
         check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == .attend(2) && !s.loop.atEase,
               "loop: home, the cat keeps its brace and watches")
+        // Then it calms down a level at a time before it dozes off: braced, level 1, merely watching, asleep.
+        let start = s.history.count
         let settled = s.until(.waiting)
-        check(abs(settled - c.settleSeconds) < 0.05 && s.frame.ask == .doze,
-              "loop: then dozes off again after settleSeconds, \(settled)")
+        let steps = s.history[start...].map(\.ask).reduce(into: [GuestChoreography.Ask?]()) { if $0.last != $1 { $0.append($1) } }
+        check(steps == [.attend(2), .attend(1), .attend(0), .doze], "loop: calms down step by step, \(steps)")
+        check(abs(settled - (c.settleSeconds + GuestChoreography.calmDown)) < 0.05,
+              "loop: then dozes off again, \(settled)")
     }
 
     // The player takes the cat: the creeping guest freezes and moves on once the cat's eyes have stayed shut for
@@ -192,6 +200,7 @@ private func choreographyTests(_ c: Scene.Choreography) {
     do {
         var c = c
         c.stareSeconds = 0
+        c.dashChance = 0
         var s = Stage(c)
         s.until(.sneaking)
         s.run(3)
@@ -229,6 +238,7 @@ private func choreographyTests(_ c: Scene.Choreography) {
     // Halving the speed doubles the time spent creeping.
     do {
         var slow = c
+        slow.dashChance = 0
         slow.approachSpeed /= 2
         var b = Stage(slow)
         b.until(.sneaking)
@@ -237,6 +247,22 @@ private func choreographyTests(_ c: Scene.Choreography) {
         let moving = zip(b.history[from...], b.history[(from + 1)...]).filter { $1.distance < $0.distance }.count
         let expected = Int(((c.farDistance - c.nearDistance) / slow.approachSpeed * 60).rounded())
         check(abs(moving - expected) <= 2, "loop: half speed creeps twice as long, \(moving) vs \(expected)")
+    }
+
+    // Now and then a bold dash: a few steps at dashSpeed instead of the careful creep.
+    do {
+        var c = c
+        c.dashChance = 0.5
+        var s = Stage(c)
+        s.until(.sneaking)
+        let from = s.history.count
+        s.until(.near)
+        let speeds = zip(s.history[from...], s.history[(from + 1)...]).map { ($0.distance - $1.distance) * 60 }
+        let creeping = speeds.filter { abs($0 - c.approachSpeed) < 0.01 }.count
+        let dashing = speeds.filter { abs($0 - c.dashSpeed) < 0.01 }.count
+        check(creeping > 0 && dashing > 0, "loop: creeps and dashes, \(creeping) and \(dashing) frames")
+        check(speeds.allSatisfy { $0 < 0.01 || abs($0 - c.approachSpeed) < 0.01 || abs($0 - c.dashSpeed) < 0.01 || $0 < c.dashSpeed },
+              "loop: only creep or dash speeds")
     }
 
     // Lingering keeps the game; absent sends the guest out, and a new match brings it back in.

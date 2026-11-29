@@ -132,8 +132,6 @@ final class Animation {
     private var guestDoze = false
     private var guestPeek: CGPoint?
     private var peek: CGFloat = 0
-    // The paws a guest's doze tucks, kept for the whole visit.
-    private var guestPose: (left: Bool, right: Bool)?
     private var followingPlayer = false
     private var guestKeptAwake = false
     private var presentedAwake = false
@@ -145,7 +143,7 @@ final class Animation {
 
     func attendGuest(at point: CGPoint, level: Int) {
         guestTarget = point
-        guestLevel = min(max(level, 1), 2)
+        guestLevel = min(max(level, 0), 2)
         guestDoze = false
         guestPeek = nil
     }
@@ -161,7 +159,6 @@ final class Animation {
         guestTarget = nil
         guestDoze = false
         guestPeek = nil
-        guestPose = nil
     }
 
     init(random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
@@ -381,15 +378,15 @@ final class Animation {
         // Whenever a guest puts the cat to sleep, or stops keeping it up, the nap starts afresh.
         if presentedAwake && !awake && (dozing || guestKeptAwake) {
             beginSleep(now)
-            if dozing, let guestPose {
-                tuckLeft = guestPose.left
-                tuckRight = guestPose.right
-            }
         }
-        if dozing && guestPose == nil { guestPose = (tuckLeft, tuckRight) }
+        // A guest's doze keeps every paw out, so the cat looks the same each time it nods off again.
+        if dozing {
+            tuckLeft = false
+            tuckRight = false
+        }
         guestKeptAwake = awake && !realAwake
         presentedAwake = awake
-        let hunting = guest != nil || (awake && huntStage != .ordinary)
+        let hunting = guest != nil ? guestLevel >= 1 : awake && huntStage != .ordinary
         let chattering = guest == nil && awake && huntStage == .levelThree
         let bracing = guest != nil ? guestLevel == 2 : chattering || (awake && huntStage == .levelTwo)
         let target = guest ?? cursor

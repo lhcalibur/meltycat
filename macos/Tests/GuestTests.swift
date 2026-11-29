@@ -135,27 +135,29 @@ func dozeTests() {
         check(d.still(1.5).last!.alert < 0.01 && !d.animation.catLooking, "doze: a still mouse lets it doze again")
     }
 
-    // One guest, one sleeping pose: real idle time doesn't restart the nap, and every doze-off in the same visit
-    // tucks the same paws.
+    // A guest's doze always shows every paw, however long it lasts and however often the cat dozes off again.
     do {
-        let tucked = { (p: Pose) in (p.pawTuckLeft > 0.9, p.pawTuckRight > 0.9) }
-        var found = false
-        for seed in UInt64(30)..<UInt64(60) {
+        for seed in UInt64(30)..<UInt64(40) {
             var d = Driver(seed: seed)
             _ = d.jiggle(1)
             d.animation.dozeForGuest(peekingAt: nil)
-            let nap = d.still(15)
-            guard let first = nap.firstIndex(where: { $0.pawTuckLeft > 0.9 || $0.pawTuckRight > 0.9 }) else { continue }
-            found = true
-            let pose = tucked(nap[first])
-            check(nap[first...].allSatisfy { tucked($0) == pose }, "doze: real idle doesn't change the pose, seed \(seed)")
+            var naps = d.still(15)
             d.animation.attendGuest(at: guest, level: 2)
             _ = d.still(2)
             d.animation.dozeForGuest(peekingAt: nil)
-            check(tucked(d.still(8).last!) == pose, "doze: dozing off again keeps the same pose, seed \(seed)")
-            break
+            naps += d.still(10)
+            check(naps.allSatisfy { $0.pawTuckLeft == 0 && $0.pawTuckRight == 0 }, "doze: paws stay out, seed \(seed)")
         }
-        check(found, "doze: some seed tucks a paw")
+    }
+
+    // Level 0: awake and watching the guest, without hunting.
+    do {
+        var d = Driver(seed: 24)
+        _ = d.jiggle(1)
+        d.animation.attendGuest(at: guest, level: 0)
+        let pose = d.still(1).last!
+        check(pose.alert > 0.99 && pose.hunt == 0 && d.animation.attentionOnGuest && hypot(pose.cursor.x - guest.x, pose.cursor.y - guest.y) < 2,
+              "guest: level 0 watches without hunting")
     }
 
     // From a doze straight into the brace.
