@@ -217,7 +217,8 @@ Highest first:
 1. **Petting.** Unchanged from today.
 2. **The player's hunt**: the real-input hunt stage is level 1 or above.
 3. **Following the player**: after the player's hunt has taken the cat from a guest's request, the cat keeps
-   watching the cursor, at any speed, until the mouse has been still for `returnStillSeconds` (1.5).
+   watching the cursor, at any speed, until the mouse has been still for `returnStillSeconds` (1.5) and the cat has
+   eased out of its hunt, so a brace never drops straight into a `doze`.
 4. **The guest's request.**
 5. Default behaviour, as today.
 
