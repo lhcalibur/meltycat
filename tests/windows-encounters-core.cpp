@@ -120,7 +120,22 @@ void CheckPlayerHunt(int& failures) {
     withGuest.Hold(200, 149);
     Check(!withGuest.animation.AttentionOnGuest(), "the cat has not returned before 1.5 seconds still", failures);
     withGuest.Frame(200);
-    Check(withGuest.animation.AttentionOnGuest(), "the cat returns after 1.5 seconds still", failures);
+    Check(withGuest.animation.AttentionOnGuest(), "the cat returns after 1.5 seconds still if the hunt has eased out", failures);
+
+    Driver shortShake;
+    shortShake.animation.AttendGuest(guest, Level::LevelOne);
+    shortShake.Hold(100, 60);
+    for (int i = 1; i <= 45; ++i) shortShake.Frame(i % 2 ? 120 : 100);
+    auto easing = shortShake.Hold(120, 150);
+    const bool stillFollowing = !shortShake.animation.AttentionOnGuest() && easing.hunt > 0.0f;
+    auto beforeHandoff = easing;
+    for (int i = 0; i < 80 && !shortShake.animation.AttentionOnGuest(); ++i) {
+        beforeHandoff = easing;
+        easing = shortShake.Frame(120);
+    }
+    Check(stillFollowing && shortShake.animation.AttentionOnGuest() &&
+          beforeHandoff.hunt == 0.0f && Near(beforeHandoff.cursor.X, 120.0f),
+          "a waiting guest gets attention only after the player's hunt has eased out", failures);
 }
 
 void CheckPettingAndSleep(int& failures) {
@@ -204,12 +219,18 @@ void CheckReturnToDoze(int& failures) {
     levelOne.Hold(100, 60);
     for (int i = 1; i <= 45; ++i) levelOne.Frame(i % 2 ? 120 : 100);
     const auto following = levelOne.Hold(120, 149);
-    const auto lowering = levelOne.Frame(120);
+    auto easing = levelOne.Frame(120);
+    bool stayedAwake = following.alert == 1.0f && easing.hunt > 0.0f && easing.hunt < following.hunt;
+    for (int i = 0; i < 80 && easing.hunt > 0.0f; ++i) {
+        stayedAwake &= easing.alert == 1.0f;
+        easing = levelOne.Frame(120);
+    }
+    const auto closing = levelOne.Frame(120);
     const auto asleep = levelOne.Hold(120, 60);
-    Check(following.alert == 1.0f && lowering.alert > 0.0f && lowering.alert < following.alert &&
-          lowering.hunt > 0.0f && lowering.hunt < following.hunt &&
+    Check(stayedAwake && easing.hunt == 0.0f && easing.alert == 1.0f &&
+          closing.alert > 0.0f && closing.alert < easing.alert &&
           asleep.alert == 0.0f && asleep.hunt == 0.0f,
-          "returning to doze eases the remaining player hunt and closes the eyes", failures);
+          "level one eases out while following the cursor before closing the eyes", failures);
 
     for (const int shakeFrames : {380, 610}) {
         Driver bracing;
@@ -246,9 +267,11 @@ void CheckReturnToDoze(int& failures) {
     for (int i = 1; i <= 45; ++i) withPeek.Frame(i % 2 ? 120 : 100);
     withPeek.animation.DozeForGuest(true);
     withPeek.Hold(120, 149);
-    const auto closing = withPeek.Hold(120, 20);
+    const auto yielding = withPeek.Hold(120, 20);
+    const auto settling = withPeek.Hold(120, 32);
     const auto peeking = withPeek.Hold(120, 100);
-    Check(closing.alert > 0.0f && closing.alert < 0.8f && closing.hunt > 0.0f &&
+    Check(yielding.alert == 1.0f && yielding.hunt > 0.0f &&
+          settling.alert > 0.0f && settling.alert < 0.8f && settling.hunt == 0.0f &&
           peeking.alert == 0.0f && peeking.hunt == 0.0f && Near(peeking.eyeOpen, 0.6f),
           "a pending peek lets the cat settle before showing its half-open eyes", failures);
 }
