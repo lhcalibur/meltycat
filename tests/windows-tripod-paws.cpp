@@ -3,6 +3,8 @@
 
 #include <winrt/base.h>
 
+#include <algorithm>
+#include <cstdlib>
 #include <iostream>
 
 namespace {
@@ -55,6 +57,21 @@ std::vector<BYTE> Render(const Pose& pose, const SkinSpec& skin) {
     return pixels;
 }
 
+void CheckDozeEyes(const SkinSpec& skin, int& failures) {
+    Pose nearlyClosed{{-60, 120}, 0, 0, 0.1801f, 1, 0.18f, 1, 0, 0};
+    nearlyClosed.hunt = 0.25f;
+    auto moreClosed = nearlyClosed;
+    moreClosed.eyeOpen = 0.1799f;
+    const bool coversOldCut = Render(nearlyClosed, skin) != Render(moreClosed, skin);
+    nearlyClosed.blendDozeEyes = moreClosed.blendDozeEyes = true;
+    const auto before = Render(nearlyClosed, skin);
+    const auto after = Render(moreClosed, skin);
+    const bool smooth = std::equal(before.begin(), before.end(), after.begin(), [](BYTE a, BYTE b) {
+        return std::abs(static_cast<int>(a) - static_cast<int>(b)) <= 8;
+    });
+    Check(coversOldCut && smooth, "doze eyes cross the old cutoff without a raster jump", failures);
+}
+
 int RunTests(const wchar_t* fixture) {
     int failures = 0;
     CheckParsing(failures);
@@ -64,6 +81,11 @@ int RunTests(const wchar_t* fixture) {
     SkinLibrary library(fixture ? directory : std::filesystem::path{});
     const auto black = library.Find("black");
     if (!black) return 1;
+    CheckDozeEyes(*black, failures);
+    const auto longhair = library.Find("maine-coon");
+    if (!longhair) return 1;
+    CheckDozeEyes(*longhair, failures);
+
     auto noRight = *black;
     noRight.missingRightFrontPaw = true;
     auto noLeft = *black;

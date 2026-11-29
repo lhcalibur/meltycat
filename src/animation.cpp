@@ -261,8 +261,10 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
     const bool guestHasCat = guestRequest_ && !petting_ && !playerHunting && !followingPlayer_;
     attentionOnGuest_ = guestHasCat && guestRequest_->mode == GuestMode::Attend;
     const bool dozing = guestHasCat && guestRequest_->mode != GuestMode::Attend;
-    const bool peeking = dozing && guestRequest_->mode == GuestMode::Peek;
-    const bool stillDuringPeek = dozing && (peeking || peek_ > 0);
+    // A peek freezes the sleeping pose after the player's pose has settled.
+    const bool restingDoze = dozing && alert_ == 0.0f && hunt_ == 0.0f && brace_ == 0.0f && chatter_ == 0.0f;
+    const bool peeking = restingDoze && guestRequest_->mode == GuestMode::Peek;
+    const bool stillDuringPeek = restingDoze && (peeking || peek_ > 0);
     const float poseDt = stillDuringPeek ? 0.0f : dt;
     const bool guestBracing = attentionOnGuest_ && guestRequest_->level == GuestHuntLevel::LevelTwo;
     const auto target = attentionOnGuest_ ? guestRequest_->target : cursor;
@@ -291,10 +293,15 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
     gaze_.X += (target.X - gaze_.X) * follow;
     gaze_.Y += (target.Y - gaze_.Y) * follow;
 
-    alert_ = Approach(alert_, awake ? 1.0f : 0.0f, poseDt / (awake ? 0.24f : 0.48f));
+    // Put the braced body down before letting the head and eyes settle into the nap.
+    if (!dozing || brace_ == 0.0f) {
+        alert_ = Approach(alert_, awake ? 1.0f : 0.0f, poseDt / (awake ? 0.24f : 0.48f));
+    }
     const float previousHunt = hunt_;
     const float release = brace_ > 0 ? huntRelease / braceReleaseSpeed : huntRelease;
-    hunt_ = awake ? Approach(hunt_, hunting ? 1.0f : 0.0f, poseDt / (hunting ? 0.18f : release)) : 0.0f;
+    hunt_ = awake || dozing
+        ? Approach(hunt_, hunting ? 1.0f : 0.0f, poseDt / (hunting ? 0.18f : release))
+        : 0.0f;
     const float hunt = hunt_ * hunt_ * (3.0f - 2.0f * hunt_);
     if (bracing) {
         brace_ = Approach(brace_, 1.0f, poseDt / (guestBracing ? guestBraceTime : 1.25f));
@@ -400,7 +407,7 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
             tailMotion_, dreamAge, visibleDreams, hunt, brace, tailTwitch, chatter_,
             chatterCode.empty() ? -1.0f : chatterAge_, earTwitch, chatterCode, squint, petSymbolAge, petSymbolCount_,
             smooth(pawTuckLeft_), smooth(pawTuckRight_), poseAmount,
-            6.2831853f * waveCycles_ * std::clamp(posePhase, 0.0f, 1.0f), petIsNote_};
+            6.2831853f * waveCycles_ * std::clamp(posePhase, 0.0f, 1.0f), petIsNote_, dozing && alert_ > 0};
 }
 
 } // namespace cat

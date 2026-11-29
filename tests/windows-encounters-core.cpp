@@ -198,6 +198,61 @@ void CheckDozeAndPeek(int& failures) {
           "after the shake and cursor hold, the guest's doze applies again", failures);
 }
 
+void CheckReturnToDoze(int& failures) {
+    Driver levelOne;
+    levelOne.animation.DozeForGuest(false);
+    levelOne.Hold(100, 60);
+    for (int i = 1; i <= 45; ++i) levelOne.Frame(i % 2 ? 120 : 100);
+    const auto following = levelOne.Hold(120, 149);
+    const auto lowering = levelOne.Frame(120);
+    const auto asleep = levelOne.Hold(120, 60);
+    Check(following.alert == 1.0f && lowering.alert > 0.0f && lowering.alert < following.alert &&
+          lowering.hunt > 0.0f && lowering.hunt < following.hunt &&
+          asleep.alert == 0.0f && asleep.hunt == 0.0f,
+          "returning to doze eases the remaining player hunt and closes the eyes", failures);
+
+    for (const int shakeFrames : {380, 610}) {
+        Driver bracing;
+        bracing.animation.DozeForGuest(false);
+        bracing.Hold(100, 60);
+        cat::Pose hunting{};
+        for (int i = 1; i <= shakeFrames; ++i) hunting = bracing.Frame(i % 2 ? 120 : 100);
+        const bool levelThree = shakeFrames == 610;
+        const bool reachedLevel = hunting.brace > 0.9f && (hunting.chatter > 0.9f) == levelThree;
+        auto previous = bracing.Hold(100, 199);
+        bool staysSmooth = previous.brace == 1.0f && previous.alert == 1.0f;
+        int loweringFrames = 0;
+        int closingFrames = 0;
+        for (int i = 0; i < 140; ++i) {
+            const auto pose = bracing.Frame(100);
+            staysSmooth &= pose.brace <= previous.brace && previous.brace - pose.brace < 0.04f &&
+                           pose.alert <= previous.alert && previous.alert - pose.alert < 0.03f;
+            if (pose.brace > 0.0f && pose.brace < 1.0f) {
+                staysSmooth &= pose.alert == 1.0f;
+                ++loweringFrames;
+            }
+            if (pose.alert > 0.0f && pose.alert < 1.0f) ++closingFrames;
+            previous = pose;
+        }
+        Check(reachedLevel && staysSmooth && loweringFrames >= 65 && closingFrames >= 40 &&
+              previous.brace == 0.0f && previous.alert == 0.0f && previous.hunt == 0.0f,
+              levelThree ? "level three settles the brace before closing the eyes"
+                         : "level two settles the brace before closing the eyes", failures);
+    }
+
+    Driver withPeek;
+    withPeek.animation.DozeForGuest(false);
+    withPeek.Hold(100, 60);
+    for (int i = 1; i <= 45; ++i) withPeek.Frame(i % 2 ? 120 : 100);
+    withPeek.animation.DozeForGuest(true);
+    withPeek.Hold(120, 149);
+    const auto closing = withPeek.Hold(120, 20);
+    const auto peeking = withPeek.Hold(120, 100);
+    Check(closing.alert > 0.0f && closing.alert < 0.8f && closing.hunt > 0.0f &&
+          peeking.alert == 0.0f && peeking.hunt == 0.0f && Near(peeking.eyeOpen, 0.6f),
+          "a pending peek lets the cat settle before showing its half-open eyes", failures);
+}
+
 } // namespace
 
 int main() {
@@ -206,5 +261,6 @@ int main() {
     CheckPlayerHunt(failures);
     CheckPettingAndSleep(failures);
     CheckDozeAndPeek(failures);
+    CheckReturnToDoze(failures);
     return failures ? 1 : 0;
 }

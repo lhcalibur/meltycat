@@ -44,6 +44,7 @@ struct Pose {
     float tailWave = 0;
     float tailWavePhase = 0;
     bool petIsNote = false;
+    bool blendDozeEyes = false;
 };
 
 bool HitsPettingArea(Gdiplus::PointF cursor, const Pose& pose, const SkinSpec& skin, float headroom);
