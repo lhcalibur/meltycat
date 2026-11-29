@@ -1,0 +1,147 @@
+{
+ "format": "meltycat-signal-replay",
+ "formatVersion": 1,
+ "name": "ignored-files",
+ "description": "Temporary, truncated, mismatched, future-version, unknown-state, future-dated, out-of-range, incomplete, misnamed, non-object and oversized files are all ignored.",
+ "start": "2026-11-28T23:00:00Z",
+ "lingerSeconds": 4,
+ "steps": [
+  {
+   "at": 0,
+   "write": ".claude-code.s1.json.tmp-8f3a",
+   "text": "{\"protocol\":\"meltycat-signal\",\"protocolVersion\":1,\"source\":\"claude-code\",\"instance\":\"s1\",\"state\":\"working\",\"updatedAt\":\"2026-11-28T23:00:00Z\",\"ttlSeconds\":900}"
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s2.json",
+   "text": "{\"protocol\":\"meltycat-signal\",\"protocolVersion\":1,"
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s3.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "other",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s4.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 2,
+    "source": "claude-code",
+    "instance": "s4",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s5.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s5",
+    "state": "thinking",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s6.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s6",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:02:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s7.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s7",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 5
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s8.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s8",
+    "state": "working",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 0,
+   "write": "Claude-Code.s9.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "Claude-Code",
+    "instance": "s9",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s10.txt",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s10",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s11.json",
+   "text": "[]"
+  },
+  {
+   "at": 0,
+   "write": "claude-code.s12.json",
+   "text": "{\"protocol\":\"meltycat-signal\",\"protocolVersion\":1,\"source\":\"claude-code\",\"instance\":\"s12\",\"state\":\"working\",\"updatedAt\":\"2026-11-28T23:00:00Z\",\"ttlSeconds\":900}                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 "
+  },
+  {
+   "at": 0,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  },
+  {
+   "at": 30,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  }
+ ]
+}

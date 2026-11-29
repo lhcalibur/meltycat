@@ -1,0 +1,122 @@
+{
+ "format": "meltycat-signal-replay",
+ "formatVersion": 1,
+ "name": "overlapping-sessions",
+ "description": "A Claude Code session and a Codex thread overlap; the guest stays until the last one ends.",
+ "start": "2026-11-28T23:00:00Z",
+ "lingerSeconds": 4,
+ "steps": [
+  {
+   "at": 0,
+   "write": "claude-code.s1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 0,
+   "expect": {
+    "valid": [
+     "claude-code.s1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 10,
+   "write": "codex.t1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "codex",
+    "instance": "t1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:10Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 10,
+   "expect": {
+    "valid": [
+     "claude-code.s1.json",
+     "codex.t1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 20,
+   "remove": "claude-code.s1.json"
+  },
+  {
+   "at": 21,
+   "expect": {
+    "valid": [
+     "codex.t1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 30,
+   "write": "claude-code.s2.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s2",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:30Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 30,
+   "expect": {
+    "valid": [
+     "claude-code.s2.json",
+     "codex.t1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 40,
+   "remove": "codex.t1.json"
+  },
+  {
+   "at": 41,
+   "expect": {
+    "valid": [
+     "claude-code.s2.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 50,
+   "remove": "claude-code.s2.json"
+  },
+  {
+   "at": 51,
+   "expect": {
+    "valid": [],
+    "guest": "lingering"
+   }
+  },
+  {
+   "at": 55,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  }
+ ]
+}

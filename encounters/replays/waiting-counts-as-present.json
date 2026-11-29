@@ -1,0 +1,78 @@
+{
+ "format": "meltycat-signal-replay",
+ "formatVersion": 1,
+ "name": "waiting-counts-as-present",
+ "description": "A turn blocks on an approval and resumes; the guest stays the whole time.",
+ "start": "2026-11-28T23:00:00Z",
+ "lingerSeconds": 4,
+ "steps": [
+  {
+   "at": 0,
+   "write": "claude-code.s1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 15,
+   "write": "claude-code.s1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s1",
+    "state": "waiting",
+    "updatedAt": "2026-11-28T23:00:15Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 16,
+   "expect": {
+    "valid": [
+     "claude-code.s1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 120,
+   "write": "claude-code.s1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:02:00Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 121,
+   "expect": {
+    "valid": [
+     "claude-code.s1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 130,
+   "remove": "claude-code.s1.json"
+  },
+  {
+   "at": 134,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  }
+ ]
+}

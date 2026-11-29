@@ -1,0 +1,59 @@
+{
+ "format": "meltycat-signal-replay",
+ "formatVersion": 1,
+ "name": "refresh-extends-ttl",
+ "description": "Refreshing the snapshot before it expires keeps the guest present past the first TTL.",
+ "start": "2026-11-28T23:00:00Z",
+ "lingerSeconds": 4,
+ "steps": [
+  {
+   "at": 0,
+   "write": "claude-code.s1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:00Z",
+    "ttlSeconds": 60
+   }
+  },
+  {
+   "at": 50,
+   "write": "claude-code.s1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s1",
+    "state": "working",
+    "updatedAt": "2026-11-28T23:00:50Z",
+    "ttlSeconds": 60
+   }
+  },
+  {
+   "at": 100,
+   "expect": {
+    "valid": [
+     "claude-code.s1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 111,
+   "expect": {
+    "valid": [],
+    "guest": "lingering"
+   }
+  },
+  {
+   "at": 115,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  }
+ ]
+}

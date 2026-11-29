@@ -1,0 +1,88 @@
+{
+ "format": "meltycat-signal-replay",
+ "formatVersion": 1,
+ "name": "single-turn",
+ "description": "One Claude Code turn starts, refreshes during the turn, and ends; the guest lingers, then leaves.",
+ "start": "2026-11-28T23:00:00Z",
+ "lingerSeconds": 4,
+ "steps": [
+  {
+   "at": 0,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  },
+  {
+   "at": 1,
+   "write": "claude-code.s1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s1",
+    "state": "working",
+    "turn": "1",
+    "updatedAt": "2026-11-28T23:00:01Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 1,
+   "expect": {
+    "valid": [
+     "claude-code.s1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 20,
+   "write": "claude-code.s1.json",
+   "snapshot": {
+    "protocol": "meltycat-signal",
+    "protocolVersion": 1,
+    "source": "claude-code",
+    "instance": "s1",
+    "state": "working",
+    "turn": "1",
+    "updatedAt": "2026-11-28T23:00:20Z",
+    "ttlSeconds": 900
+   }
+  },
+  {
+   "at": 25,
+   "expect": {
+    "valid": [
+     "claude-code.s1.json"
+    ],
+    "guest": "present"
+   }
+  },
+  {
+   "at": 40,
+   "remove": "claude-code.s1.json"
+  },
+  {
+   "at": 41,
+   "expect": {
+    "valid": [],
+    "guest": "lingering"
+   }
+  },
+  {
+   "at": 43.9,
+   "expect": {
+    "valid": [],
+    "guest": "lingering"
+   }
+  },
+  {
+   "at": 44,
+   "expect": {
+    "valid": [],
+    "guest": "absent"
+   }
+  }
+ ]
+}
