@@ -23,6 +23,8 @@ platform's PR: what was run, on which machine, and the result. Rhythm must match
 ## Gate 2: minimal choreography with the fixture
 
 5. **Replays.** A unit test feeds every file in `replays/` to the reader and trigger and checks each `expect`.
+   On Windows a second test runs an adapter writing, replacing and deleting snapshots in a tight loop while the
+   reader polls: the reader never sees a partial file, and no write is reported as done that didn't happen.
 6. **Full loop.** With one hand-written `working` snapshot: the crab walks in, the cat looks at it at level 1; it
    waits, approaches, the cat braces (level 2) only as it arrives, it holds about `reactSeconds`, backs off, the cat
    returns to level 1, it settles and waits again. Watch three loops; each wait is a fresh draw from

@@ -82,27 +82,39 @@ names or anything else from the session.
 
 - **Atomic replace.** Write the whole snapshot to a unique temporary file in the same directory
   (`.<source>.<instance>.json.tmp-<random>`), then rename it over the final name: `rename(2)` on macOS,
-  `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` on Windows. If the rename fails, delete
-  the temporary file.
-- **Start of a turn**: write `working`, with `turn` if the tool exposes one.
-- **During a turn**: rewrite the snapshot on activity events to refresh `updatedAt`, at most once every 5 seconds.
-  Write `waiting` only for waits the adapter has actually observed in Step 1, and `working` again when the turn
-  resumes.
-- **End of a turn, cancel, or session end**: delete the adapter's own file. When the file has a `turn` that differs
-  from the turn that ended, leave it alone: a newer turn owns it. Never touch another instance's or source's file.
+  `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` on Windows. Delete with `unlink(2)` or
+  `DeleteFileW`. On Windows a rename or delete fails while a reader has the file open (error 5 or 32): retry
+  briefly within the time budget below. If it still fails, delete the temporary file and give up: the previous
+  complete snapshot stays, and its TTL cleans it up.
+- **Ownership under a lock.** Hook processes for the same instance can overlap, so every decision is made and
+  carried out while holding an exclusive lock on `.<source>.<instance>.lock` in the same directory (`flock(2)`
+  on macOS, `LockFileEx` on Windows), taken with short retries inside the time budget. Without the lock, the
+  adapter does nothing. Under the lock:
+  - **Start of a turn**: write `working` with this `turn`, replacing whatever is there.
+  - **Refresh, `waiting`, resume**: only when the current file exists and has this `turn`; otherwise do nothing.
+    Refresh on activity events at most once every 5 seconds. Write `waiting` only for waits the adapter has
+    observed in Step 1, and `working` again when the turn resumes.
+  - **End of a turn, cancel, session end**: delete the file only when it has this `turn`.
+  - **Events without a turn id** may only start a snapshot without `turn`, or refresh or remove one without
+    `turn`. They never remove a snapshot that has a `turn`; that is left to its TTL.
+  - Never touch another instance's or source's files.
 - **Never get in the way.** Return within about 100 ms, exit successfully whatever happens, and print nothing to
   stdout or stderr: some hosts read hook output as instructions or show it to the user. Use only the hook's own
   input; don't read transcripts, logs or the screen.
 - **TTL is cleanup, not liveness.** A crashed tool leaves its file until it expires. An adapter must not try to
   prove the session is alive.
 - Installing and removing an adapter each come with a short written guide. Removing an adapter deletes only the
-  files it owns.
+  files it owns, lock files included.
 
 ### 2.5 Reading (MeltyCat)
 
 - While Encounters is enabled, list the directory at most once every 2 seconds (*provisional*), using the app's
   existing timers. While it is disabled, read nothing.
-- Look at no more than 64 matching names per pass, in sorted order; skip files over 4096 bytes without reading them.
+- **Bounded pass.** Enumerate at most 256 directory entries. Of the names that match 2.2, read the 64 with the
+  newest modification time (ties by name), so old leftovers never hide a fresh session. Skip files over 4096
+  bytes without reading them. Read at most 4096 bytes, close the file, then parse. On Windows open it with
+  `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE`. Hitting a limit is logged once and the pass goes on
+  with what it has.
 - A snapshot is **valid** when its name matches 2.2, it parses as a JSON object, every required field is present
   with the right type and range, `source` and `instance` equal the file name, `state` is known, and
   `now ≤ updatedAt + ttlSeconds`. An `updatedAt` more than 60 seconds in the future is invalid.
@@ -134,7 +146,7 @@ Each file in `replays/` is a timed sequence of directory changes with the expect
 ```
 
 - `at` is seconds after `start`; the reader's clock reads `start + at`. Steps run in order.
-- `write` creates or atomically replaces a file. Its body is `snapshot` (a JSON value, written compactly) or
+- `write` creates or atomically replaces a file and sets its modification time to `start + at`. Its body is `snapshot` (a JSON value, written compactly) or
   `text` (written verbatim, for malformed files). `remove` deletes a file. `restartReader: true` discards all
   reader and trigger state, as after an app restart.
 - The runner makes one reader pass after every step, at that step's time, with nothing in between.
@@ -204,7 +216,9 @@ Ordinary mouse movement never takes the cat from the guest; only the existing le
   the real stage. The level the cat *presents* comes from whoever has attention.
 - Petting hit-testing, sleep, skins and rendering stay as they are. `Pose` stays internal: it is not part of this
   contract.
-- While a guest is present the cat doesn't fall asleep; a guest arriving wakes a sleeping cat.
+- While a guest is present the cat doesn't fall asleep; a guest arriving wakes a sleeping cat. This overrides what
+  is shown only: the real idle history keeps running, so once the guest is gone the cat sleeps or stays awake as
+  real input says.
 - With Encounters disabled, or with no guest, the cat behaves exactly as in v0.2.1.
 
 ### 4.4 Observable results (cat → choreography)
@@ -229,7 +243,6 @@ units per second, times in seconds):
 | `approachSpeed` | 12 | Speed towards the cat |
 | `retreatSpeed` | 20 | Speed back to the far point |
 | `reactSeconds` | 0.8 | How long the guest holds once `bracedAtGuest` turns true, before retreating |
-| `reactTimeoutSeconds` | 6 | Retreat anyway if the brace hasn't shown by then |
 | `settleSeconds` | 1.5 | Pause at the far point before the next wait starts |
 | `resumeSeconds` | 1.0 | After attention comes back to the guest, how long before the guest moves again |
 
@@ -249,8 +262,9 @@ Movement advances with elapsed time, so the rhythm is the same at any frame rate
 1. **Enter**: the guest walks in from the left to the far point and sends `attend(1)`.
 2. **Wait** at the far point for the drawn time.
 3. **Approach** at `approachSpeed` until the distance is `nearDistance`.
-4. **Near**: send `attend(2)`. When `bracedAtGuest` has been true for `reactSeconds`, or after
-   `reactTimeoutSeconds`, go on.
+4. **Near**: send `attend(2)`. When `bracedAtGuest` has been true for `reactSeconds`, go on. There is no timeout:
+   the guest retreats only after seeing the cat brace at it. With attention on the guest, `attend(2)` always ends
+   in the brace (ACCEPTANCE.md, scenario 2); without it, 5.3 applies.
 5. **Retreat** to the far point at `retreatSpeed`; send `attend(1)` as it starts.
 6. **Settle** for `settleSeconds`, then go to 2.
 
@@ -310,6 +324,12 @@ To be settled by measurement, mostly in Step 1, and written back here:
   SIGKILL sends nothing, so the file stays until its TTL. No event arrives while the model thinks without using
   tools, or while an approval prompt is open, so `ttlSeconds` has to cover those gaps. Still to measure in an
   interactive session: Esc cancelling a turn, approving and resuming, and subagents.
+
+  *Codex, local threads in the ChatGPT App on Windows, measured 2026-11-28.* `SessionStart` (`startup`) carries
+  only `session_id`. `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop` carry `session_id` and
+  `turn_id`, both lowercase UUIDs; `turn_id` serves as `turn`. `Stop` fires when a turn ends with the chat still
+  open, with the same ids as its start; no `SessionEnd` was seen. Two overlapping chats kept separate ids. Still
+  to measure: approval requests and resuming, interrupting, force quit, and reopening a chat.
 - **`ttlSeconds` default**: from the longest silent gaps seen during long thinking and long approval waits, and how
   long a force-quit file may linger.
 - **`waiting`**: which waits each adapter can really tell apart. v0.3 treats `waiting` like `working`.

@@ -21,7 +21,6 @@
   "approachSpeed": 12,
   "retreatSpeed": 20,
   "reactSeconds": 0.8,
-  "reactTimeoutSeconds": 6,
   "settleSeconds": 1.5,
   "resumeSeconds": 1.0
  }
