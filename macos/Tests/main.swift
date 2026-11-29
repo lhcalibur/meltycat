@@ -666,6 +666,7 @@ do {
 
 poofTests()
 updateTests()
+guestTests()
 
 print(failures == 0 ? "OK" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

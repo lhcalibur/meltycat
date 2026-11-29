@@ -54,6 +54,7 @@ final class Animation {
     private static let waveFadeDuration: CGFloat = 1.4
     // The Mac reports seconds since the last input rather than a tick count, so allow for clock jitter.
     private static let inputJitter: TimeInterval = 0.004
+    private static let returnStillSeconds: TimeInterval = 1.5
     private static let longAgo: TimeInterval = -1e9
 
     private static let chatterWords = ["food", "chicken", "salmon", "fish"]
@@ -122,6 +123,22 @@ final class Animation {
     private var tuckRight = false
     private var pawTuckLeft: CGFloat = 0
     private var pawTuckRight: CGFloat = 0
+
+    // A guest only requests what the cat shows; it never touches the real-input state above.
+    private var guestTarget: CGPoint?
+    private var guestLevel = 1
+    private var followingPlayer = false
+    private var guestKeptAwake = false
+    private var lastCursorMotion = longAgo
+    private(set) var attentionOnGuest = false
+    private(set) var bracedAtGuest = false
+
+    func attendGuest(at point: CGPoint, level: Int) {
+        guestTarget = point
+        guestLevel = min(max(level, 1), 2)
+    }
+
+    func releaseGuest() { guestTarget = nil }
 
     init(random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         self.random = AnyGenerator(base: random)
@@ -256,6 +273,7 @@ final class Animation {
             let delta = CGPoint(x: (cursor.x - previousCursor.x) / scale, y: (cursor.y - previousCursor.y) / scale)
             let distance = hypot(delta.x, delta.y)
             mouseTravel = mouseTravel * exp(-elapsed / 0.38) + distance
+            if distance > 0 { lastCursorMotion = now }
             observePetting(now, cursor, scale, elapsed, distance, overCat)
             if petting {
                 huntStage = .ordinary
@@ -322,13 +340,28 @@ final class Animation {
         let dt = min(elapsed, 0.08)
         lastFrame = now
 
-        let awake = lastActivity != nil
-        let hunting = awake && huntStage != .ordinary
-        let chattering = awake && huntStage == .levelThree
-        let bracing = chattering || (awake && huntStage == .levelTwo)
+        let realAwake = lastActivity != nil
+        let playerHasCat = petting || huntStage != .ordinary
+        if guestTarget == nil {
+            followingPlayer = false
+        } else if playerHasCat {
+            followingPlayer = true
+        } else if followingPlayer && now - lastCursorMotion >= Self.returnStillSeconds {
+            followingPlayer = false
+        }
+        let guest = playerHasCat || followingPlayer ? nil : guestTarget
+        // The cat stays up for its guest; once the guest is gone, a cat that real input has let fall asleep
+        // starts its nap afresh.
+        if guestKeptAwake && guestTarget == nil && !realAwake { beginSleep(now) }
+        guestKeptAwake = guestTarget != nil && !realAwake
+        let awake = realAwake || guestTarget != nil
+        let hunting = guest != nil || (awake && huntStage != .ordinary)
+        let chattering = guest == nil && awake && huntStage == .levelThree
+        let bracing = guest != nil ? guestLevel == 2 : chattering || (awake && huntStage == .levelTwo)
+        let target = guest ?? cursor
 
         if newPerch {
-            gaze = cursor
+            gaze = target
             squint = 0
             petSymbolCount = 0
             if !awake { alert = 0 }
@@ -337,8 +370,8 @@ final class Animation {
             if !chattering { chatter = 0 }
         }
         let follow = 1 - exp(-19 * dt)
-        gaze.x += (cursor.x - gaze.x) * follow
-        gaze.y += (cursor.y - gaze.y) * follow
+        gaze.x += (target.x - gaze.x) * follow
+        gaze.y += (target.y - gaze.y) * follow
 
         alert = approach(alert, awake ? 1 : 0, dt / (awake ? 0.24 : 0.48))
         let previousHunt = hunt
@@ -354,6 +387,8 @@ final class Animation {
             brace = approach(brace, 0, dt / release)
         }
         let smoothBrace = brace * brace * (3 - 2 * brace)
+        attentionOnGuest = guest != nil
+        bracedAtGuest = guest != nil && guestLevel == 2 && brace >= 1
         tailTipPhase = smoothBrace > 0
             ? fmod(tailTipPhase + dt * (5 + 34 * smoothBrace), 2 * .pi) : 0
         let tailTwitch = 0.62 * smoothBrace * (0.45 + 0.55 * smoothBrace) * sin(tailTipPhase)
