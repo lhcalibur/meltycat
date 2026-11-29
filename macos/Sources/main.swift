@@ -6,6 +6,7 @@ struct DisplayedFrame {
     var pose: Pose
     var skin: String
     var resting: Bool
+    var guest: EncounterRuntime.Guest?
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -30,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var screensAsleep = false
     var appearanceObservation: NSKeyValueObservation?
     var skin = Settings.skin
+    var encounters: EncounterRuntime?
     var spec = BuiltinSkins.spec(.black)
     lazy var skinWindow: SkinWindowController = {
         let controller = SkinWindowController()
@@ -45,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         loadSkin()
+        if Settings.encounters { encounters = EncounterRuntime.load() }
         rebuildMenu()
         // The menu bar turns dark or light with the wallpaper and system appearance.
         appearanceObservation = statusItem?.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
@@ -126,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func resume() {
         screensAsleep = false
+        encounters?.pollSoon()
         schedule(1.0 / 60)
     }
 
@@ -197,6 +201,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.state = mode == Settings.poof ? .on : .off
         }
         menu.addItem(withTitle: language.poofText.title, action: nil, keyEquivalent: "").submenu = poofMenu
+        let encountersItem = menu.addItem(withTitle: language.encountersTitle, action: #selector(toggleEncounters),
+                                          keyEquivalent: "")
+        encountersItem.target = self
+        encountersItem.state = Settings.encounters ? .on : .off
         menu.addItem(.separator())
         // One item: it names a newer release once one is known, and the automatic toggle lives in its alert.
         let updates = language.updateText
@@ -275,6 +283,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let setting = sender.representedObject as? String, let mode = PoofMode(setting: setting) else { return }
         Settings.poof = mode
         rebuildMenu()
+    }
+
+    @objc func toggleEncounters() {
+        Settings.encounters.toggle()
+        encounters = Settings.encounters ? EncounterRuntime.load() : nil
+        if encounters == nil { animation.releaseGuest() }
+        rebuildMenu()
+        if !screensAsleep { frame() }
+    }
+
+    // Room for the guest on the perch's window, in cat units, never past the window's or the screen's left edge.
+    func guestRoom(_ placement: Placement) -> CGFloat? {
+        guard let window = frontWindow else { return nil }
+        var left = window.frame.minX
+        let x = placement.origin.x
+        if let screen = NSScreen.screens.first(where: { $0.frame.minX <= x && x < $0.frame.maxX }) {
+            left = max(left, screen.visibleFrame.minX)
+        }
+        return (x - left) / placement.scale - CrabRenderer.footprint.width
     }
 
     @objc func chooseSkin(_ sender: NSMenuItem) {
@@ -369,6 +396,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         animation.observe(now: now, cursor: cursor, inputTime: now - idle, scale: perch?.placement.scale ?? 1,
                           overCat: overCat)
+        var guest: EncounterRuntime.Guest?
+        if encounters != nil {
+            let step = encounters!.advance(now: now, wallClock: Date().timeIntervalSince1970,
+                                           attentionOnGuest: animation.attentionOnGuest,
+                                           bracedAtGuest: animation.bracedAtGuest,
+                                           room: perch.flatMap { guestRoom($0.placement) }, reduceMotion: reduceMotion)
+            guest = step.guest
+            if let target = step.guest?.target, let level = step.attend {
+                animation.attendGuest(at: target, level: level)
+            } else {
+                animation.releaseGuest()
+            }
+        }
 
         guard let perch else {
             if displayed != nil { overlay.orderOut(nil) }
@@ -390,22 +430,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if landed { appearStart = nil }
             overlay.alphaValue = landed ? 1 : appearCloud ? poofCatAlpha(appearing: true, progress: progress) : progress
         }
-        let effects = !poofs.isEmpty || appearStart != nil
+        let effects = !poofs.isEmpty || appearStart != nil || guest != nil
         schedule(effects ? 1.0 / 60 : frameInterval(perched: true, pose: pose, secondsSinceInput: idle))
         let skinID = skin.setting
-        if resting && samePlacement && displayed?.resting == true && displayed?.skin == skinID && !arriving { return }
+        if resting && samePlacement && displayed?.resting == true && displayed?.skin == skinID && !arriving
+            && guest == nil && displayed?.guest == nil { return }
 
-        let frame = flipToTopLeft(CGRect(origin: placement.origin, size: placement.size), primaryHeight: height)
+        let extent = (guest?.extent ?? 0) * placement.scale
+        let catFrame = CGRect(origin: placement.origin, size: placement.size)
+        let frame = flipToTopLeft(CGRect(x: catFrame.minX - extent, y: catFrame.minY, width: catFrame.width + extent,
+                                         height: catFrame.height), primaryHeight: height)
         if overlay.frame != frame { overlay.setFrame(frame, display: false) }
         overlay.catView.pose = pose
         overlay.catView.spec = spec
         overlay.catView.placement = placement
+        overlay.catView.guest = guest
         overlay.catView.needsDisplay = true
         if newPerch { overlay.orderFrontRegardless() }
         // Ordered after the overlay so the cloud is in front of the cat it hides.
-        if appearing && appearCloud { puffIn(around: frame, placement: placement, now: now) }
+        if appearing && appearCloud {
+            puffIn(around: flipToTopLeft(catFrame, primaryHeight: height), placement: placement, now: now)
+        }
         displayed = DisplayedFrame(windowID: perch.windowID, placement: placement, pose: pose, skin: skinID,
-                                   resting: resting)
+                                   resting: resting, guest: guest)
     }
 }
 

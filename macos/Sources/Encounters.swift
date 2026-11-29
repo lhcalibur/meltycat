@@ -302,3 +302,70 @@ struct GuestChoreography {
         }
     }
 }
+
+// One Scene driven from the signal directory, owned by the app while Encounters is enabled.
+struct EncounterRuntime {
+    struct Guest: Equatable {
+        var distance: CGFloat
+        var walk: CGFloat
+        var alpha: CGFloat
+        // How far left of the cat's box the overlay must reach, in cat units.
+        var extent: CGFloat
+        // Where the cat looks, in cat-local coordinates.
+        var target: CGPoint {
+            CGPoint(x: -distance - CrabRenderer.footprint.width / 2,
+                    y: CGFloat(CatGeometry.cornerY) - CrabRenderer.footprint.height / 2)
+        }
+    }
+
+    static let pollInterval: TimeInterval = 2
+
+    let scene: Scene
+    private var trigger: EncounterTrigger
+    private var loop: GuestChoreography
+    private var signals: [Signal] = []
+    private var nextPoll = -TimeInterval.infinity
+    private var lastTime: TimeInterval?
+    private var lastDistance: CGFloat?
+    private var walk: CGFloat = 0
+
+    init(scene: Scene) {
+        self.scene = scene
+        trigger = EncounterTrigger(scene.trigger)
+        loop = GuestChoreography(scene.choreography)
+    }
+
+    static func load() -> EncounterRuntime? {
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("encounters/crab.scene.json"),
+              let data = try? Data(contentsOf: url), let scene = try? Scene.parse(data) else { return nil }
+        return EncounterRuntime(scene: scene)
+    }
+
+    // After the screens wake, read the signals before anything else moves.
+    mutating func pollSoon() { nextPoll = -.infinity }
+
+    // `now` is the frame clock; signal times are wall-clock seconds since 1970.
+    mutating func advance(now: TimeInterval, wallClock: TimeInterval, attentionOnGuest: Bool, bracedAtGuest: Bool,
+                          room: CGFloat?, reduceMotion: Bool) -> (guest: Guest?, attend: Int?) {
+        if now >= nextPoll {
+            signals = SignalReader.directory.map { SignalReader.pass(directory: $0, now: wallClock) } ?? []
+            nextPoll = now + Self.pollInterval
+        }
+        let presence = trigger.update(signals, now: wallClock)
+        // Long gaps (a stalled frame, a sleeping display) never fast-forward the choreography.
+        let dt = min(max(now - (lastTime ?? now), 0), 0.1)
+        lastTime = now
+        let frame = loop.advance(dt: dt, presence: presence, attentionOnGuest: attentionOnGuest,
+                                 bracedAtGuest: bracedAtGuest, room: room, reduceMotion: reduceMotion)
+        guard frame.visible, let room else {
+            lastDistance = nil
+            return (nil, nil)
+        }
+        if let lastDistance { walk += abs(frame.distance - lastDistance) * 0.9 }
+        lastDistance = frame.distance
+        let far = min(scene.choreography.farDistance, room)
+        let alpha = min(max(1 - (frame.distance - far) / GuestChoreography.offstage, 0), 1)
+        let extent = min(room, far + GuestChoreography.offstage) + CrabRenderer.footprint.width + 2
+        return (Guest(distance: frame.distance, walk: walk, alpha: alpha, extent: extent), frame.attend)
+    }
+}

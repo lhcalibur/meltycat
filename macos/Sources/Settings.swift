@@ -22,6 +22,11 @@ enum Settings {
         set { UserDefaults.standard.set(newValue, forKey: "lastUpdateCheck") }
     }
 
+    static var encounters: Bool {
+        get { UserDefaults.standard.object(forKey: "encounters") as? Bool ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: "encounters") }
+    }
+
     // Follows the system until a language is picked from the menu.
     static var language: Language {
         get { UserDefaults.standard.string(forKey: "language").flatMap(Language.init(setting:)) ?? Language.system() }

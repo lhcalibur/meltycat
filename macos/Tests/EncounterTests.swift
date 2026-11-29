@@ -15,6 +15,7 @@ func encounterTests(_ encounters: URL) {
           "encounters: a newer Scene format is refused")
 
     replayTests(encounters.appendingPathComponent("replays"), scene: scene)
+    crabTests()
     choreographyTests(scene.choreography)
 }
 
@@ -238,4 +239,34 @@ private func choreographyTests(_ c: Scene.Choreography) {
         s.run(1.0 / 60)
         check(!s.frame.visible && s.frame.attend == nil, "loop: reduce motion leaves at once")
     }
+}
+
+// The crab stays inside its footprint on the perch line, to the left of the cat's box.
+private func crabTests() {
+    let width = 80, height = 40
+    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    // Pixel (0, 0) is cat-local (-80, 44), y down.
+    context.translateBy(x: 0, y: CGFloat(height))
+    context.scaleBy(x: 1, y: -1)
+    context.translateBy(x: CGFloat(width), y: -44)
+    CrabRenderer.draw(in: context, distance: 20, walk: 0, alpha: 1)
+    let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
+    let alpha = { (x: Int, y: Int) -> Int in
+        let px = x + width, py = y - 44
+        return Int(bytes[(py * width + px) * 4 + 3])
+    }
+    let footprint = CrabRenderer.footprint
+    var outside = 0, inside = 0
+    for y in 44..<84 {
+        for x in -80..<0 {
+            let inFootprint = CGFloat(x) >= -20 - footprint.width && CGFloat(x) < -20
+                && CGFloat(y) >= CGFloat(CatGeometry.cornerY) - footprint.height && y < CatGeometry.cornerY
+            if alpha(x, y) > 0 { if inFootprint { inside += 1 } else { outside += 1 } }
+        }
+    }
+    check(outside == 0, "crab: nothing drawn outside the footprint, \(outside) pixels")
+    check(inside > 150, "crab: fills its footprint, \(inside) pixels")
+    check(alpha(-35, CatGeometry.cornerY - 8) == 255, "crab: solid body")
 }
