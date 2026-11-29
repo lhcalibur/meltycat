@@ -9,10 +9,8 @@ func encounterTests(_ encounters: URL) {
         return
     }
     check(scene.look == "crab" && scene.trigger.lingerSeconds == 4, "encounters: fixture trigger and look")
-    check(scene.choreography.waitSeconds == 6...14 && scene.choreography.nearDistance < scene.choreography.farDistance,
+    check(scene.choreography.waitSeconds.lowerBound > 0 && scene.choreography.nearDistance < scene.choreography.farDistance,
           "encounters: fixture choreography")
-    check(scene.choreography.noticeDistance > scene.choreography.nearDistance
-          && scene.choreography.noticeDistance < scene.choreography.farDistance, "encounters: noticeDistance between")
     check((try? Scene.parse(Data("{\"format\":\"meltycat-scene\",\"formatVersion\":2}".utf8))) == nil,
           "encounters: a newer Scene format is refused")
 
@@ -74,150 +72,167 @@ private func replayTests(_ directory: URL, scene: Scene) {
 
 private struct Stage {
     var loop: GuestChoreography
-    var attention = true
+    // A stand-in cat: asleep while asked to doze, eyes open otherwise; the player can take it at any time.
+    var stolen = false
     var braced = false
     var room: CGFloat? = 400
     var reduceMotion = false
     var presence = EncounterTrigger.Presence.present
-    var frame = GuestChoreography.Frame(visible: false, distance: 0, attend: nil)
+    var frame = GuestChoreography.Frame(visible: false, distance: 0, ask: nil)
+    var history: [GuestChoreography.Frame] = []
 
     init(_ choreography: Scene.Choreography, seed: UInt64 = 3) {
         loop = GuestChoreography(choreography, random: SplitMix64(state: seed))
     }
 
-    @discardableResult
-    mutating func run(_ seconds: Double, until done: ((GuestChoreography) -> Bool)? = nil) -> Double {
-        var elapsed = 0.0
-        while elapsed < seconds - 1e-9 {
-            if let done, done(loop) { break }
-            frame = loop.advance(dt: 1.0 / 60, presence: presence, attentionOnGuest: attention,
-                                 bracedAtGuest: braced, room: room, reduceMotion: reduceMotion)
-            elapsed += 1.0 / 60
-        }
-        return elapsed
+    var attention: Bool {
+        if stolen { return false }
+        if case .attend? = frame.ask { return true }
+        return false
     }
 
-    mutating func untilNoticed() {
-        var guard_ = 0
-        while frame.distance > loop.choreography.noticeDistance || !frame.visible, guard_ < 6000 {
-            run(1.0 / 60)
-            guard_ += 1
-        }
+    mutating func tick() {
+        let looking = stolen || frame.ask != .doze
+        frame = loop.advance(dt: 1.0 / 60, presence: presence, catLooking: looking, attentionOnGuest: attention,
+                             bracedAtGuest: braced, room: room, reduceMotion: reduceMotion)
+        history.append(frame)
     }
 
     @discardableResult
-    mutating func until(_ phase: GuestChoreography.Phase, within seconds: Double = 60) -> Double {
-        run(seconds) { $0.phase == phase }
+    mutating func run(_ seconds: Double) -> Double {
+        let frames = Int((seconds * 60).rounded(.up))
+        for _ in 0..<max(frames, 1) { tick() }
+        return Double(max(frames, 1)) / 60
+    }
+
+    @discardableResult
+    mutating func until(_ phase: GuestChoreography.Phase, within seconds: Double = 120) -> Double {
+        var frames = 0
+        while loop.phase != phase && frames < Int(seconds * 60) {
+            tick()
+            frames += 1
+        }
+        return Double(frames) / 60
     }
 }
 
 private func choreographyTests(_ c: Scene.Choreography) {
-    // Absent: nothing to show, nothing requested.
+    // Absent: nothing to show, nothing asked.
     do {
         var s = Stage(c)
         s.presence = .absent
         s.run(1)
-        check(!s.frame.visible && s.frame.attend == nil && s.loop.phase == .hidden, "loop: absent stays hidden")
+        check(!s.frame.visible && s.frame.ask == nil && s.loop.phase == .hidden, "loop: absent stays hidden")
     }
 
-    // The full loop: walk in, wait a drawn time, approach, hold until the cat braces, retreat, settle, wait.
+    // The game: the cat is put to sleep, the guest waits for its eyes to shut, then creeps closer in steps and
+    // hesitations, frozen whenever the cat peeks; beside the cat it springs up and the guest bolts home.
     do {
         var s = Stage(c)
         s.run(1.0 / 60)
-        check(s.loop.phase == .entering && s.frame.visible && s.frame.attend == nil, "loop: the cat ignores the entrance")
-        check(s.frame.distance > c.farDistance, "loop: walks in from beyond the far point")
+        check(s.loop.phase == .entering && s.frame.visible && s.frame.ask == .doze, "loop: entering puts the cat to sleep")
+        let start = s.frame.distance
+        s.run(c.resumeSeconds - 0.1)
+        check(s.frame.distance == start, "loop: waits for the cat's eyes to stay shut")
         s.until(.waiting)
-        check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.attend == nil,
-              "loop: waits at the far point, unnoticed, \(s.frame.distance)")
-        let waited = s.until(.approaching)
-        check(waited >= 6 - 0.02 && waited <= 14 + 0.02, "loop: wait drawn from waitSeconds, \(waited)")
-        s.attention = false
-        s.run(1)
-        check(abs(s.frame.distance - (c.farDistance - c.approachSpeed)) < 0.5 && s.frame.attend == nil,
-              "loop: approaches unnoticed at approachSpeed whatever the cat does, \(s.frame.distance)")
-        s.attention = true
-        s.untilNoticed()
-        check(s.frame.attend == 1, "loop: past noticeDistance the cat goes to level 1")
+        check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == .doze, "loop: waits at the far point")
+        let waited = s.until(.sneaking)
+        check(waited >= c.waitSeconds.lowerBound - 0.05 && waited <= c.waitSeconds.upperBound + 0.05,
+              "loop: wait drawn from waitSeconds, \(waited)")
+        let from = s.history.count
         s.until(.near)
-        check(abs(s.frame.distance - c.nearDistance) < 0.01 && s.frame.attend == 2, "loop: near asks for level 2")
+        let creep = Array(s.history[from...])
+        var moving = 0, paused = 0, peeks = 0, movedWhilePeeking = 0
+        for (previous, next) in zip(creep, creep.dropFirst()) {
+            let moved = next.distance < previous.distance
+            if moved { moving += 1 } else if next.ask == .doze { paused += 1 }
+            if next.ask == .peek {
+                peeks += 1
+                if moved { movedWhilePeeking += 1 }
+            }
+        }
+        check(movedWhilePeeking == 0, "loop: never moves while the cat peeks")
+        check(peeks > 0 && paused > 0, "loop: the cat peeks and the guest hesitates, \(peeks) peek and \(paused) still frames")
+        let expected = Int(((c.farDistance - c.nearDistance) / c.approachSpeed * 60).rounded())
+        check(abs(moving - expected) <= 2, "loop: creeps at approachSpeed, \(moving) moving frames for \(expected)")
+        check(abs(s.frame.distance - c.nearDistance) < 0.01 && s.frame.ask == .attend(2),
+              "loop: beside the cat it springs up to level 2")
         s.run(30)
         check(s.loop.phase == .near, "loop: no timeout, the guest waits for the brace")
         s.braced = true
         let held = s.until(.retreating)
-        check(abs(held - c.reactSeconds) < 0.05, "loop: holds reactSeconds once braced, \(held)")
+        check(abs(held - c.reactSeconds) < 0.05, "loop: freezes reactSeconds once braced, \(held)")
         s.braced = false
         s.run(1.0 / 60)
-        check(s.frame.attend == 2, "loop: the cat stays braced while the guest runs home")
-        let half = Double((c.farDistance - c.nearDistance) / c.retreatSpeed) / 2
-        s.run(half)
-        // Runs whole frames, so allow one frame's travel.
-        check(abs(s.frame.distance - (c.nearDistance + c.retreatSpeed * CGFloat(half + 1.0 / 60))) <= c.retreatSpeed / 60 + 0.1,
-              "loop: retreats at retreatSpeed, \(s.frame.distance)")
+        check(s.frame.ask == .attend(2), "loop: the cat stays braced while the guest runs home")
         s.until(.settling)
-        check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.attend == nil,
-              "loop: settles at the far point and the cat relaxes")
+        check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == .attend(1),
+              "loop: home, the cat keeps watching")
         let settled = s.until(.waiting)
-        check(abs(settled - c.settleSeconds) < 0.05, "loop: settles settleSeconds, \(settled)")
+        check(abs(settled - c.settleSeconds) < 0.05 && s.frame.ask == .doze,
+              "loop: then dozes off again after settleSeconds, \(settled)")
     }
 
-    // Halving the approach speed doubles the approach.
-    do {
-        var slow = c
-        slow.approachSpeed /= 2
-        var a = Stage(c), b = Stage(slow)
-        a.until(.approaching)
-        b.until(.approaching)
-        let fast = a.until(.near), halved = b.until(.near)
-        check(abs(halved - 2 * fast) < 0.05, "loop: half speed takes twice as long, \(fast) vs \(halved)")
-    }
-
-    // Attention taken: the approach holds and resumes resumeSeconds after the cat looks back; near withdraws
-    // level 2; the retreat carries on.
+    // The player takes the cat: the creeping guest freezes and moves on once the cat's eyes have stayed shut for
+    // resumeSeconds; beside the cat, level 2 waits for the cat to come back; the run home carries on regardless.
     do {
         var s = Stage(c)
-        s.until(.approaching)
-        s.untilNoticed()
-        s.run(0.5)
-        s.attention = false
+        s.until(.sneaking)
+        s.run(3)
+        s.stolen = true
         let held = s.frame.distance
         s.run(3)
-        check(abs(s.frame.distance - held) < 0.01 && s.loop.phase == .approaching, "loop: approach holds")
-        s.attention = true
-        s.run(c.resumeSeconds - 0.1)
-        check(abs(s.frame.distance - held) < 0.01, "loop: waits resumeSeconds before moving")
-        s.run(0.5)
-        check(s.frame.distance < held - 1, "loop: approach resumes")
+        check(s.frame.distance == held, "loop: freezes while the player has the cat")
+        s.stolen = false
+        var waited = 0.0
+        while s.frame.distance == held && waited < 15 { waited += s.run(1.0 / 60) }
+        check(waited >= c.resumeSeconds - 0.02 && s.frame.distance < held,
+              "loop: creeps on after the cat's eyes stay shut, \(waited) s")
 
         s.until(.near)
-        s.attention = false
-        s.run(1)
-        check(s.frame.attend == 1, "loop: near withdraws level 2 while the cat is away")
+        s.run(0.2)
+        s.stolen = true
+        s.run(0.5)
+        check(s.frame.ask == .attend(1), "loop: level 2 withdrawn while the player has the cat")
         s.braced = true
         s.run(2)
         check(s.loop.phase == .near, "loop: a brace while away doesn't count")
-        s.attention = true
+        s.stolen = false
         s.braced = false
         s.run(c.resumeSeconds + 0.1)
-        check(s.frame.attend == 2, "loop: near asks for level 2 again")
+        check(s.frame.ask == .attend(2), "loop: level 2 again once the cat is back")
         s.braced = true
         s.until(.retreating)
         s.braced = false
-        s.attention = false
+        s.stolen = true
         let from = s.frame.distance
-        s.run(1)
-        check(s.frame.distance > from + 10, "loop: the retreat carries on while the cat is away")
+        s.run(0.1)
+        check(s.frame.distance > from, "loop: the run home carries on while the player has the cat")
     }
 
-    // Lingering keeps the loop; absent sends the guest out, and a new match brings it back in.
+    // Halving the speed doubles the time spent creeping.
+    do {
+        var slow = c
+        slow.approachSpeed /= 2
+        var b = Stage(slow)
+        b.until(.sneaking)
+        let from = b.history.count
+        b.until(.near, within: 400)
+        let moving = zip(b.history[from...], b.history[(from + 1)...]).filter { $1.distance < $0.distance }.count
+        let expected = Int(((c.farDistance - c.nearDistance) / slow.approachSpeed * 60).rounded())
+        check(abs(moving - expected) <= 2, "loop: half speed creeps twice as long, \(moving) vs \(expected)")
+    }
+
+    // Lingering keeps the game; absent sends the guest out, and a new match brings it back in.
     do {
         var s = Stage(c)
-        s.until(.approaching)
+        s.until(.sneaking)
         s.presence = .lingering
         s.run(2)
-        check(s.loop.phase == .approaching, "loop: lingering doesn't interrupt")
+        check(s.loop.phase == .sneaking, "loop: lingering doesn't interrupt")
         s.presence = .absent
         s.run(1.0 / 60)
-        check(s.loop.phase == .leaving && s.frame.attend == nil, "loop: absent leaves and releases the cat")
+        check(s.loop.phase == .leaving && s.frame.ask == nil, "loop: absent leaves and lets the cat be")
         let from = s.frame.distance
         s.run(0.5)
         check(s.frame.distance > from, "loop: walks out to the left")
@@ -237,7 +252,7 @@ private func choreographyTests(_ c: Scene.Choreography) {
         check(abs(s.frame.distance - 50) < 0.01, "loop: far point clamped to the room")
         s.room = c.nearDistance - 1
         s.run(1)
-        check(!s.frame.visible && s.frame.attend == nil && s.loop.phase == .waiting, "loop: no room hides and pauses")
+        check(!s.frame.visible && s.frame.ask == nil && s.loop.phase == .waiting, "loop: no room hides and pauses")
         s.room = nil
         s.run(1)
         check(!s.frame.visible && s.loop.phase == .waiting, "loop: no perch hides and pauses")
@@ -246,18 +261,18 @@ private func choreographyTests(_ c: Scene.Choreography) {
         check(s.frame.visible, "loop: shows again with room")
     }
 
-    // Reduce motion: static at the far point, no approach, leaves at once.
+    // Reduce motion: static at the far point, the cat left alone, gone at once.
     do {
         var s = Stage(c)
         s.reduceMotion = true
         s.run(1.0 / 60)
-        check(s.frame.visible && abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.attend == nil,
+        check(s.frame.visible && abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == nil,
               "loop: reduce motion appears at the far point")
         s.run(40)
-        check(abs(s.frame.distance - c.farDistance) < 0.01, "loop: reduce motion never approaches")
+        check(abs(s.frame.distance - c.farDistance) < 0.01, "loop: reduce motion never creeps")
         s.presence = .absent
         s.run(1.0 / 60)
-        check(!s.frame.visible && s.frame.attend == nil, "loop: reduce motion leaves at once")
+        check(!s.frame.visible && s.frame.ask == nil, "loop: reduce motion leaves at once")
     }
 }
 

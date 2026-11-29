@@ -93,3 +93,51 @@ func guestTests() {
         check(after.allSatisfy { $0.tailMotion > 0.9 }, "guest: the nap starts fresh, tail doesn't stop at once")
     }
 }
+
+// Doze and peek: a guest can ask the cat to look asleep, ignore ordinary movement, and crack its eyes open.
+func dozeTests() {
+    let guest = CGPoint(x: -40, y: 60)
+
+    do {
+        var d = Driver(seed: 21)
+        _ = d.jiggle(1)
+        d.animation.dozeForGuest(peekingAt: nil)
+        let asleep = d.still(1.5).last!
+        check(asleep.alert < 0.01 && !d.animation.catLooking, "doze: the cat falls asleep, alert \(asleep.alert)")
+        check(d.jiggle(3).allSatisfy { $0.alert < 0.01 }, "doze: ordinary movement doesn't wake it")
+        check(!d.animation.catLooking, "doze: not looking while asleep")
+
+        d.animation.dozeForGuest(peekingAt: guest)
+        let peeking = d.still(0.5).last!
+        check(peeking.eyeOpen > 0.4 && peeking.alert < 0.01, "peek: eyes open, body asleep, eye \(peeking.eyeOpen)")
+        check(d.animation.catLooking, "peek: looking")
+        d.animation.dozeForGuest(peekingAt: nil)
+        let closing = d.still(0.2).last!
+        check(closing.eyeOpen > 0.18 && d.animation.catLooking, "peek: eyes close slowly, eye \(closing.eyeOpen)")
+        let shut = d.still(1).last!
+        check(shut.eyeOpen < 0.18 && !d.animation.catLooking, "peek: eyes shut again, eye \(shut.eyeOpen)")
+    }
+
+    // The hunt shake still wakes the cat; once the mouse is still it dozes off again.
+    do {
+        var d = Driver(seed: 22)
+        _ = d.jiggle(1)
+        d.animation.dozeForGuest(peekingAt: nil)
+        _ = d.still(1.5)
+        _ = d.shake(0.6)
+        check(d.still(0.1).last!.alert > 0.5 && d.animation.catLooking, "doze: the hunt shake wakes the cat")
+        _ = d.still(2)
+        check(d.still(1.5).last!.alert < 0.01 && !d.animation.catLooking, "doze: a still mouse lets it doze again")
+    }
+
+    // From a doze straight into the brace.
+    do {
+        var d = Driver(seed: 23)
+        _ = d.jiggle(1)
+        d.animation.dozeForGuest(peekingAt: nil)
+        _ = d.still(1.5)
+        d.animation.attendGuest(at: guest, level: 2)
+        let pose = d.still(0.4).last!
+        check(pose.alert > 0.99 && pose.brace > 0.999 && d.animation.bracedAtGuest, "doze: snaps awake into the brace")
+    }
+}

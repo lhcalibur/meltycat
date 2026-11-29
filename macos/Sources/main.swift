@@ -399,14 +399,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var guest: EncounterRuntime.Guest?
         if encounters != nil {
             let step = encounters!.advance(now: now, wallClock: Date().timeIntervalSince1970,
+                                           catLooking: animation.catLooking,
                                            attentionOnGuest: animation.attentionOnGuest,
                                            bracedAtGuest: animation.bracedAtGuest,
                                            room: perch.flatMap { guestRoom($0.placement) }, reduceMotion: reduceMotion)
             guest = step.guest
-            if let target = step.guest?.target, let level = step.attend {
-                animation.attendGuest(at: target, level: level)
-            } else {
-                animation.releaseGuest()
+            switch (step.ask, step.guest?.target) {
+            case (.doze?, _): animation.dozeForGuest(peekingAt: nil)
+            case (.peek?, let target?): animation.dozeForGuest(peekingAt: target)
+            case (.attend(let level)?, let target?): animation.attendGuest(at: target, level: level)
+            default: animation.releaseGuest()
             }
         }
 

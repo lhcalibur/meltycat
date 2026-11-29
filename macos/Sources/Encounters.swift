@@ -19,14 +19,17 @@ struct Scene {
     struct Choreography {
         var farDistance: CGFloat
         var nearDistance: CGFloat
-        // Closer than this, the cat notices the guest.
-        var noticeDistance: CGFloat
         var waitSeconds: ClosedRange<Double>
         var approachSpeed: CGFloat
         var retreatSpeed: CGFloat
         var reactSeconds: Double
         var settleSeconds: Double
         var resumeSeconds: Double
+        // How the guest creeps: steps and hesitations, and how often and how long the dozing cat peeks.
+        var stepSeconds: ClosedRange<Double> = 0.5...1.2
+        var pauseSeconds: ClosedRange<Double> = 0.3...1.0
+        var peekEverySeconds: ClosedRange<Double> = 3...8
+        var peekSeconds: ClosedRange<Double> = 1...2
     }
 
     var name: String
@@ -59,13 +62,23 @@ struct Scene {
         }
         // The guest may come into the empty left part of the cat's box, up to a footprint deep.
         let far = try value("farDistance"), near = try value("nearDistance", least: -Double(CrabRenderer.footprint.width))
-        let notice = moves["noticeDistance"] == nil ? (far + near) / 2 : try value("noticeDistance")
-        let choreography = Choreography(
-            farDistance: CGFloat(far), nearDistance: CGFloat(near), noticeDistance: CGFloat(notice),
+        var choreography = Choreography(
+            farDistance: CGFloat(far), nearDistance: CGFloat(near),
             waitSeconds: wait[0]...wait[1], approachSpeed: CGFloat(try value("approachSpeed")),
             retreatSpeed: CGFloat(try value("retreatSpeed")), reactSeconds: try value("reactSeconds"),
             settleSeconds: try value("settleSeconds"), resumeSeconds: try value("resumeSeconds"))
-        guard near < notice, notice <= far, choreography.approachSpeed > 0,
+        func range(_ key: String) throws -> ClosedRange<Double>? {
+            guard let raw = moves[key] else { return nil }
+            guard let pair = (raw as? [Any])?.compactMap(number), pair.count == 2, 0 < pair[0], pair[0] <= pair[1] else {
+                throw SceneError("choreography.\(key)")
+            }
+            return pair[0]...pair[1]
+        }
+        if let r = try range("stepSeconds") { choreography.stepSeconds = r }
+        if let r = try range("pauseSeconds") { choreography.pauseSeconds = r }
+        if let r = try range("peekEverySeconds") { choreography.peekEverySeconds = r }
+        if let r = try range("peekSeconds") { choreography.peekSeconds = r }
+        guard near < far, choreography.approachSpeed > 0,
               choreography.retreatSpeed > 0 else {
             throw SceneError("choreography distances or speeds")
         }
@@ -201,17 +214,26 @@ struct EncounterTrigger {
     }
 }
 
-// The approach-retreat loop (section 5). Distances are cat units left of the cat's box.
+// The guest's loop (section 5), in its sneaking form: the cat dozes, the guest creeps closer only while the cat's
+// eyes are shut, the cat peeks now and then, and once the guest is right beside it the cat springs up and the guest
+// bolts home. Distances are cat units left of the cat's box.
 struct GuestChoreography {
-    enum Phase { case hidden, entering, waiting, approaching, near, retreating, settling, leaving }
+    enum Phase { case hidden, entering, waiting, sneaking, near, retreating, settling, leaving }
+
+    // What the guest asks of the cat.
+    enum Ask: Equatable {
+        case doze
+        case peek
+        case attend(Int)
+    }
 
     struct Frame: Equatable {
         var visible: Bool
         var distance: CGFloat
-        var attend: Int?
+        var ask: Ask?
     }
 
-    // How far beyond the far point the guest walks in from and out to, and how much faster than its approach.
+    // How far beyond the far point the guest walks in from and out to, and how much faster than it creeps.
     static let offstage: CGFloat = 40
     static let strollFactor: CGFloat = 2
 
@@ -220,18 +242,24 @@ struct GuestChoreography {
     private(set) var phase = Phase.hidden
     private var distance: CGFloat = 0
     private var timer: Double = 0
-    private var resumeLeft: Double = 0
     private var braceHeld: Double = 0
+    // Waiting for the cat to be properly asleep again, and for its attention to come back.
+    private var settleLeft: Double = 0
+    private var attentionLeft: Double = 0
     private var attending = false
+    private var stepLeft: Double = 0
+    private var pauseLeft: Double = 0
+    private var peekIn: Double = 0
+    private var peekLeft: Double = 0
 
     init(_ choreography: Scene.Choreography, random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         self.choreography = choreography
         self.random = AnyGenerator(base: random)
     }
 
-    private mutating func drawWait() -> Double { Double.random(in: choreography.waitSeconds, using: &random) }
+    private mutating func draw(_ range: ClosedRange<Double>) -> Double { Double.random(in: range, using: &random) }
 
-    mutating func advance(dt: Double, presence: EncounterTrigger.Presence, attentionOnGuest: Bool,
+    mutating func advance(dt: Double, presence: EncounterTrigger.Presence, catLooking: Bool, attentionOnGuest: Bool,
                           bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool) -> Frame {
         let c = choreography
         let wanted = presence != .absent
@@ -252,43 +280,70 @@ struct GuestChoreography {
                 distance = far
             }
         }
-        guard phase != .hidden else { return Frame(visible: false, distance: distance, attend: nil) }
+        guard phase != .hidden else { return Frame(visible: false, distance: distance, ask: nil) }
         // Without room the guest is hidden and everything waits.
-        guard fits else { return Frame(visible: false, distance: distance, attend: nil) }
-        if reduceMotion { return Frame(visible: true, distance: far, attend: nil) }
+        guard fits else { return Frame(visible: false, distance: distance, ask: nil) }
+        if reduceMotion { return Frame(visible: true, distance: far, ask: nil) }
 
-        // Only a cat taken away waits resumeSeconds before the guest moves on; a cat just noticing it doesn't.
+        // The guest moves only while the cat's eyes are shut, and gives a freshly closed pair resumeSeconds.
+        if catLooking {
+            settleLeft = c.resumeSeconds
+        } else {
+            settleLeft = max(0, settleLeft - dt)
+        }
+        let unseen = !catLooking && settleLeft == 0
         if attending && !attentionOnGuest {
-            resumeLeft = c.resumeSeconds
+            attentionLeft = c.resumeSeconds
         } else if attentionOnGuest {
-            resumeLeft = max(0, resumeLeft - dt)
+            attentionLeft = max(0, attentionLeft - dt)
         }
         attending = attentionOnGuest
-        let ready = attentionOnGuest && resumeLeft == 0
+        let ready = attentionOnGuest && attentionLeft == 0
         let step = CGFloat(dt)
         switch phase {
         case .hidden:
             break
         case .entering:
-            // A guest called back while leaving may be nearer than the far point.
-            let move = c.approachSpeed * Self.strollFactor * step
-            distance = distance > far ? max(far, distance - move) : min(far, distance + move)
+            if unseen {
+                // A guest called back while leaving may be nearer than the far point.
+                let move = c.approachSpeed * Self.strollFactor * step
+                distance = distance > far ? max(far, distance - move) : min(far, distance + move)
+            }
             if distance == far {
                 phase = .waiting
-                timer = drawWait()
+                timer = draw(c.waitSeconds)
             }
         case .waiting:
             distance = min(distance, far)
-            timer -= dt
-            if timer <= 0 { phase = .approaching }
-        case .approaching:
-            // Unnoticed, the guest creeps closer whatever the cat is doing.
-            if distance > c.noticeDistance || ready {
-                distance = max(c.nearDistance, distance - c.approachSpeed * step)
+            if unseen { timer -= dt }
+            if timer <= 0 {
+                phase = .sneaking
+                stepLeft = draw(c.stepSeconds)
+                peekIn = draw(c.peekEverySeconds)
+                peekLeft = 0
+            }
+        case .sneaking:
+            if peekLeft > 0 {
+                peekLeft -= dt
+                if peekLeft <= 0 { peekIn = draw(c.peekEverySeconds) }
+            } else if unseen {
+                peekIn -= dt
+                if peekIn <= 0 { peekLeft = draw(c.peekSeconds) }
+            }
+            if unseen && peekLeft <= 0 {
+                if stepLeft > 0 {
+                    distance = max(c.nearDistance, distance - c.approachSpeed * step)
+                    stepLeft -= dt
+                    if stepLeft <= 0 { pauseLeft = draw(c.pauseSeconds) }
+                } else {
+                    pauseLeft -= dt
+                    if pauseLeft <= 0 { stepLeft = draw(c.stepSeconds) }
+                }
             }
             if distance <= c.nearDistance {
                 phase = .near
                 braceHeld = 0
+                peekLeft = 0
             }
         case .near:
             braceHeld = ready && bracedAtGuest ? braceHeld + dt : 0
@@ -303,22 +358,24 @@ struct GuestChoreography {
             timer -= dt
             if timer <= 0 {
                 phase = .waiting
-                timer = drawWait()
+                timer = draw(c.waitSeconds)
             }
         case .leaving:
             distance = min(outside, distance + c.approachSpeed * Self.strollFactor * step)
             if distance >= outside { phase = .hidden }
         }
 
-        // The cat lives its own life until the guest creeps past noticeDistance, and watches it run back home.
+        let ask: Ask?
         switch phase {
-        case .hidden: return Frame(visible: false, distance: distance, attend: nil)
-        case .approaching:
-            return Frame(visible: true, distance: distance, attend: distance <= c.noticeDistance ? 1 : nil)
-        case .near: return Frame(visible: true, distance: distance, attend: ready ? 2 : 1)
-        case .retreating: return Frame(visible: true, distance: distance, attend: 2)
-        default: return Frame(visible: true, distance: distance, attend: nil)
+        case .hidden, .leaving: ask = nil
+        case .entering, .waiting: ask = .doze
+        case .sneaking: ask = peekLeft > 0 ? .peek : .doze
+        // Springing up from a doze: level 2 straight away, unless the player has just taken the cat.
+        case .near: ask = .attend(ready || !attending && attentionLeft == 0 ? 2 : 1)
+        case .retreating: ask = .attend(2)
+        case .settling: ask = .attend(1)
         }
+        return Frame(visible: phase != .hidden, distance: distance, ask: ask)
     }
 }
 
@@ -368,8 +425,9 @@ struct EncounterRuntime {
     mutating func pollSoon() { nextPoll = -.infinity }
 
     // `now` is the frame clock; signal times are wall-clock seconds since 1970.
-    mutating func advance(now: TimeInterval, wallClock: TimeInterval, attentionOnGuest: Bool, bracedAtGuest: Bool,
-                          room: CGFloat?, reduceMotion: Bool) -> (guest: Guest?, attend: Int?) {
+    mutating func advance(now: TimeInterval, wallClock: TimeInterval, catLooking: Bool, attentionOnGuest: Bool,
+                          bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool)
+        -> (guest: Guest?, ask: GuestChoreography.Ask?) {
         if now >= nextPoll {
             signals = SignalReader.directory.map { SignalReader.pass(directory: $0, now: wallClock) } ?? []
             nextPoll = now + Self.pollInterval
@@ -378,7 +436,7 @@ struct EncounterRuntime {
         // Long gaps (a stalled frame, a sleeping display) never fast-forward the choreography.
         let dt = min(max(now - (lastTime ?? now), 0), 0.1)
         lastTime = now
-        let frame = loop.advance(dt: dt, presence: presence, attentionOnGuest: attentionOnGuest,
+        let frame = loop.advance(dt: dt, presence: presence, catLooking: catLooking, attentionOnGuest: attentionOnGuest,
                                  bracedAtGuest: bracedAtGuest, room: room, reduceMotion: reduceMotion)
         guard frame.visible, let room else {
             lastDistance = nil
@@ -393,6 +451,6 @@ struct EncounterRuntime {
         let far = min(scene.choreography.farDistance, room)
         let alpha = min(max(1 - (frame.distance - far) / GuestChoreography.offstage, 0), 1)
         let extent = min(room, far + GuestChoreography.offstage) + CrabRenderer.footprint.width + 2
-        return (Guest(distance: frame.distance, walk: walk, blink: blink, alpha: alpha, extent: extent), frame.attend)
+        return (Guest(distance: frame.distance, walk: walk, blink: blink, alpha: alpha, extent: extent), frame.ask)
     }
 }
