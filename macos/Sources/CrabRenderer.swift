@@ -77,3 +77,27 @@ enum CrabRenderer {
         }
     }
 }
+
+// The crab blinks every few seconds, but never while the cat has its eyes on it.
+struct CrabBlink {
+    private static let duration = 0.18
+    private var random: AnyGenerator
+    private var clock = 0.0
+    private var next = 0.0
+
+    init(random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
+        self.random = AnyGenerator(base: random)
+        next = Double.random(in: 2.5...6, using: &self.random)
+    }
+
+    mutating func advance(dt: Double, watched: Bool) -> CGFloat {
+        clock += dt
+        if watched {
+            next = max(next, clock + 0.4)
+            return 0
+        }
+        if clock >= next + Self.duration { next = clock + Double.random(in: 2.5...6, using: &random) }
+        let phase = (clock - next) / Self.duration
+        return phase > 0 && phase < 1 ? CGFloat(sin(.pi * phase)) : 0
+    }
+}

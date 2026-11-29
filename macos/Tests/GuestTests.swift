@@ -116,6 +116,11 @@ func dozeTests() {
         check(closing.eyeOpen > 0.18 && d.animation.catLooking, "peek: eyes close slowly, eye \(closing.eyeOpen)")
         let shut = d.still(1).last!
         check(shut.eyeOpen < 0.18 && !d.animation.catLooking, "peek: eyes shut again, eye \(shut.eyeOpen)")
+
+        // A long peek holds perfectly still: no ear twitches, no dreams.
+        d.animation.dozeForGuest(peekingAt: guest)
+        check(d.still(40).dropFirst(30).allSatisfy { $0.earTwitch == 0 && $0.dreamCount == 0 },
+              "peek: ears and dreams stay still while the cat watches")
     }
 
     // The hunt shake still wakes the cat; once the mouse is still it dozes off again.

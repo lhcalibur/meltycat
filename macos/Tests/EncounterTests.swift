@@ -16,6 +16,7 @@ func encounterTests(_ encounters: URL) {
 
     replayTests(encounters.appendingPathComponent("replays"), scene: scene)
     crabTests()
+    blinkTests()
     choreographyTests(scene.choreography)
 }
 
@@ -125,15 +126,16 @@ private func choreographyTests(_ c: Scene.Choreography) {
         check(!s.frame.visible && s.frame.ask == nil && s.loop.phase == .hidden, "loop: absent stays hidden")
     }
 
-    // The game: the cat is put to sleep, the guest waits for its eyes to shut, then creeps closer in steps and
-    // hesitations, frozen whenever the cat peeks; beside the cat it springs up and the guest bolts home.
+    // The game: the guest appears at the far point and the cat is put to sleep; the guest creeps closer in steps
+    // and hesitations, frozen whenever the cat peeks; beside the cat, the cat stares at level 1, springs up, and
+    // the guest bolts home, where both hold still while the cat watches before it dozes off again.
     do {
+        var c = c
+        c.stareSeconds = 1.2
         var s = Stage(c)
         s.run(1.0 / 60)
-        check(s.loop.phase == .entering && s.frame.visible && s.frame.ask == .doze, "loop: entering puts the cat to sleep")
-        let start = s.frame.distance
-        s.run(c.resumeSeconds - 0.1)
-        check(s.frame.distance == start, "loop: waits for the cat's eyes to stay shut")
+        check(s.frame.visible && s.frame.ask == .doze && abs(s.frame.distance - c.farDistance) < 0.01,
+              "loop: appears at the far point and puts the cat to sleep")
         s.until(.waiting)
         check(abs(s.frame.distance - c.farDistance) < 0.01 && s.frame.ask == .doze, "loop: waits at the far point")
         let waited = s.until(.sneaking)
@@ -155,8 +157,13 @@ private func choreographyTests(_ c: Scene.Choreography) {
         check(peeks > 0 && paused > 0, "loop: the cat peeks and the guest hesitates, \(peeks) peek and \(paused) still frames")
         let expected = Int(((c.farDistance - c.nearDistance) / c.approachSpeed * 60).rounded())
         check(abs(moving - expected) <= 2, "loop: creeps at approachSpeed, \(moving) moving frames for \(expected)")
-        check(abs(s.frame.distance - c.nearDistance) < 0.01 && s.frame.ask == .attend(2),
-              "loop: beside the cat it springs up to level 2")
+        check(abs(s.frame.distance - c.nearDistance) < 0.01, "loop: creeps right up to the cat")
+        s.run(2.0 / 60)
+        check(s.frame.ask == .attend(1), "loop: the cat wakes and stares at level 1")
+        s.run(c.stareSeconds - 0.2)
+        check(s.frame.ask == .attend(1), "loop: the stare lasts stareSeconds")
+        s.run(0.3)
+        check(s.frame.ask == .attend(2), "loop: then the cat springs up to level 2")
         s.run(30)
         check(s.loop.phase == .near, "loop: no timeout, the guest waits for the brace")
         s.braced = true
@@ -176,6 +183,8 @@ private func choreographyTests(_ c: Scene.Choreography) {
     // The player takes the cat: the creeping guest freezes and moves on once the cat's eyes have stayed shut for
     // resumeSeconds; beside the cat, level 2 waits for the cat to come back; the run home carries on regardless.
     do {
+        var c = c
+        c.stareSeconds = 0
         var s = Stage(c)
         s.until(.sneaking)
         s.run(3)
@@ -318,4 +327,13 @@ private func crabTests() {
     }
     let open = eyeWhite(0), shut = eyeWhite(1)
     check(open > 10 && shut * 3 < open, "crab: blink closes the eyes, \(open) vs \(shut) white pixels")
+}
+
+// The crab blinks now and then, but never while the cat has its eyes on it.
+private func blinkTests() {
+    var blink = CrabBlink(random: SplitMix64(state: 5))
+    let free = (0..<(60 * 30)).map { _ in blink.advance(dt: 1.0 / 60, watched: false) }
+    check(free.contains { $0 > 0.9 }, "crab blink: blinks when unwatched")
+    let watched = (0..<(60 * 30)).map { _ in blink.advance(dt: 1.0 / 60, watched: true) }
+    check(watched.allSatisfy { $0 == 0 }, "crab blink: never blinks while watched")
 }

@@ -462,6 +462,11 @@ final class Animation {
                 let phase = fmod(twitchAge, Self.earTwitchSpacing) / Self.earTwitchDuration
                 if phase < 1 { earTwitch = earTwitchSide * sin(.pi * phase) }
             }
+            // A peeking cat holds perfectly still.
+            if peek > 0 {
+                earTwitch = 0
+                visibleDreams = 0
+            }
         }
 
         let tuckStep = dt / (tuckPaws ? Self.pawTuckDuration : Self.pawUntuckDuration)

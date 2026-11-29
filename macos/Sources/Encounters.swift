@@ -30,6 +30,8 @@ struct Scene {
         var pauseSeconds: ClosedRange<Double> = 0.3...1.0
         var peekEverySeconds: ClosedRange<Double> = 3...8
         var peekSeconds: ClosedRange<Double> = 1...2
+        // Beside the cat, how long it stares at level 1 before it springs up.
+        var stareSeconds: Double = 0
     }
 
     var name: String
@@ -78,6 +80,7 @@ struct Scene {
         if let r = try range("pauseSeconds") { choreography.pauseSeconds = r }
         if let r = try range("peekEverySeconds") { choreography.peekEverySeconds = r }
         if let r = try range("peekSeconds") { choreography.peekSeconds = r }
+        if moves["stareSeconds"] != nil { choreography.stareSeconds = try value("stareSeconds") }
         guard near < far, choreography.approachSpeed > 0,
               choreography.retreatSpeed > 0 else {
             throw SceneError("choreography distances or speeds")
@@ -243,6 +246,7 @@ struct GuestChoreography {
     private var distance: CGFloat = 0
     private var timer: Double = 0
     private var braceHeld: Double = 0
+    private var stareLeft: Double = 0
     // Waiting for the cat to be properly asleep again, and for its attention to come back.
     private var settleLeft: Double = 0
     private var attentionLeft: Double = 0
@@ -270,7 +274,8 @@ struct GuestChoreography {
         if !wanted {
             if phase != .hidden && phase != .leaving { phase = reduceMotion ? .hidden : .leaving }
         } else if phase == .hidden || phase == .leaving {
-            if phase == .hidden { distance = outside }
+            // A new guest appears at the far point; one called back while leaving walks there.
+            if phase == .hidden { distance = far }
             phase = .entering
         }
         if reduceMotion {
@@ -343,10 +348,16 @@ struct GuestChoreography {
             if distance <= c.nearDistance {
                 phase = .near
                 braceHeld = 0
+                stareLeft = c.stareSeconds
                 peekLeft = 0
             }
         case .near:
-            braceHeld = ready && bracedAtGuest ? braceHeld + dt : 0
+            if stareLeft > 0 {
+                if ready { stareLeft -= dt }
+                braceHeld = 0
+            } else {
+                braceHeld = ready && bracedAtGuest ? braceHeld + dt : 0
+            }
             if braceHeld >= c.reactSeconds - 1e-9 { phase = .retreating }
         case .retreating:
             distance = min(far, distance + c.retreatSpeed * step)
@@ -371,7 +382,7 @@ struct GuestChoreography {
         case .entering, .waiting: ask = .doze
         case .sneaking: ask = peekLeft > 0 ? .peek : .doze
         // Springing up from a doze: level 2 straight away, unless the player has just taken the cat.
-        case .near: ask = .attend(ready || !attending && attentionLeft == 0 ? 2 : 1)
+        case .near: ask = .attend(stareLeft <= 0 && (ready || !attending && attentionLeft == 0) ? 2 : 1)
         case .retreating: ask = .attend(2)
         case .settling: ask = .attend(1)
         }
@@ -405,9 +416,7 @@ struct EncounterRuntime {
     private var lastTime: TimeInterval?
     private var lastDistance: CGFloat?
     private var walk: CGFloat = 0
-    private var blinkClock: Double = 0
-    private var nextBlink = Double.random(in: 2.5...6)
-    private static let blinkDuration = 0.18
+    private var blink = CrabBlink()
 
     init(scene: Scene) {
         self.scene = scene
@@ -443,10 +452,7 @@ struct EncounterRuntime {
             return (nil, nil)
         }
         if let lastDistance { walk += abs(frame.distance - lastDistance) * 0.9 }
-        blinkClock += dt
-        if blinkClock >= nextBlink + Self.blinkDuration { nextBlink = blinkClock + Double.random(in: 2.5...6) }
-        let blinkPhase = (blinkClock - nextBlink) / Self.blinkDuration
-        let blink = blinkPhase > 0 && blinkPhase < 1 ? CGFloat(sin(.pi * blinkPhase)) : 0
+        let blink = self.blink.advance(dt: dt, watched: catLooking)
         lastDistance = frame.distance
         let far = min(scene.choreography.farDistance, room)
         let alpha = min(max(1 - (frame.distance - far) / GuestChoreography.offstage, 0), 1)
