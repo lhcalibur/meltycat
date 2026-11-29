@@ -414,7 +414,7 @@ struct GuestChoreography {
             } else {
                 braceHeld = ready && bracedAtGuest ? braceHeld + dt : 0
             }
-            if braceHeld >= c.reactSeconds - 1e-9 {
+            if braceHeld > 0 && braceHeld >= c.reactSeconds - 1e-9 {
                 phase = .retreating
                 runSpeed = 0
             }

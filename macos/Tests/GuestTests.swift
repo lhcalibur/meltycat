@@ -123,6 +123,22 @@ func dozeTests() {
               "peek: ears and dreams stay still while the cat watches")
     }
 
+    // An early peek, while the tail is still settling, holds the tail where it is; the nap resumes after it.
+    do {
+        var d = Driver(seed: 23)
+        _ = d.jiggle(1)
+        d.animation.dozeForGuest(peekingAt: nil)
+        _ = d.still(6)
+        d.animation.dozeForGuest(peekingAt: guest)
+        let frames = d.still(3)
+        let first = frames.first!
+        check(frames.allSatisfy { $0.swing == first.swing && $0.curl == first.curl && $0.tailMotion == first.tailMotion },
+              "peek: the tail holds still, swing \(first.swing)...\(frames.last!.swing)")
+        d.animation.dozeForGuest(peekingAt: nil)
+        let after = d.still(0.1).last!
+        check(abs(after.tailMotion - first.tailMotion) < 0.02, "peek: the nap carries on where it was, \(after.tailMotion)")
+    }
+
     // The hunt shake still wakes the cat; once the mouse is still it dozes off again.
     do {
         var d = Driver(seed: 22)

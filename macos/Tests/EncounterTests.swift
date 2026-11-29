@@ -247,6 +247,19 @@ private func choreographyTests(_ c: Scene.Choreography) {
               "loop: then dozes off again, \(settled)")
     }
 
+    // With reactSeconds 0 the guest still stares first and still needs to see the brace before it bolts.
+    do {
+        var c = c
+        c.reactSeconds = 0
+        var s = Stage(c)
+        s.until(.near)
+        s.run(c.stareSeconds + 1)
+        check(s.loop.phase == .near && s.frame.ask == .attend(2), "loop: zero reactSeconds still waits for the brace")
+        s.braced = true
+        s.run(1.0 / 60)
+        check(s.loop.phase == .retreating, "loop: zero reactSeconds bolts on the first braced frame")
+    }
+
     // The player takes the cat: the creeping guest freezes and moves on once the cat's eyes have stayed shut for
     // resumeSeconds; beside the cat, level 2 waits for the cat to come back; the run home carries on regardless.
     do {

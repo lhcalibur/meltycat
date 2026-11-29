@@ -447,6 +447,8 @@ final class Animation {
         if awake {
             tailMotion = approach(tailMotion, 1, dt / 0.35)
         } else {
+            // A peeking cat holds perfectly still: its nap, tail settling included, waits until the eyes shut.
+            if peek > 0 { sleepStarted += TimeInterval(dt) }
             let sleepAge = CGFloat(now - sleepStarted)
             let settle = clamp01((sleepAge - Self.tailFadeStarts) / (Self.tailStops - Self.tailFadeStarts))
             tailMotion = 1 - settle * settle * (3 - 2 * settle)
@@ -471,7 +473,6 @@ final class Animation {
                 let phase = fmod(twitchAge, Self.earTwitchSpacing) / Self.earTwitchDuration
                 if phase < 1 { earTwitch = earTwitchSide * sin(.pi * phase) }
             }
-            // A peeking cat holds perfectly still.
             if peek > 0 {
                 earTwitch = 0
                 visibleDreams = 0
@@ -483,7 +484,7 @@ final class Animation {
         pawTuckRight = approach(pawTuckRight, tuckPaws && tuckRight ? 1 : 0, tuckStep)
         let smooth = { (v: CGFloat) in v * v * (3 - 2 * v) }
 
-        if tailMotion > 0 { animationTime += dt }
+        if tailMotion > 0 && (awake || peek == 0) { animationTime += dt }
         let t = animationTime
         if t > nextCurl + Self.curlDuration { nextCurl = t + uniform(10.5...21) }
         if t > nextBlink + Self.blinkDuration { nextBlink = t + uniform(3...7) }
