@@ -39,6 +39,9 @@ listed again under [Open items](#8-open-items).
 Signals describe this machine only, so Windows uses Local, not Roaming, AppData. Adapters create the directory if it
 is missing. MeltyCat only lists and reads it: it never creates, edits or deletes files there.
 
+Adapters keep their locks (2.4) in a sibling directory, `signal-locks/` next to `signals/`, which MeltyCat never
+reads.
+
 ### 2.2 File names
 
 One file per adapter instance: `<source>.<instance>.json`.
@@ -83,13 +86,13 @@ names or anything else from the session.
 - **Atomic replace.** Write the whole snapshot to a unique temporary file in the same directory
   (`.<source>.<instance>.json.tmp-<random>`), then rename it over the final name: `rename(2)` on macOS,
   `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` on Windows. Delete with `unlink(2)` or
-  `DeleteFileW`. On Windows a rename or delete fails while a reader has the file open (error 5 or 32): retry
-  briefly within the time budget below. If it still fails, delete the temporary file and give up: the previous
+  `DeleteFileW`. On Windows a rename over a file that a reader has open may fail (error 5); a delete may fail
+  (error 32) if something opened the file without sharing delete. Retry briefly within the time budget below. If it still fails, delete the temporary file and give up: the previous
   complete snapshot stays, and its TTL cleans it up.
 - **Ownership under a lock.** Hook processes for the same instance can overlap, so every decision is made and
-  carried out while holding an exclusive lock on `.<source>.<instance>.lock` in the same directory (`flock(2)`
-  on macOS, `LockFileEx` on Windows), taken with short retries inside the time budget. Without the lock, the
-  adapter does nothing. Under the lock:
+  carried out while holding an exclusive lock on `signal-locks/<source>.lock`, one permanent file per source
+  (`flock(2)` on macOS, `LockFileEx` on Windows), taken with short retries inside the time budget. Without the
+  lock, the adapter does nothing. Under the lock:
   - **Start of a turn**: write `working` with this `turn`, replacing whatever is there.
   - **Refresh, `waiting`, resume**: only when the current file exists and has this `turn`; otherwise do nothing.
     Refresh on activity events at most once every 5 seconds. Write `waiting` only for waits the adapter has
@@ -104,14 +107,15 @@ names or anything else from the session.
 - **TTL is cleanup, not liveness.** A crashed tool leaves its file until it expires. An adapter must not try to
   prove the session is alive.
 - Installing and removing an adapter each come with a short written guide. Removing an adapter deletes only the
-  files it owns, lock files included.
+  files it owns, its lock file included.
 
 ### 2.5 Reading (MeltyCat)
 
 - While Encounters is enabled, list the directory at most once every 2 seconds (*provisional*), using the app's
   existing timers. While it is disabled, read nothing.
 - **Bounded pass.** Enumerate at most 256 directory entries. Of the names that match 2.2, read the 64 with the
-  newest modification time (ties by name), so old leftovers never hide a fresh session. Skip files over 4096
+  newest modification time (ties by name), so among the entries enumerated old leftovers never hide a fresh
+  session. Skip files over 4096
   bytes without reading them. Read at most 4096 bytes, close the file, then parse. On Windows open it with
   `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE`. Hitting a limit is logged once and the pass goes on
   with what it has.
@@ -328,7 +332,8 @@ To be settled by measurement, mostly in Step 1, and written back here:
   *Codex, local threads in the ChatGPT App on Windows, measured 2026-11-28.* `SessionStart` (`startup`) carries
   only `session_id`. `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop` carry `session_id` and
   `turn_id`, both lowercase UUIDs; `turn_id` serves as `turn`. `Stop` fires when a turn ends with the chat still
-  open, with the same ids as its start; no `SessionEnd` was seen. Two overlapping chats kept separate ids. Still
+  open, with the same ids as its start, and no `SessionEnd` came with it. One `SessionEnd` carrying only
+  `session_id` arrived about 60 seconds after a `Stop`; what triggered it is not known yet. Two overlapping chats kept separate ids. Still
   to measure: approval requests and resuming, interrupting, force quit, and reopening a chat.
 - **`ttlSeconds` default**: from the longest silent gaps seen during long thinking and long approval waits, and how
   long a force-quit file may linger.
