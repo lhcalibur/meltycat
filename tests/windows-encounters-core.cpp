@@ -198,6 +198,43 @@ void CheckDozeAndPeek(int& failures) {
           "after the shake and cursor hold, the guest's doze applies again", failures);
 }
 
+void CheckReturnToDoze(int& failures) {
+    Driver levelOne;
+    levelOne.animation.DozeForGuest(false);
+    levelOne.Hold(100, 60);
+    for (int i = 1; i <= 45; ++i) levelOne.Frame(i % 2 ? 120 : 100);
+    const auto following = levelOne.Hold(120, 149);
+    const auto lowering = levelOne.Frame(120);
+    const auto asleep = levelOne.Hold(120, 60);
+    Check(following.alert == 1.0f && lowering.alert > 0.0f && lowering.alert < following.alert &&
+          lowering.hunt > 0.0f && lowering.hunt < following.hunt &&
+          asleep.alert == 0.0f && asleep.hunt == 0.0f,
+          "returning to doze eases the remaining player hunt and closes the eyes", failures);
+
+    Driver levelTwo;
+    levelTwo.animation.DozeForGuest(false);
+    levelTwo.Hold(100, 60);
+    for (int i = 1; i <= 340; ++i) levelTwo.Frame(i % 2 ? 120 : 100);
+    const auto braced = levelTwo.Hold(100, 199);
+    const auto relaxing = levelTwo.Frame(100);
+    const auto settled = levelTwo.Hold(100, 90);
+    Check(braced.brace == 1.0f && relaxing.brace > 0.9f && relaxing.brace < braced.brace &&
+          relaxing.hunt > 0.0f && relaxing.hunt < braced.hunt && settled.brace == 0.0f,
+          "returning to doze lowers the player's brace over several frames", failures);
+
+    Driver withPeek;
+    withPeek.animation.DozeForGuest(false);
+    withPeek.Hold(100, 60);
+    for (int i = 1; i <= 45; ++i) withPeek.Frame(i % 2 ? 120 : 100);
+    withPeek.animation.DozeForGuest(true);
+    withPeek.Hold(120, 149);
+    const auto closing = withPeek.Hold(120, 20);
+    const auto peeking = withPeek.Hold(120, 100);
+    Check(closing.alert > 0.0f && closing.alert < 0.8f && closing.hunt > 0.0f &&
+          peeking.alert == 0.0f && peeking.hunt == 0.0f && Near(peeking.eyeOpen, 0.6f),
+          "a pending peek lets the cat settle before showing its half-open eyes", failures);
+}
+
 } // namespace
 
 int main() {
@@ -206,5 +243,6 @@ int main() {
     CheckPlayerHunt(failures);
     CheckPettingAndSleep(failures);
     CheckDozeAndPeek(failures);
+    CheckReturnToDoze(failures);
     return failures ? 1 : 0;
 }
