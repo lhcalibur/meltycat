@@ -21,6 +21,16 @@ private func covers(_ outer: CGRect, _ inner: CGRect) -> Bool {
         && outer.maxX >= inner.maxX - 1 && outer.maxY >= inner.maxY - 1
 }
 
+// The app's windows, front to back. Field editors and menus such as Chrome's extensions menu are separate
+// layer-0 windows lying inside a larger window of the same app; the cat belongs on that one.
+func perchWindowIndex(_ frames: [CGRect]) -> Int? {
+    frames.indices.first { i in
+        !frames.indices.contains { j in
+            j != i && covers(frames[j], frames[i]) && frames[j].width * frames[j].height > frames[i].width * frames[i].height
+        }
+    }
+}
+
 func findPlacement(frame: CGRect, screen: CGRect, work: CGRect) -> Placement? {
     // Zoomed Mac windows fill the work area rather than the whole display.
     if covers(frame, screen) || covers(frame, work) { return nil }
