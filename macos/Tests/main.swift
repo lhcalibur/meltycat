@@ -250,6 +250,21 @@ do {
 }
 
 do {
+    // Frames recorded from Finder renaming a file and Chrome's extensions menu, front to back.
+    let finder = [CGRect(x: 341, y: 245, width: 75, height: 23), CGRect(x: 104, y: 161, width: 1313, height: 731),
+                  CGRect(x: 194, y: 393, width: 1352, height: 512)]
+    check(perchWindowIndex(finder) == 1, "skips Finder's rename field for the window it sits in")
+    let chrome = [CGRect(x: 1179, y: 258, width: 320, height: 205), CGRect(x: 315, y: 178, width: 1280, height: 900),
+                  CGRect(x: 348, y: 230, width: 1197, height: 765)]
+    check(perchWindowIndex(chrome) == 1, "skips Chrome's extensions menu for the window it hangs from")
+    let terminals = [CGRect(x: 455, y: 313, width: 1220, height: 648), CGRect(x: 233, y: 101, width: 860, height: 499)]
+    check(perchWindowIndex(terminals) == 0, "keeps the front window when it only overlaps another")
+    let twins = [CGRect(x: 100, y: 100, width: 800, height: 500), CGRect(x: 100, y: 100, width: 800, height: 500)]
+    check(perchWindowIndex(twins) == 0, "keeps the front of two windows with the same frame")
+    check(perchWindowIndex([]) == nil, "finds nothing without windows")
+}
+
+do {
     // Top-left origin, like CGWindowList: a 1440x900 display with a 25 pt menu bar.
     let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
     let work = CGRect(x: 0, y: 25, width: 1440, height: 875)
