@@ -228,7 +228,7 @@ struct Placement {
 };
 
 bool FindPlacement(HWND foreground, HWND overlay, Placement& placement) {
-    const HWND target = GetAncestor(foreground, GA_ROOT);
+    const HWND target = GetAncestor(foreground, GA_ROOTOWNER);
     if (!target || target == overlay || !IsWindowVisible(target) || IsIconic(target) ||
         IsZoomed(target) || IsShellSurface(target)) {
         return false;

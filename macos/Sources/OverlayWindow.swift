@@ -128,15 +128,16 @@ struct FrontWindow: Equatable {
 func queryFrontWindow(of pid: pid_t) -> FrontWindow? {
     guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] else { return nil }
-    let target = windows.first { info in
-        info[kCGWindowOwnerPID as String] as? pid_t == pid
-            && info[kCGWindowLayer as String] as? Int == 0
-            && (info[kCGWindowAlpha as String] as? Double ?? 1) > 0
+    let candidates = windows.compactMap { info -> FrontWindow? in
+        guard info[kCGWindowOwnerPID as String] as? pid_t == pid,
+              info[kCGWindowLayer as String] as? Int == 0,
+              (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+              let id = info[kCGWindowNumber as String] as? CGWindowID,
+              let bounds = info[kCGWindowBounds as String],
+              let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary), !frame.isEmpty else { return nil }
+        return FrontWindow(pid: pid, id: id, frame: frame)
     }
-    guard let target, let id = target[kCGWindowNumber as String] as? CGWindowID,
-          let bounds = target[kCGWindowBounds as String],
-          let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary), !frame.isEmpty else { return nil }
-    return FrontWindow(pid: pid, id: id, frame: frame)
+    return perchWindowIndex(candidates.map(\.frame)).map { candidates[$0] }
 }
 
 func findPerch(on window: FrontWindow) -> Perch? {
