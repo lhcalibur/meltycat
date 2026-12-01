@@ -60,8 +60,10 @@ Desktop scenarios that need a guest use a built-in test Scene. For v0.3 use the 
 
 22. **Real turns.** Signal-only, with the adapter installed: start, wait for approval, resume, finish (chat still
     open), cancel, two sessions at once, force quit then let the TTL expire, restart MeltyCat mid-turn. The guest is
-    present exactly while a turn runs (plus linger, plus TTL after a crash). An adapter failure never delays or breaks
-    the tool.
+    present exactly while a turn runs (plus linger, plus TTL after a crash or a cancel the tool doesn't report). An
+    adapter failure never delays or breaks the tool.
+    Install it the way people will: "Copy Install Guide" in the window, pasted to the tool in a new session; the
+    tool shows the change before making it, and its test passes. Afterwards, its "Remove" steps leave no trace.
 23. **Desktop.** Switching windows (the guest follows the perch), a window too narrow for its home, a window too
     narrow for the guest, multiple displays, display scaling, click-through on the guest, full-screen windows, screen
     sleep and session lock (no catch-up loops on wake), reduce motion (guest still, the cat left alone), redraw at

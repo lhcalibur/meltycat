@@ -379,8 +379,11 @@ Encounters is disabled, or under reduce motion, it vanishes at once. A match whi
 poof settings. It opens the window; it carries no check mark.
 
 **Window.** One row: a still frame of the guest drawn by the build's renderer, standing on a ledge; the
-Encounter's name and a short description, whose text its contract gives; the switch. Below it, the status. Each
-build uses its native controls.
+Encounter's name and a short description, whose text its contract gives; the switch. Below it, the status, then a
+`copyGuide` button. Each build uses its native controls.
+
+**Copy Install Guide.** The button puts `GUIDE.md`, bundled with the build, on the clipboard as plain text,
+unchanged, and reads `copied` for 2 s. It works with the switch on or off.
 
 **Status**, refreshed every reader interval (2 s):
 
@@ -400,6 +403,8 @@ in `cameWith`. The following strings are shared.
 | Key | English | 简体中文 |
 | --- | --- | --- |
 | `menuTitle` | Encounters… | 际遇… |
+| `copyGuide` | Copy Install Guide | 复制安装指南 |
+| `copied` | Copied | 已复制 |
 | `off` | Off | 已关闭 |
 | `notHeard` | No signal from Claude Code or Codex yet | 还没收到 Claude Code 或 Codex 的信号 |
 | `heard` | Last signal from {tool}: {when} | 上次收到 {tool} 的信号：{when} |
