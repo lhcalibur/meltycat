@@ -67,17 +67,14 @@ try {
             $snapshot.turn -eq 'first' -and $snapshot.updatedAt -match '^\d{4}-.+Z$' -and $snapshot.ttlSeconds -eq 900) 'Invalid start snapshot'
 
     $before = Get-Content -LiteralPath $alpha -Raw
-    Send-Hook PreToolUse alpha first
     Send-Hook PostToolUse alpha first
     Assert ($before -ceq (Get-Content -LiteralPath $alpha -Raw)) 'Working refresh was not throttled'
     [IO.File]::SetLastWriteTimeUtc($alpha, [DateTime]::UtcNow.AddSeconds(-6))
-    Send-Hook PreToolUse alpha first
+    Send-Hook PostToolUse alpha first
     Assert ($before -cne (Get-Content -LiteralPath $alpha -Raw)) 'Working did not refresh after five seconds'
 
     Send-Hook PermissionRequest alpha first
     Assert ((Read-Snapshot $alpha).state -eq 'waiting') 'Approval did not publish waiting'
-    Send-Hook PreToolUse alpha first
-    Assert ((Read-Snapshot $alpha).state -eq 'waiting') 'Activity cleared the wait prematurely'
     Send-Hook PostToolUse alpha first
     Assert ((Read-Snapshot $alpha).state -eq 'working') 'Tool completion did not resume immediately'
 
@@ -86,7 +83,7 @@ try {
     Send-Hook Stop alpha first
     Send-Hook PermissionRequest alpha first
     Send-Hook PostToolUse alpha first
-    Send-Hook SessionEnd alpha
+    Send-Hook Stop alpha
     Assert ((Read-Snapshot $alpha).turn -eq 'newer' -and (Read-Snapshot $alpha).state -eq 'working') 'An old event changed the new turn'
     Send-Hook Interrupt alpha newer
     Assert (-not (Test-Path -LiteralPath $alpha) -and (Test-Path -LiteralPath $beta)) 'Interrupt removed the wrong session'
@@ -95,8 +92,8 @@ try {
 
     Send-Hook UserPromptSubmit alpha
     Assert (-not (Read-Snapshot $alpha).PSObject.Properties['turn']) 'Missing turn was published'
-    Send-Hook SessionEnd alpha
-    Assert (-not (Test-Path -LiteralPath $alpha)) 'Turnless SessionEnd did not clean up its snapshot'
+    Send-Hook Stop alpha
+    Assert (-not (Test-Path -LiteralPath $alpha)) 'Turnless Stop did not clean up its snapshot'
 
     $normalizedId = 'invalid--' + ('a' * 55)
     Send-Hook UserPromptSubmit ('invalid/' + [char]0x2603 + ('a' * 80)) 'part/one'

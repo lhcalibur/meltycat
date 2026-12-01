@@ -11,17 +11,6 @@
         ]
       }
     ],
-    "PreToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
-            "timeout": 1
-          }
-        ]
-      }
-    ],
     "PermissionRequest": [
       {
         "hooks": [
@@ -56,17 +45,6 @@
       }
     ],
     "Interrupt": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
-            "timeout": 1
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
       {
         "hooks": [
           {

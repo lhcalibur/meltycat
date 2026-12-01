@@ -25,14 +25,13 @@ constexpr size_t maxEventBytes = 256 * 1024;
 constexpr size_t maxSnapshotBytes = 4096;
 constexpr ULONGLONG refreshInterval = 5 * 10'000'000ULL;
 
-enum class Event { Start, Activity, Wait, Resume, End };
+enum class Event { Start, Wait, CompleteTool, End };
 
 std::optional<Event> GetEvent(std::wstring_view name) {
     if (name == L"UserPromptSubmit") return Event::Start;
-    if (name == L"PreToolUse") return Event::Activity;
     if (name == L"PermissionRequest") return Event::Wait;
-    if (name == L"PostToolUse") return Event::Resume;
-    if (name == L"Stop" || name == L"Interrupt" || name == L"SessionEnd") return Event::End;
+    if (name == L"PostToolUse") return Event::CompleteTool;
+    if (name == L"Stop" || name == L"Interrupt") return Event::End;
     return {};
 }
 
@@ -217,7 +216,7 @@ void Apply(const JsonObject& json, Clock::time_point deadline) {
 
     const auto final = signals / ("codex." + instance + ".json");
     if (*event == Event::Start && !EnsureDirectory(signals)) return;
-    bool waiting = *event == Event::Wait;
+    const bool waiting = *event == Event::Wait;
     if (*event != Event::Start) {
         const auto current = ReadOwned(final, instance, turn);
         if (!current) return;
@@ -225,9 +224,7 @@ void Apply(const JsonObject& json, Clock::time_point deadline) {
             Retry(deadline, [&] { return DeleteFileW(final.c_str()); });
             return;
         }
-        const bool wasWaiting = current->waiting;
-        if (*event == Event::Activity) waiting = wasWaiting;  // A new tool request alone does not prove resume.
-        if (waiting == wasWaiting) {
+        if (waiting == current->waiting) {
             FILETIME now{};
             GetSystemTimeAsFileTime(&now);
             const auto ticks = FileTicks(now);
