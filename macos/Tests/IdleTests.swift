@@ -177,3 +177,49 @@ func idleTests(_ choreography: Scene.Choreography) {
         check(!d.animation.asleep, "asleep: a guest's doze is not real sleep")
     }
 }
+
+// What the Encounters window shows: which tool brought the guest, and when a tool was last heard from.
+func encounterStatusTests() {
+    let trigger = Scene.Trigger(sources: ["claude-code", "codex"], states: ["working", "waiting"], lingerSeconds: 4)
+    var t = EncounterTrigger(trigger)
+    let working = Signal(file: "codex.a.json", source: "codex", state: "working")
+    let idle = Signal(file: "claude-code.b.json", source: "claude-code", state: "idle")
+    _ = t.update([idle], now: 0)
+    check(t.source == nil, "status: a signal that doesn't match brings no one")
+    _ = t.update([idle, working], now: 1)
+    check(t.source == "codex", "status: the matching tool is named")
+    _ = t.update([], now: 2)
+    check(t.presence == .lingering && t.source == "codex", "status: still named while lingering")
+    _ = t.update([], now: 7)
+    check(t.presence == .absent && t.source == nil, "status: forgotten once absent")
+
+    var heard = HeardSignals(trigger)
+    check(heard.last == nil, "status: nothing heard yet")
+    heard.note([idle], at: 100)
+    check(heard.last == HeardSignals.Last(source: "claude-code", at: 100), "status: any valid signal counts as heard")
+    heard.note([], at: 160)
+    check(heard.last?.at == 100, "status: silence keeps the last time")
+    heard.note([idle, working], at: 200)
+    check(heard.last == HeardSignals.Last(source: "codex", at: 200), "status: a matching signal is named first")
+}
+
+func encounterStatusLineTests() {
+    let text = Language(setting: "en")!.encountersText
+    func lines(_ enabled: Bool, _ visit: EncounterRuntime.Visit, _ heard: HeardSignals.Last?) -> [String] {
+        EncounterRuntime.statusLines(text, enabled: enabled, visit: visit, heard: heard, now: 1000)
+    }
+    check(lines(false, .none, nil) == ["Off"], "status line: off says only off")
+    check(lines(true, .none, nil) == ["On", "No signal from Claude Code or Codex yet"], "status line: on, nothing heard")
+    check(lines(true, .asleep, nil)[0] == "The crab is here: the cat is asleep", "status line: came because the cat sleeps")
+    check(lines(true, .signal("claude-code"), .init(source: "claude-code", at: 990))
+          == ["The crab came with Claude Code", "Last signal from Claude Code: just now"], "status line: came with a tool")
+    check(lines(true, .none, .init(source: "codex", at: 1000 - 185))[1] == "Last signal from Codex: 3 min ago",
+          "status line: minutes since the last signal")
+    check(lines(true, .none, .init(source: "my-tool", at: 1000))[1] == "Last signal from my-tool: just now",
+          "status line: an unknown tool keeps its id")
+    for language in Language.all {
+        let t = language.encountersText
+        check(t.cameWithFormat.contains("{tool}") && t.heardFormat.contains("{tool}") && t.heardFormat.contains("{when}")
+              && t.minutesAgoFormat.contains("{n}") && t.menuTitle.hasSuffix("…"), "status line: \(language.setting) placeholders")
+    }
+}

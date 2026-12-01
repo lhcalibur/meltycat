@@ -27,6 +27,8 @@ func encounterTests(_ encounters: URL) {
     blinkTests()
     choreographyTests(scene.choreography)
     idleTests(scene.choreography)
+    encounterStatusTests()
+    encounterStatusLineTests()
 }
 
 private func replayTests(_ directory: URL) {

@@ -34,6 +34,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var skin = Settings.skin
     var encounters: EncounterRuntime?
     var spec = BuiltinSkins.spec(.black)
+    lazy var encountersWindow: EncountersWindowController = {
+        let controller = EncountersWindowController()
+        controller.onToggle = { [weak self] in self?.toggleEncounters() }
+        controller.state = { [weak self] in (Settings.encounters, self?.encounters) }
+        return controller
+    }()
+
     lazy var skinWindow: SkinWindowController = {
         let controller = SkinWindowController()
         controller.onImported = { [weak self] imported in self?.choose(.custom(imported.id)) }
@@ -214,10 +221,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.state = mode == Settings.poof ? .on : .off
         }
         menu.addItem(withTitle: language.poofText.title, action: nil, keyEquivalent: "").submenu = poofMenu
-        let encountersItem = menu.addItem(withTitle: language.encountersTitle, action: #selector(toggleEncounters),
-                                          keyEquivalent: "")
-        encountersItem.target = self
-        encountersItem.state = Settings.encounters ? .on : .off
+        menu.addItem(withTitle: language.encountersText.menuTitle, action: #selector(openEncountersWindow),
+                     keyEquivalent: "").target = self
         menu.addItem(.separator())
         // One item: it names a newer release once one is known, and the automatic toggle lives in its alert.
         let updates = language.updateText
@@ -296,6 +301,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let setting = sender.representedObject as? String, let mode = PoofMode(setting: setting) else { return }
         Settings.poof = mode
         rebuildMenu()
+    }
+
+    @objc func openEncountersWindow() {
+        encountersWindow.show()
     }
 
     @objc func toggleEncounters() {

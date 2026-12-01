@@ -258,13 +258,18 @@ struct EncounterTrigger {
 
     let trigger: Scene.Trigger
     private(set) var presence = Presence.absent
+    // The tool whose signal brought the guest, kept while it lingers.
+    private(set) var source: String?
     private var lingerFrom: TimeInterval?
 
     init(_ trigger: Scene.Trigger) { self.trigger = trigger }
 
+    func matches(_ signal: Signal) -> Bool { trigger.sources.contains(signal.source) && trigger.states.contains(signal.state) }
+
     mutating func update(_ signals: [Signal], now: TimeInterval) -> Presence {
-        if signals.contains(where: { trigger.sources.contains($0.source) && trigger.states.contains($0.state) }) {
+        if let match = signals.first(where: matches) {
             presence = .present
+            source = match.source
             lingerFrom = nil
         } else if presence != .absent && lingerFrom == nil {
             presence = .lingering
@@ -272,9 +277,28 @@ struct EncounterTrigger {
         }
         if presence == .lingering, let lingerFrom, now - lingerFrom >= trigger.lingerSeconds {
             presence = .absent
+            source = nil
             self.lingerFrom = nil
         }
         return presence
+    }
+}
+
+// The last time any tool was heard from, by this Mac's clock, for the window's self-test line. Memory only.
+struct HeardSignals {
+    struct Last: Equatable {
+        var source: String
+        var at: TimeInterval
+    }
+
+    let trigger: EncounterTrigger
+    private(set) var last: Last?
+
+    init(_ trigger: Scene.Trigger) { self.trigger = EncounterTrigger(trigger) }
+
+    mutating func note(_ signals: [Signal], at now: TimeInterval) {
+        guard let signal = signals.first(where: trigger.matches) ?? signals.first else { return }
+        last = Last(source: signal.source, at: now)
     }
 }
 
@@ -591,9 +615,34 @@ struct EncounterRuntime {
         }
     }
 
+    // Why a guest is on screen, for the window.
+    enum Visit: Equatable {
+        case none
+        case asleep
+        case signal(String)
+    }
+
     static let pollInterval: TimeInterval = 2
 
+    // The window's status: whether a guest is here and why, then when a tool was last heard from.
+    static func statusLines(_ text: EncountersText, enabled: Bool, visit: Visit, heard: HeardSignals.Last?,
+                            now: TimeInterval) -> [String] {
+        guard enabled else { return [text.off] }
+        func tool(_ source: String) -> String { ["claude-code": "Claude Code", "codex": "Codex"][source] ?? source }
+        let first: String
+        switch visit {
+        case .none: first = text.on
+        case .asleep: first = text.asleep
+        case .signal(let source): first = text.cameWith(tool(source))
+        }
+        guard let heard else { return [first, text.notHeard] }
+        return [first, text.heard(tool(heard.source), minutes: Int(max(0, now - heard.at) / 60))]
+    }
+
     let scene: Scene
+    private(set) var visit = Visit.none
+    private var heard: HeardSignals
+    var lastHeard: HeardSignals.Last? { heard.last }
     private var trigger: EncounterTrigger
     private var idle: IdleTrigger?
     private var loop: GuestChoreography
@@ -608,6 +657,7 @@ struct EncounterRuntime {
     init(scene: Scene, firstVisitCertain: Bool) {
         self.scene = scene
         trigger = EncounterTrigger(scene.trigger)
+        heard = HeardSignals(scene.trigger)
         idle = scene.trigger.idle.map { IdleTrigger($0, firstVisitCertain: firstVisitCertain) }
         loop = GuestChoreography(scene.choreography)
     }
@@ -628,6 +678,7 @@ struct EncounterRuntime {
         -> (guest: Guest?, ask: GuestChoreography.Ask?) {
         if now >= nextPoll && !locked {
             signals = SignalReader.directory.map { SignalReader.pass(directory: $0, now: wallClock, log: &log) } ?? []
+            heard.note(signals, at: wallClock)
             nextPoll = now + Self.pollInterval
         }
         // Long gaps (a stalled frame, a sleeping display) never fast-forward the choreography.
@@ -647,7 +698,15 @@ struct EncounterRuntime {
         if !wasOut && loop.phase == .hidden { idle?.left() }
         guard frame.visible, let room else {
             lastDistance = nil
+            visit = .none
             return (nil, nil)
+        }
+        if loop.phase == .leaving {
+            visit = .none
+        } else if let source = trigger.source {
+            visit = .signal(source)
+        } else if (idle?.roundsLeft ?? 0) > 0 {
+            visit = .asleep
         }
         if let lastDistance { walk += abs(frame.distance - lastDistance) * 0.9 }
         let blink = self.blink.advance(dt: dt, watched: !loop.atEase)
