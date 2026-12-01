@@ -256,7 +256,7 @@ private struct ScriptedDice: IdleDice {
     }
 }
 
-func idleReplayTests(_ directory: URL, rule: Scene.Idle) {
+func idleReplayTests(_ directory: URL) {
     let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil))?
         .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent } ?? []
     check(files.count >= 4, "idle replays: found \(files.count)")
@@ -265,6 +265,8 @@ func idleReplayTests(_ directory: URL, rule: Scene.Idle) {
         guard let data = try? Data(contentsOf: url),
               let replay = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               replay["format"] as? String == "meltycat-idle-replay",
+              let config = (replay["trigger"] as? [String: Any])?["idle"] as? [String: Any],
+              let rule = try? Scene.Idle.parse(config),
               let rolls = replay["rolls"] as? [[String: Any]], let cooldowns = replay["cooldowns"] as? [Double],
               let steps = replay["steps"] as? [[String: Any]] else {
             check(false, "idle replay \(name) loads")

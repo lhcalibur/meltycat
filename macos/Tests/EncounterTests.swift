@@ -21,6 +21,18 @@ func encounterTests(_ encounters: URL) {
         let missing = try? JSONSerialization.data(withJSONObject: json)
         check(missing.flatMap { try? Scene.parse($0) } == nil, "encounters: every choreography field is required")
     }
+    if var json = try? JSONSerialization.jsonObject(with: sceneData) as? [String: Any],
+       var trigger = json["trigger"] as? [String: Any] {
+        trigger["signal"] = nil
+        trigger["lingerSeconds"] = nil
+        json["trigger"] = trigger
+        let idleOnly = try? JSONSerialization.data(withJSONObject: json)
+        check(idleOnly.flatMap { try? Scene.parse($0) } != nil, "encounters: an idle-only Scene needs no lingerSeconds")
+        trigger["signal"] = ["sources": ["codex"], "states": ["working"]]
+        json["trigger"] = trigger
+        let lingerless = try? JSONSerialization.data(withJSONObject: json)
+        check(lingerless.flatMap { try? Scene.parse($0) } == nil, "encounters: a signal trigger needs lingerSeconds")
+    }
 
     readerLogTests()
     crabTests()
@@ -28,11 +40,8 @@ func encounterTests(_ encounters: URL) {
     choreographyTests(scene.choreography)
     idleTests(scene.choreography)
     encounterStatusTests()
-    if let idle = scene.trigger.idle {
-        idleReplayTests(encounters.appendingPathComponent("replays/idle"), rule: idle)
-    } else {
-        check(false, "encounters: the fixture has an idle trigger")
-    }
+    check(scene.trigger.idle != nil, "encounters: the fixture has an idle trigger")
+    idleReplayTests(encounters.appendingPathComponent("replays/idle"))
     encounterStatusLineTests()
 }
 

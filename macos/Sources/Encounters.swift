@@ -23,6 +23,19 @@ struct Scene {
         var chance: Double
         var rounds: ClosedRange<Int>
         var cooldownSeconds: ClosedRange<Double>
+
+        static func parse(_ rule: [String: Any]) throws -> Idle {
+            let rounds = (rule["rounds"] as? [Any])?.compactMap(integer)
+            let cooldown = (rule["cooldownSeconds"] as? [Any])?.compactMap(number)
+            guard let asleep = number(rule["asleepSeconds"]), asleep >= 0,
+                  let chance = number(rule["chance"]), (0...1).contains(chance),
+                  let rounds, rounds.count == 2, 1 <= rounds[0], rounds[0] <= rounds[1],
+                  let cooldown, cooldown.count == 2, 0 <= cooldown[0], cooldown[0] <= cooldown[1] else {
+                throw SceneError("trigger.idle")
+            }
+            return Idle(asleepSeconds: asleep, chance: chance, rounds: rounds[0]...rounds[1],
+                        cooldownSeconds: cooldown[0]...cooldown[1])
+        }
     }
 
     struct Choreography {
@@ -70,31 +83,20 @@ struct Scene {
         let wait = (moves["waitSeconds"] as? [Any])?.compactMap(number)
         guard let name = root["name"] as? String, let version = root["version"] as? String,
               let look = (root["guest"] as? [String: Any])?["look"] as? String,
-              let linger = number(trigger?["lingerSeconds"]), linger >= 0,
               let wait, wait.count == 2, wait[0] <= wait[1] else {
             throw SceneError("missing or invalid field")
         }
-        var sources: [String] = [], states: [String] = []
+        var sources: [String] = [], states: [String] = [], linger = 0.0
         if let signal {
-            guard let list = signal["sources"] as? [String], let wanted = signal["states"] as? [String] else {
+            guard let list = signal["sources"] as? [String], let wanted = signal["states"] as? [String],
+                  let seconds = number(trigger?["lingerSeconds"]), seconds >= 0 else {
                 throw SceneError("trigger.signal")
             }
             sources = list
             states = wanted
+            linger = seconds
         }
-        var idle: Idle?
-        if let rule = trigger?["idle"] as? [String: Any] {
-            let rounds = (rule["rounds"] as? [Any])?.compactMap(integer)
-            let cooldown = (rule["cooldownSeconds"] as? [Any])?.compactMap(number)
-            guard let asleep = number(rule["asleepSeconds"]), asleep >= 0,
-                  let chance = number(rule["chance"]), (0...1).contains(chance),
-                  let rounds, rounds.count == 2, 1 <= rounds[0], rounds[0] <= rounds[1],
-                  let cooldown, cooldown.count == 2, 0 <= cooldown[0], cooldown[0] <= cooldown[1] else {
-                throw SceneError("trigger.idle")
-            }
-            idle = Idle(asleepSeconds: asleep, chance: chance, rounds: rounds[0]...rounds[1],
-                        cooldownSeconds: cooldown[0]...cooldown[1])
-        }
+        let idle = try (trigger?["idle"] as? [String: Any]).map(Idle.parse)
         guard signal != nil || idle != nil else { throw SceneError("trigger needs signal or idle") }
         // The guest may come into the empty left part of the cat's box, up to a footprint deep.
         let far = try value("farDistance"), near = try value("nearDistance", least: -Double(CrabRenderer.footprint.width))
