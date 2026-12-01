@@ -2,6 +2,7 @@
 #include "encounters.h"
 #include "poof.h"
 #include "skin_window.h"
+#include "encounters_window.h"
 #include "updates.h"
 
 #include <commctrl.h>
@@ -412,6 +413,11 @@ struct App {
     SkinLibrary skins;
     TrayMenu trayMenu{skins};
     SkinWindow skinWindow{skins, trayMenu, [this] { RefreshTrayIcon(); }};
+    EncountersWindow encountersWindow{trayMenu, encounters, [this](bool enabled) {
+        trayMenu.SetEncountersEnabled(enabled);
+        encounters.SetEnabled(enabled, true);
+        Frame(GetForegroundWindow());
+    }};
     std::future<std::optional<std::wstring>> updateRequest;
     std::wstring availableUpdate;
     bool showUpdateResult = false;
@@ -454,7 +460,9 @@ struct App {
         if (menuOpen) return frameInterval;
         foreground = PerchForeground(foreground);
         Placement placement{};
-        const bool observed = foreground != skinWindow.Handle() && FindPlacement(foreground, overlay, placement);
+        const bool encountersFocused = foreground && foreground == encountersWindow.Handle();
+        const bool observed = !encountersFocused && foreground != skinWindow.Handle() &&
+                              FindPlacement(foreground, overlay, placement);
         const auto now = Clock::now();
         const int primaryButton = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
         const bool holding = observed && !presence.Shown() && (GetAsyncKeyState(primaryButton) & 0x8000) != 0;
@@ -493,9 +501,10 @@ struct App {
         const bool enabled = trayMenu.EncountersEnabled();
         encounters.SetEnabled(enabled);
         encounters.SetPaused(displayOff || systemSuspended || sessionLocked);
-        const auto room = hasPerch ? std::optional<float>(placement.GuestRoom()) : std::nullopt;
-        const auto guest = encounters.Frame(now, room, enabled && hasPerch && ReduceMotion(),
-                                            {animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest()});
+        const auto room = hasPerch && !encountersFocused ? std::optional<float>(placement.GuestRoom()) : std::nullopt;
+        const auto guest = encounters.Frame(now, room, enabled && ReduceMotion(),
+                                            {animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest()},
+                                            animation.AsleepFromInput());
         guest.ApplyRequest(animation);
 
         if (!hasPerch) {
@@ -622,9 +631,8 @@ struct App {
             StartUpdateCheck(true);
             return;
         }
-        if (action == TrayMenu::Action::EncountersChanged) {
-            const HWND foreground = GetForegroundWindow();
-            Frame(foreground ? foreground : menuOwner);
+        if (action == TrayMenu::Action::OpenEncounters) {
+            encountersWindow.Show();
             return;
         }
         if (action == TrayMenu::Action::ChangeSkin) {
@@ -635,7 +643,10 @@ struct App {
                 const HWND foreground = GetForegroundWindow();
                 Frame(foreground ? foreground : menuOwner);
             }
-            if (command) skinWindow.Refresh();
+            if (command) {
+                skinWindow.Refresh();
+                encountersWindow.Refresh();
+            }
         }
     }
 
@@ -801,7 +812,7 @@ int Run(HINSTANCE instance, const std::filesystem::path& skinFile) {
         MSG message{};
         for (int i = 0; i < 64 && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE); ++i) {
             if (message.message == WM_QUIT) return static_cast<int>(message.wParam);
-            if (app.skinWindow.HandleKey(message)) continue;
+            if (app.skinWindow.HandleKey(message) || app.encountersWindow.HandleKey(message)) continue;
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }

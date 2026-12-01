@@ -197,7 +197,8 @@ void Choreography::UpdateBreathBubble(bool watching, float elapsed) {
 }
 
 GuestFrame Choreography::Advance(const Scene& scene, Presence presence, std::optional<float> room, bool reduceMotion,
-                                CatResponse cat, float elapsed) {
+                                CatResponse cat, float elapsed, bool finishAfterRound) {
+    roundEnded_ = false;
     const bool wanted = presence != Presence::Absent;
     if (!room || *room < scene.nearDistance) {
         if (!wanted) {
@@ -272,7 +273,11 @@ GuestFrame Choreography::Advance(const Scene& scene, Presence presence, std::opt
         break;
     case Phase::Watch:
         remaining_ -= elapsed;
-        if (remaining_ <= 0) BeginWait(scene);
+        if (remaining_ <= 0) {
+            roundEnded_ = true;
+            if (finishAfterRound) phase_ = Phase::Leave;
+            else BeginWait(scene);
+        }
         break;
     case Phase::Leave:
         MoveTowards(outside, 2.0f * scene.approachSpeed, elapsed);

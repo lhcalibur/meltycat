@@ -194,4 +194,14 @@ void DrawCrab(Graphics& graphics, const GuestFrame& guest) {
     graphics.Restore(placed);
 }
 
+void DrawCrabIcon(Graphics& graphics) {
+    const auto saved = graphics.Save();
+    graphics.TranslateTransform(crabWidth, crabHeight - cat::cornerY);
+    GuestFrame guest;
+    guest.visible = true;
+    guest.opacity = 1;
+    DrawCrab(graphics, guest);
+    graphics.Restore(saved);
+}
+
 } // namespace encounters

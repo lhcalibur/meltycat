@@ -112,7 +112,32 @@ std::filesystem::path LocalSignals() {
     return std::filesystem::path(path.get()) / L"meltycat" / L"signals";
 }
 
+std::optional<IdleRules> ReadIdleRules(const JsonObject& idle) {
+    const auto asleep = idle.GetNamedNumber(L"asleepSeconds");
+    const auto chance = idle.GetNamedNumber(L"chance");
+    const auto rounds = idle.GetNamedArray(L"rounds");
+    const auto cooldown = idle.GetNamedArray(L"cooldownSeconds");
+    if (!std::isfinite(asleep) || asleep < 0 || !(chance >= 0 && chance <= 1) ||
+        rounds.Size() != 2 || cooldown.Size() != 2) return std::nullopt;
+    const auto fewest = rounds.GetNumberAt(0), most = rounds.GetNumberAt(1);
+    if (!(fewest >= 1 && most >= fewest && most <= std::numeric_limits<int>::max()) ||
+        std::floor(fewest) != fewest || std::floor(most) != most) return std::nullopt;
+    const auto shortest = cooldown.GetNumberAt(0), longest = cooldown.GetNumberAt(1);
+    if (!(shortest >= 0 && longest >= shortest && longest <= std::numeric_limits<float>::max())) return std::nullopt;
+    return IdleRules{asleep, chance, static_cast<int>(fewest), static_cast<int>(most),
+                     {static_cast<float>(shortest), static_cast<float>(longest)}};
+}
+
 } // namespace
+
+std::optional<IdleRules> ParseIdleRules(std::string_view bytes) {
+    try {
+        const auto idle = ParseObject(bytes);
+        return idle ? ReadIdleRules(idle) : std::nullopt;
+    } catch (const winrt::hresult_error&) {
+        return std::nullopt;
+    }
+}
 
 std::optional<WallClock::time_point> ParseUtc(std::wstring_view text) {
     if (text.size() < 20 || text[4] != L'-' || text[7] != L'-' || text[10] != L'T' ||
@@ -155,28 +180,15 @@ std::optional<Scene> ParseScene(std::string_view bytes) {
         const auto name = json.GetNamedString(L"name");
         if (name.empty() || name.size() > 40 || json.GetNamedString(L"version").empty()) return std::nullopt;
         const auto trigger = json.GetNamedObject(L"trigger");
-        const auto signal = trigger.GetNamedObject(L"signal");
         const auto choreography = json.GetNamedObject(L"choreography");
         if (choreography.GetNamedString(L"kind") != L"sneak") return std::nullopt;
 
         Scene scene;
-        for (const auto& entry : signal.GetNamedArray(L"sources")) {
-            const auto source = entry.GetString();
-            if (!IsSource(source)) return std::nullopt;
-            scene.sources.emplace_back(source);
-        }
-        for (const auto& entry : signal.GetNamedArray(L"states")) {
-            const auto state = ParseState(entry.GetString());
-            if (!state) return std::nullopt;
-            scene.states.push_back(*state);
-        }
-        if (scene.sources.empty() || scene.states.empty()) return std::nullopt;
         const auto number = [](double value, float minimum = 0.0f) {
             if (!(value >= minimum && value <= std::numeric_limits<float>::max())) throw winrt::hresult_invalid_argument();
             return static_cast<float>(value);
         };
-        const auto range = [&](std::wstring_view key, bool positive) {
-            const auto values = choreography.GetNamedArray(key);
+        const auto readRange = [&](const JsonArray& values, bool positive) {
             if (values.Size() != 2) throw winrt::hresult_invalid_argument();
             const SecondsRange result{number(values.GetNumberAt(0)), number(values.GetNumberAt(1))};
             if (result.minimum > result.maximum || (positive && result.minimum == 0.0f)) {
@@ -184,7 +196,31 @@ std::optional<Scene> ParseScene(std::string_view bytes) {
             }
             return result;
         };
-        scene.linger = std::chrono::duration<double>(number(trigger.GetNamedNumber(L"lingerSeconds")));
+        if (trigger.HasKey(L"signal")) {
+            const auto signal = trigger.GetNamedObject(L"signal");
+            for (const auto& entry : signal.GetNamedArray(L"sources")) {
+                const auto source = entry.GetString();
+                if (!IsSource(source)) return std::nullopt;
+                scene.sources.emplace_back(source);
+            }
+            for (const auto& entry : signal.GetNamedArray(L"states")) {
+                const auto state = ParseState(entry.GetString());
+                if (!state) return std::nullopt;
+                scene.states.push_back(*state);
+            }
+            if (scene.sources.empty() || scene.states.empty()) return std::nullopt;
+        }
+        if (!scene.sources.empty() || trigger.HasKey(L"lingerSeconds")) {
+            scene.linger = std::chrono::duration<double>(number(trigger.GetNamedNumber(L"lingerSeconds")));
+        }
+        if (trigger.HasKey(L"idle")) {
+            scene.idle = ReadIdleRules(trigger.GetNamedObject(L"idle"));
+            if (!scene.idle) return std::nullopt;
+        }
+        if (scene.sources.empty() && !scene.idle) return std::nullopt;
+        const auto range = [&](std::wstring_view key, bool positive) {
+            return readRange(choreography.GetNamedArray(key), positive);
+        };
         scene.farDistance = number(choreography.GetNamedNumber(L"farDistance"));
         scene.nearDistance = number(choreography.GetNamedNumber(L"nearDistance"), -crabWidth);
         scene.wait = range(L"waitSeconds", false);
@@ -271,21 +307,61 @@ std::vector<Snapshot> SignalReader::Read(WallClock::time_point now) {
 }
 
 void Trigger::Update(const Scene& scene, const std::vector<Snapshot>& snapshots, Clock::time_point now) {
-    const bool match = std::any_of(snapshots.begin(), snapshots.end(), [&](const auto& snapshot) {
+    const auto match = std::find_if(snapshots.begin(), snapshots.end(), [&](const auto& snapshot) {
         return std::find(scene.sources.begin(), scene.sources.end(), snapshot.source) != scene.sources.end() &&
                std::find(scene.states.begin(), scene.states.end(), snapshot.state) != scene.states.end();
     });
-    if (match) missingSince_.reset();
-    else if (present_) missingSince_ = now;
-    present_ = match;
+    if (match != snapshots.end()) {
+        missingSince_.reset();
+        source_ = match->source;
+    } else if (!source_.empty() && !missingSince_) {
+        missingSince_ = now;
+    }
 }
 
 Presence Trigger::State(const Scene& scene, Clock::time_point now) const {
-    if (present_) return Presence::Present;
+    if (!source_.empty() && !missingSince_) return Presence::Present;
     return missingSince_ && now - *missingSince_ < scene.linger ? Presence::Lingering : Presence::Absent;
 }
 
-void Runtime::SetEnabled(bool enabled) {
+void IdleTrigger::ResetVisit(bool firstCertain) {
+    cooldown_ = 0;
+    roundsLeft_ = 0;
+    rolled_ = false;
+    certain_ = firstCertain;
+}
+
+void IdleTrigger::Observe(double elapsed, bool asleep, bool guestOut, bool reduceMotion) {
+    if (asleep && asleep_) asleepFor_ += elapsed;
+    if (!asleep) {
+        asleepFor_ = 0;
+        rolled_ = false;
+        roundsLeft_ = std::min(roundsLeft_, 1);
+    }
+    asleep_ = asleep;
+    if (reduceMotion) roundsLeft_ = 0;
+    if (guestOut) cooldown_ = std::max(0.0, cooldown_ - elapsed);
+}
+
+bool IdleTrigger::Ready(const IdleRules& rules, Presence signal, bool guestOut, bool fits, bool reduceMotion) const {
+    return asleep_ && asleepFor_ >= rules.asleepSeconds && !rolled_ && !Visiting() &&
+           signal == Presence::Absent && guestOut && fits && !reduceMotion && cooldown_ == 0;
+}
+
+void IdleTrigger::Roll(int rounds) {
+    rolled_ = true;
+    certain_ = false;
+    roundsLeft_ = rounds;
+}
+
+void IdleTrigger::RoundEnded() { roundsLeft_ = std::max(0, roundsLeft_ - 1); }
+
+void IdleTrigger::Left(double cooldown) {
+    cooldown_ = cooldown;
+    rolled_ = false;
+}
+
+void Runtime::SetEnabled(bool enabled, bool userInitiated) {
     if (enabled_ == enabled) return;
     enabled_ = enabled;
     trigger_ = {};
@@ -293,9 +369,15 @@ void Runtime::SetEnabled(bool enabled) {
     nextRead_.reset();
     reader_.reset();
     choreography_.reset();
+    lastSignalAt_.reset();
+    lastSignalSource_.clear();
+    idle_.ResetVisit(enabled && userInitiated);
+    idleRandom_.reset();
+    guestVisible_ = false;
     scene_ = enabled ? LoadCrabScene() : std::nullopt;
     if (scene_) {
-        reader_.emplace(LocalSignals());
+        if (!scene_->sources.empty()) reader_.emplace(LocalSignals());
+        if (scene_->idle) idleRandom_.emplace(std::random_device{}());
         choreography_.emplace();
     }
 }
@@ -303,22 +385,71 @@ void Runtime::SetEnabled(bool enabled) {
 void Runtime::SetPaused(bool paused) {
     if (paused_ == paused) return;
     paused_ = paused;
+    lastUpdate_.reset();
     lastFrame_.reset();
     nextRead_.reset();
+    if (paused) guestVisible_ = false;
 }
 
 GuestFrame Runtime::Frame(Clock::time_point now, std::optional<float> room, bool reduceMotion,
-                          CatResponse cat) {
-    if (!scene_ || paused_) return {};
-    if (!nextRead_ || now >= *nextRead_) {
-        trigger_.Update(*scene_, reader_->Read(WallClock::now()), now);
+                          CatResponse cat, bool asleepFromInput) {
+    if (paused_) return {};
+    const auto activeElapsed = lastUpdate_ ? now - *lastUpdate_ : Clock::duration::zero();
+    const double activeSeconds = std::chrono::duration<double>(activeElapsed).count();
+    activeClock_ += activeElapsed;
+    lastUpdate_ = now;
+    const bool guestOut = !choreography_ || choreography_->Hidden();
+    idle_.Observe(activeSeconds, asleepFromInput, guestOut, reduceMotion);
+    if (!scene_) return {};
+    if (reader_ && (!nextRead_ || now >= *nextRead_)) {
+        const auto snapshots = reader_->Read(WallClock::now());
+        trigger_.Update(*scene_, snapshots, activeClock_);
+        if (!snapshots.empty()) {
+            lastSignalAt_ = now;
+            lastSignalSource_ = trigger_.State(*scene_, activeClock_) == Presence::Present
+                ? trigger_.Source() : snapshots.front().source;
+        }
         nextRead_ = now + readInterval;
     }
+    const auto signal = trigger_.State(*scene_, activeClock_);
     const bool fits = room && *room >= scene_->nearDistance;
+    if (scene_->idle && idle_.Ready(*scene_->idle, signal, guestOut, fits, reduceMotion)) {
+        const auto& rules = *scene_->idle;
+        const bool hit = idle_.Certain() || std::bernoulli_distribution(rules.chance)(*idleRandom_);
+        idle_.Roll(hit ? std::uniform_int_distribution(rules.minimumRounds, rules.maximumRounds)(*idleRandom_) : 0);
+    }
     const float elapsed = lastFrame_ && fits ? std::chrono::duration<float>(now - *lastFrame_).count() : 0;
     lastFrame_ = fits ? std::optional<Clock::time_point>(now) : std::nullopt;
-    return choreography_->Advance(*scene_, trigger_.State(*scene_, now), room, reduceMotion,
-                                  cat, std::min(elapsed, maxFrameSeconds));
+    const bool finishAfterRound = idle_.LastRound() && signal == Presence::Absent;
+    auto frame = choreography_->Advance(*scene_, idle_.Visiting() ? Presence::Present : signal,
+                                        room, reduceMotion, cat, std::min(elapsed, maxFrameSeconds), finishAfterRound);
+    if (choreography_->RoundEnded()) idle_.RoundEnded();
+    if (scene_->idle && !guestOut && choreography_->Hidden()) {
+        const auto range = scene_->idle->cooldown;
+        idle_.Left(std::uniform_real_distribution<double>(range.minimum, range.maximum)(*idleRandom_));
+    }
+    guestVisible_ = frame.visible;
+    return frame;
 }
 
+VisitStatus Runtime::Status(Clock::time_point now) const {
+    using Kind = VisitStatus::Kind;
+    if (!enabled_) return {};
+    VisitStatus status;
+    status.kind = Kind::On;
+    if (guestVisible_ && scene_) {
+        const auto signal = trigger_.State(*scene_, activeClock_);
+        if (signal == Presence::Present || (signal == Presence::Lingering && !idle_.Visiting())) {
+            status.kind = Kind::SignalGuest;
+            status.guestSource = trigger_.Source();
+        } else if (idle_.Visiting()) {
+            status.kind = Kind::IdleGuest;
+        }
+    }
+    if (lastSignalAt_) {
+        status.lastSignalSource = lastSignalSource_;
+        status.lastSignalAge = std::chrono::duration_cast<std::chrono::minutes>(now - *lastSignalAt_);
+    }
+    return status;
+}
 } // namespace encounters
