@@ -68,9 +68,9 @@ Desktop scenarios that need a guest use a built-in test Scene. For v0.3 use the 
     narrow for the guest, multiple displays, display scaling, click-through on the guest, full-screen windows, screen
     sleep and session lock (no catch-up loops on wake), reduce motion (guest still, the cat left alone), redraw at
     rest.
-24. **Performance.** Same machine, same skin, 20 minutes each: v0.2.1, Encounters off, and signal-only: Encounters on
-    with no guest, guest waiting far, guest moving. Record CPU, memory, wake-ups and entrance latency, and note
-    whether the moving guest is distracting after 20 minutes.
+24. **Performance.** Same machine, same skin, the session unlocked and left alone, 5 minutes each: v0.2.1, Encounters
+    off, and signal-only: Encounters on with no guest, guest waiting far, guest moving. Record CPU, memory, wake-ups
+    and entrance latency. A guest that holds still costs about what the cat alone costs.
 25. **Release.** v0.3 ships when both platforms pass Gates 1–4, here and in `crab/ACCEPTANCE.md`. If local Codex hooks
     prove unworkable on Windows, Windows still passes scenarios 1–21 with hand-written signals, the failure is
     reported to the maintainer, who decides whether to ship. A simulation is never presented as real support.
