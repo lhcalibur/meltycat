@@ -1,6 +1,6 @@
 # Connect Codex on Windows
 
-The crab can visit when the cat falls asleep. To also invite it when you start a local Codex turn, set up this optional hook. Keep `meltycat-codex-adapter.exe` at a fixed path. If you're building from source, `build.cmd` puts it in `build/`.
+The crab can visit when the cat falls asleep. To also invite it when you start a local turn in the Codex desktop app, set up this optional hook. Keep `meltycat-codex-adapter.exe` at a fixed path. If you're building from source, `build.cmd` puts it in `build/`.
 
 ## Set up
 
