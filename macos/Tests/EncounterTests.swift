@@ -247,6 +247,64 @@ private func choreographyTests(_ c: Scene.Choreography) {
               "loop: then dozes off again, \(settled)")
     }
 
+    // A peek the cat holds open for more than 4 s makes the crab hold its breath: a bubble grows from its mouth and
+    // pops the moment the cat's eyes close. Shorter peeks leave no bubble, nor does looking without a peek.
+    do {
+        var c = c
+        c.dashChance = 0
+        c.peekEverySeconds = 3...3
+        c.peekSeconds = 6...6
+        var s = Stage(c)
+        s.until(.sneaking)
+        while s.frame.ask != .peek { s.run(1.0 / 60) }
+        s.run(3.9)
+        check(s.loop.bubbleAge == 0, "bubble: none before 4 s of open eyes")
+        s.run(0.3)
+        check(s.loop.bubbleAge > 0 && s.loop.bubbleAge < 0.3, "bubble: appears after 4 s, age \(s.loop.bubbleAge)")
+        while s.frame.ask == .peek { s.run(1.0 / 60) }
+        let grown = s.loop.bubbleAge
+        check(grown > 1.5, "bubble: grows while the eyes stay open, age \(grown)")
+        s.run(1.0 / 60)
+        check(s.loop.bubblePop > 0 && s.loop.bubbleAge == grown, "bubble: pops when the eyes close, age frozen")
+        s.run(0.2)
+        check(s.loop.bubbleAge == 0 && s.loop.bubblePop == 0, "bubble: gone once popped")
+    }
+    do {
+        var c = c
+        c.dashChance = 0
+        c.peekEverySeconds = 3...3
+        c.peekSeconds = 3.9...3.9
+        var s = Stage(c)
+        s.until(.sneaking)
+        var most = 0.0
+        for _ in 0..<(60 * 12) {
+            s.tick()
+            most = max(most, s.loop.bubbleAge + s.loop.bubblePop)
+        }
+        check(most == 0, "bubble: a 3.9 s peek leaves none")
+    }
+    do {
+        var c = c
+        c.peekEverySeconds = 8...8
+        var s = Stage(c)
+        s.until(.sneaking)
+        s.stolen = true
+        s.run(6)
+        check(s.loop.bubbleAge == 0, "bubble: open eyes without a peek don't start one")
+    }
+    do {
+        var c = c
+        c.dashChance = 0
+        c.peekEverySeconds = 3...3
+        c.peekSeconds = 6...6
+        var s = Stage(c)
+        s.until(.sneaking)
+        while s.loop.bubbleAge == 0 { s.run(1.0 / 60) }
+        s.presence = .absent
+        s.run(1.0 / 60)
+        check(s.loop.bubbleAge == 0 && s.loop.bubblePop == 0, "bubble: cleared when the crab leaves the sneak")
+    }
+
     // With reactSeconds 0 the guest still stares first and still needs to see the brace before it bolts.
     do {
         var c = c
@@ -386,31 +444,58 @@ private func choreographyTests(_ c: Scene.Choreography) {
 // The crab stays inside its footprint on the perch line, to the left of the cat's box.
 private func crabTests() {
     let width = 80, height = 40
-    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     // Pixel (0, 0) is cat-local (-80, 44), y down.
-    context.translateBy(x: 0, y: CGFloat(height))
-    context.scaleBy(x: 1, y: -1)
-    context.translateBy(x: CGFloat(width), y: -44)
-    CrabRenderer.draw(in: context, distance: 20, walk: 0, blink: 0, alpha: 1)
-    let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
-    let alpha = { (x: Int, y: Int) -> Int in
-        let px = x + width, py = y - 44
-        return Int(bytes[(py * width + px) * 4 + 3])
-    }
-    let footprint = CrabRenderer.footprint
-    var outside = 0, inside = 0
-    for y in 44..<84 {
-        for x in -80..<0 {
-            let inFootprint = CGFloat(x) >= -20 - footprint.width && CGFloat(x) < -20
-                && CGFloat(y) >= CGFloat(CatGeometry.cornerY) - footprint.height && y < CatGeometry.cornerY
-            if alpha(x, y) > 0 { if inFootprint { inside += 1 } else { outside += 1 } }
+    func render(walk: CGFloat = 0, blink: CGFloat = 0, bubbleAge: CGFloat = 0, bubblePop: CGFloat = 0)
+        -> (Int, Int) -> (r: Int, g: Int, b: Int, a: Int) {
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
+        context.translateBy(x: CGFloat(width), y: -44)
+        CrabRenderer.draw(in: context, distance: 20, walk: walk, blink: blink, alpha: 1, bubbleAge: bubbleAge,
+                          bubblePop: bubblePop)
+        let bytes = Array(UnsafeBufferPointer(start: context.data!.assumingMemoryBound(to: UInt8.self),
+                                              count: width * height * 4))
+        return { x, y in
+            let i = ((y - 44) * width + x + width) * 4
+            return (Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2]), Int(bytes[i + 3]))
         }
     }
-    check(outside == 0, "crab: nothing drawn outside the footprint, \(outside) pixels")
-    check(inside > 150, "crab: fills its footprint, \(inside) pixels")
-    check(alpha(-35, CatGeometry.cornerY - 8) == 255, "crab: solid body")
+    let footprint = CrabRenderer.footprint
+    let top = CatGeometry.cornerY - Int(footprint.height)
+    func spread(_ pixel: (Int, Int) -> (r: Int, g: Int, b: Int, a: Int)) -> (inside: Int, outside: Int, above: Int) {
+        var outside = 0, inside = 0, above = 0
+        for y in 44..<84 {
+            for x in -80..<0 where pixel(x, y).a > 0 {
+                let inColumns = CGFloat(x) >= -20 - footprint.width && CGFloat(x) < -20
+                if inColumns && y >= top && y < CatGeometry.cornerY { inside += 1 } else { outside += 1 }
+                if inColumns && y < top { above += 1 }
+            }
+        }
+        return (inside, outside, above)
+    }
+    let plain = render()
+    let still = spread(plain)
+    check(still.outside == 0, "crab: nothing drawn outside the footprint, \(still.outside) pixels")
+    check(still.inside > 150, "crab: fills its footprint, \(still.inside) pixels")
+    // Terracotta Moon: the shell is #D68164.
+    let shell = plain(-29, CatGeometry.cornerY - 6)
+    check(shell.a == 255 && abs(shell.r - 0xD6) <= 3 && abs(shell.g - 0x81) <= 3 && abs(shell.b - 0x64) <= 3,
+          "crab: terracotta shell, got \(shell)")
+
+    // A breath bubble shows inside the footprint; only its pop may reach 3 units above it.
+    let bubble = render(bubbleAge: 2.5)
+    var changed = 0
+    for y in top..<CatGeometry.cornerY { for x in -50 ..< -20 where bubble(x, y) != plain(x, y) { changed += 1 } }
+    check(changed > 8, "crab: draws a breath bubble, \(changed) pixels changed")
+    check(spread(bubble).outside == 0, "crab: the bubble stays inside the footprint")
+    let pop = spread(render(bubbleAge: 4, bubblePop: 0.3))
+    check(pop.outside == pop.above, "crab: the pop only reaches above the footprint, \(pop)")
+    var beyond = 0
+    let popping = render(bubbleAge: 4, bubblePop: 0.3)
+    for y in 44..<(top - 3) { for x in -80..<0 where popping(x, y).a > 0 { beyond += 1 } }
+    check(beyond == 0, "crab: the pop stays within 3 units of headroom, \(beyond) pixels beyond")
 
     // A blink squeezes the eyes shut: far less eye white shows.
     func eyeWhite(_ blink: CGFloat) -> Int {
