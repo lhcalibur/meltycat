@@ -2,7 +2,7 @@
  "format": "meltycat-scene",
  "formatVersion": 1,
  "name": "Crab",
- "version": "0.3.0-fixture.2",
+ "version": "0.3.0",
  "trigger": {
   "signal": {
    "sources": ["claude-code", "codex"],
