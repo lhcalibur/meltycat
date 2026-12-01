@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var availableUpdate: String?
     var lookingUp = false
     var screensAsleep = false
+    var sessionLocked = false
     var appearanceObservation: NSKeyValueObservation?
     var skin = Settings.skin
     var encounters: EncounterRuntime?
@@ -47,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         loadSkin()
-        if Settings.encounters { encounters = EncounterRuntime.load() }
+        if Settings.encounters { encounters = EncounterRuntime.load(firstVisitCertain: false) }
         rebuildMenu()
         // The menu bar turns dark or light with the wallpaper and system appearance.
         appearanceObservation = statusItem?.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
@@ -68,7 +69,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
             workspace.addObserver(self, selector: #selector(resume), name: name, object: nil)
         }
+        // A locked screen can stay lit; Encounters hold still until it unlocks.
+        let distributed = DistributedNotificationCenter.default()
+        distributed.addObserver(self, selector: #selector(locked), name: .init("com.apple.screenIsLocked"), object: nil)
+        distributed.addObserver(self, selector: #selector(unlocked), name: .init("com.apple.screenIsUnlocked"),
+                                object: nil)
         schedule(1.0 / 60)
+    }
+
+    @objc func locked() { sessionLocked = true }
+
+    @objc func unlocked() {
+        sessionLocked = false
+        encounters?.pollSoon()
     }
 
     // Double-clicked or dragged-onto-the-app .meltycat files.
@@ -287,7 +300,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func toggleEncounters() {
         Settings.encounters.toggle()
-        encounters = Settings.encounters ? EncounterRuntime.load() : nil
+        encounters = Settings.encounters ? EncounterRuntime.load(firstVisitCertain: true) : nil
         if encounters == nil { animation.releaseGuest() }
         rebuildMenu()
         if !screensAsleep { frame() }
@@ -399,6 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var guest: EncounterRuntime.Guest?
         if encounters != nil {
             let step = encounters!.advance(now: now, wallClock: Date().timeIntervalSince1970,
+                                           asleep: animation.asleep, locked: sessionLocked,
                                            catLooking: animation.catLooking,
                                            attentionOnGuest: animation.attentionOnGuest,
                                            bracedAtGuest: animation.bracedAtGuest,

@@ -70,6 +70,8 @@ final class Animation {
     private var lastObservation: TimeInterval?
     private var stationaryInputAt: TimeInterval?
     private var lastActivity: TimeInterval?
+    // Asleep by real idle, whatever a guest asks; only real waking ends it.
+    var asleep: Bool { lastActivity == nil }
     private var lastFrame: TimeInterval?
     private var previousInputTime: TimeInterval?
     private var previousCursor = CGPoint.zero

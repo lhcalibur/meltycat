@@ -14,6 +14,15 @@ struct Scene {
         var sources: Set<String>
         var states: Set<String>
         var lingerSeconds: Double
+        var idle: Idle? = nil
+    }
+
+    // A guest that may come while the cat sleeps by real idle: a roll after asleepSeconds, once per sleep.
+    struct Idle: Equatable {
+        var asleepSeconds: Double
+        var chance: Double
+        var rounds: ClosedRange<Int>
+        var cooldownSeconds: ClosedRange<Double>
     }
 
     struct Choreography {
@@ -61,11 +70,32 @@ struct Scene {
         let wait = (moves["waitSeconds"] as? [Any])?.compactMap(number)
         guard let name = root["name"] as? String, let version = root["version"] as? String,
               let look = (root["guest"] as? [String: Any])?["look"] as? String,
-              let sources = signal?["sources"] as? [String], let states = signal?["states"] as? [String],
               let linger = number(trigger?["lingerSeconds"]), linger >= 0,
               let wait, wait.count == 2, wait[0] <= wait[1] else {
             throw SceneError("missing or invalid field")
         }
+        var sources: [String] = [], states: [String] = []
+        if let signal {
+            guard let list = signal["sources"] as? [String], let wanted = signal["states"] as? [String] else {
+                throw SceneError("trigger.signal")
+            }
+            sources = list
+            states = wanted
+        }
+        var idle: Idle?
+        if let rule = trigger?["idle"] as? [String: Any] {
+            let rounds = (rule["rounds"] as? [Any])?.compactMap(integer)
+            let cooldown = (rule["cooldownSeconds"] as? [Any])?.compactMap(number)
+            guard let asleep = number(rule["asleepSeconds"]), asleep >= 0,
+                  let chance = number(rule["chance"]), (0...1).contains(chance),
+                  let rounds, rounds.count == 2, 1 <= rounds[0], rounds[0] <= rounds[1],
+                  let cooldown, cooldown.count == 2, 0 <= cooldown[0], cooldown[0] <= cooldown[1] else {
+                throw SceneError("trigger.idle")
+            }
+            idle = Idle(asleepSeconds: asleep, chance: chance, rounds: rounds[0]...rounds[1],
+                        cooldownSeconds: cooldown[0]...cooldown[1])
+        }
+        guard signal != nil || idle != nil else { throw SceneError("trigger needs signal or idle") }
         // The guest may come into the empty left part of the cat's box, up to a footprint deep.
         let far = try value("farDistance"), near = try value("nearDistance", least: -Double(CrabRenderer.footprint.width))
         var choreography = Choreography(
@@ -91,7 +121,7 @@ struct Scene {
             throw SceneError("choreography distances or speeds")
         }
         return Scene(name: name, version: version, look: look,
-                     trigger: Trigger(sources: Set(sources), states: Set(states), lingerSeconds: linger),
+                     trigger: Trigger(sources: Set(sources), states: Set(states), lingerSeconds: linger, idle: idle),
                      choreography: choreography)
     }
 }
@@ -248,6 +278,59 @@ struct EncounterTrigger {
     }
 }
 
+// The idle trigger: while the cat sleeps by real idle, one roll per sleep brings a guest for a few rounds. Any
+// guest's exit starts a cooldown, so one never bounces straight back. It reads the cat's real sleep and never moves it.
+struct IdleTrigger {
+    var rule: Scene.Idle
+    private var random: AnyGenerator
+    // Switching Encounters on makes the first roll a sure hit; it waits until a roll can happen.
+    private var certain: Bool
+    private(set) var roundsLeft = 0
+    private var asleepFor: Double = 0
+    private var rolled = false
+    private var cooldownLeft: Double = 0
+
+    init(_ rule: Scene.Idle, firstVisitCertain: Bool,
+         random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
+        self.rule = rule
+        certain = firstVisitCertain
+        self.random = AnyGenerator(base: random)
+    }
+
+    // `signal` is the signal trigger's presence; `guestOut` is true once the guest is fully gone.
+    mutating func update(dt: Double, asleep: Bool, signal: EncounterTrigger.Presence, guestOut: Bool, fits: Bool,
+                         reduceMotion: Bool) -> EncounterTrigger.Presence {
+        if asleep {
+            asleepFor += dt
+        } else {
+            // Waking for real lets the current round finish and no more.
+            asleepFor = 0
+            rolled = false
+            roundsLeft = min(roundsLeft, 1)
+        }
+        // A still guest finishes no rounds.
+        if reduceMotion { roundsLeft = 0 }
+        if guestOut { cooldownLeft = max(0, cooldownLeft - dt) }
+        if roundsLeft == 0 && signal == .absent && guestOut && fits && !reduceMotion && cooldownLeft == 0
+            && asleepFor >= rule.asleepSeconds && !rolled {
+            rolled = true
+            if certain || Double.random(in: 0..<1, using: &random) < rule.chance {
+                roundsLeft = Int.random(in: rule.rounds, using: &random)
+            }
+            certain = false
+        }
+        return roundsLeft > 0 ? .present : signal
+    }
+
+    mutating func roundEnded() { roundsLeft = max(0, roundsLeft - 1) }
+
+    // The guest has gone, whatever brought it.
+    mutating func left() {
+        cooldownLeft = Double.random(in: rule.cooldownSeconds, using: &random)
+        rolled = false
+    }
+}
+
 // The guest's loop (section 5), in its sneaking form: the cat dozes, the guest creeps closer only while the cat's
 // eyes are shut, the cat peeks now and then, and once the guest is right beside it the cat springs up and the guest
 // bolts home. Distances are cat units left of the cat's box.
@@ -285,6 +368,8 @@ struct GuestChoreography {
     let choreography: Scene.Choreography
     private var random: AnyGenerator
     private(set) var phase = Phase.hidden
+    // Rounds finished: home, watched, and back to waiting.
+    private(set) var rounds = 0
     // The cat's eyes have stayed shut long enough for the guest to relax: to creep, and to blink.
     private(set) var atEase = false
     private var placed = false
@@ -440,6 +525,7 @@ struct GuestChoreography {
             if timer <= 0 {
                 phase = .waiting
                 timer = draw(c.waitSeconds)
+                rounds += 1
             }
         case .leaving:
             distance = min(outside, distance + c.approachSpeed * Self.strollFactor * step)
@@ -509,6 +595,7 @@ struct EncounterRuntime {
 
     let scene: Scene
     private var trigger: EncounterTrigger
+    private var idle: IdleTrigger?
     private var loop: GuestChoreography
     private var signals: [Signal] = []
     private var log = SignalLog()
@@ -518,35 +605,46 @@ struct EncounterRuntime {
     private var walk: CGFloat = 0
     private var blink = CrabBlink()
 
-    init(scene: Scene) {
+    init(scene: Scene, firstVisitCertain: Bool) {
         self.scene = scene
         trigger = EncounterTrigger(scene.trigger)
+        idle = scene.trigger.idle.map { IdleTrigger($0, firstVisitCertain: firstVisitCertain) }
         loop = GuestChoreography(scene.choreography)
     }
 
-    static func load() -> EncounterRuntime? {
+    static func load(firstVisitCertain: Bool) -> EncounterRuntime? {
         guard let url = Bundle.main.resourceURL?.appendingPathComponent("encounters/crab.scene.json"),
               let data = try? Data(contentsOf: url), let scene = try? Scene.parse(data) else { return nil }
-        return EncounterRuntime(scene: scene)
+        return EncounterRuntime(scene: scene, firstVisitCertain: firstVisitCertain)
     }
 
     // After the screens wake, read the signals before anything else moves.
     mutating func pollSoon() { nextPoll = -.infinity }
 
     // `now` is the frame clock; signal times are wall-clock seconds since 1970.
-    mutating func advance(now: TimeInterval, wallClock: TimeInterval, catLooking: Bool, attentionOnGuest: Bool,
-                          bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool)
+    // While the session is locked everything holds where it is.
+    mutating func advance(now: TimeInterval, wallClock: TimeInterval, asleep: Bool, locked: Bool, catLooking: Bool,
+                          attentionOnGuest: Bool, bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool)
         -> (guest: Guest?, ask: GuestChoreography.Ask?) {
-        if now >= nextPoll {
+        if now >= nextPoll && !locked {
             signals = SignalReader.directory.map { SignalReader.pass(directory: $0, now: wallClock, log: &log) } ?? []
             nextPoll = now + Self.pollInterval
         }
-        let presence = trigger.update(signals, now: wallClock)
         // Long gaps (a stalled frame, a sleeping display) never fast-forward the choreography.
-        let dt = min(max(now - (lastTime ?? now), 0), 0.1)
+        let dt = locked ? 0 : min(max(now - (lastTime ?? now), 0), 0.1)
         lastTime = now
+        var presence = trigger.update(signals, now: wallClock)
+        let wasOut = loop.phase == .hidden
+        if idle != nil {
+            let fits = room.map { $0 >= scene.choreography.nearDistance } ?? false
+            presence = idle!.update(dt: dt, asleep: asleep, signal: presence, guestOut: wasOut, fits: fits,
+                                    reduceMotion: reduceMotion)
+        }
+        let rounds = loop.rounds
         let frame = loop.advance(dt: dt, presence: presence, catLooking: catLooking, attentionOnGuest: attentionOnGuest,
                                  bracedAtGuest: bracedAtGuest, room: room, reduceMotion: reduceMotion)
+        if loop.rounds > rounds { idle?.roundEnded() }
+        if !wasOut && loop.phase == .hidden { idle?.left() }
         guard frame.visible, let room else {
             lastDistance = nil
             return (nil, nil)

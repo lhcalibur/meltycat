@@ -1,0 +1,179 @@
+import CoreGraphics
+import Foundation
+
+// The idle trigger: a guest may come while the cat sleeps by real idle, no signal needed.
+func idleTests(_ choreography: Scene.Choreography) {
+    let rule = Scene.Idle(asleepSeconds: 10, chance: 0.5, rounds: 1...2, cooldownSeconds: 180...300)
+
+    // Scene: signal and idle are each optional, but one is required.
+    do {
+        func scene(_ trigger: String) -> Scene? {
+            let json = """
+            {"format":"meltycat-scene","formatVersion":1,"name":"Crab","version":"1","guest":{"look":"crab"},
+             "trigger":\(trigger),
+             "choreography":{"kind":"sneak","farDistance":180,"nearDistance":-11,"waitSeconds":[0.2,0.8],
+              "approachSpeed":12,"stepSeconds":[0.5,1.2],"pauseSeconds":[0.3,1.0],"dashChance":0.25,"dashSpeed":36,
+              "dashSeconds":[0.4,0.8],"peekEverySeconds":[3,8],"peekSeconds":[2,10],"stareSeconds":1.2,
+              "reactSeconds":0.1,"retreatSpeed":165,"settleSeconds":4.5,"resumeSeconds":2.0}}
+            """
+            return try? Scene.parse(Data(json.utf8))
+        }
+        let idle = "\"idle\":{\"asleepSeconds\":10,\"chance\":0.5,\"rounds\":[1,2],\"cooldownSeconds\":[180,300]}"
+        let signal = "\"signal\":{\"sources\":[\"claude-code\"],\"states\":[\"working\"]}"
+        let both = scene("{\(signal),\(idle),\"lingerSeconds\":4}")
+        check(both?.trigger.idle == rule && both?.trigger.sources == ["claude-code"], "idle: Scene reads both triggers")
+        let idleOnly = scene("{\(idle),\"lingerSeconds\":4}")
+        check(idleOnly?.trigger.idle == rule && idleOnly?.trigger.sources.isEmpty == true, "idle: idle alone is enough")
+        check(scene("{\(signal),\"lingerSeconds\":4}")?.trigger.idle == nil, "idle: signal alone has no idle")
+        check(scene("{\"lingerSeconds\":4}") == nil, "idle: a Scene needs at least one trigger")
+        check(scene("{\"idle\":{\"asleepSeconds\":10,\"chance\":1.5,\"rounds\":[1,2],\"cooldownSeconds\":[180,300]},"
+                    + "\"lingerSeconds\":4}") == nil, "idle: chance above 1 is refused")
+        check(scene("{\"idle\":{\"asleepSeconds\":10,\"chance\":0.5,\"rounds\":[0,2],\"cooldownSeconds\":[180,300]},"
+                    + "\"lingerSeconds\":4}") == nil, "idle: at least one round")
+    }
+
+    func trigger(_ rule: Scene.Idle, certain: Bool = false, seed: UInt64 = 5) -> IdleTrigger {
+        IdleTrigger(rule, firstVisitCertain: certain, random: SplitMix64(state: seed))
+    }
+    let dt = 1.0 / 60
+    func run(_ t: inout IdleTrigger, _ seconds: Double, asleep: Bool = true, signal: EncounterTrigger.Presence = .absent,
+             guestOut: Bool = true, fits: Bool = true, reduceMotion: Bool = false) -> EncounterTrigger.Presence {
+        var presence = EncounterTrigger.Presence.absent
+        for _ in 0..<Int((seconds * 60).rounded()) {
+            presence = t.update(dt: dt, asleep: asleep, signal: signal, guestOut: guestOut, fits: fits,
+                                reduceMotion: reduceMotion)
+        }
+        return presence
+    }
+    var sure = rule
+    sure.chance = 1
+    var never = rule
+    never.chance = 0
+
+    // Rolls only after 10 s of real sleep; waking restarts the count.
+    do {
+        var t = trigger(sure)
+        check(run(&t, 9.9) == .absent, "idle: no roll before 10 s asleep")
+        check(run(&t, 0.2, asleep: false) == .absent, "idle: awake")
+        check(run(&t, 9.9) == .absent, "idle: waking restarts the count")
+        check(run(&t, 0.2) == .present && rule.rounds.contains(t.roundsLeft), "idle: a hit after 10 s, \(t.roundsLeft)")
+    }
+
+    // A miss waits for the next sleep, and does not cool down.
+    do {
+        var t = trigger(never)
+        check(run(&t, 60) == .absent, "idle: a miss")
+        t.rule.chance = 1
+        check(run(&t, 60) == .absent, "idle: one roll per sleep")
+        _ = run(&t, 1, asleep: false)
+        check(run(&t, 10.1) == .present, "idle: the next sleep rolls again, with no cooldown")
+    }
+
+    // The first roll after switching on always hits, and only the first.
+    do {
+        var t = trigger(never, certain: true)
+        check(run(&t, 10.1) == .present, "idle: first visit is certain")
+        while t.roundsLeft > 0 { t.roundEnded() }
+        t.left()
+        _ = run(&t, 301, asleep: false)
+        check(run(&t, 10.1) == .absent, "idle: afterwards the chance applies")
+    }
+
+    // The certain visit waits, untouched, while it can't start.
+    do {
+        var t = trigger(never, certain: true)
+        check(run(&t, 20, fits: false) == .absent, "idle: no roll without room")
+        check(run(&t, 20, reduceMotion: true) == .absent, "idle: no roll with reduce motion")
+        check(run(&t, 20, signal: .present, guestOut: false) == .present, "idle: a signal visit passes through")
+        check(run(&t, 3, signal: .lingering, guestOut: false) == .lingering, "idle: lingering passes through")
+        check(run(&t, 1, guestOut: false) == .absent, "idle: no roll while the guest is still leaving")
+        check(t.roundsLeft == 0, "idle: nothing rolled meanwhile")
+        t.left()
+        check(run(&t, 179) == .absent, "idle: a signal visit's exit cools down too")
+        check(run(&t, 122) == .present, "idle: the certain visit after the cooldown")
+    }
+
+    // Rounds count down as the choreography finishes them; then the guest leaves and the cooldown starts.
+    do {
+        var t = trigger(sure, seed: 9)
+        _ = run(&t, 10.1)
+        let rounds = t.roundsLeft
+        for _ in 0..<rounds {
+            check(run(&t, 1, guestOut: false) == .present, "idle: present while rounds remain")
+            t.roundEnded()
+        }
+        check(run(&t, 1, guestOut: false) == .absent, "idle: absent once the rounds are done")
+        t.left()
+        check(run(&t, 179) == .absent, "idle: no roll in the cooldown, though the cat sleeps on")
+        check(run(&t, 122) == .present, "idle: still asleep after the cooldown, so it rolls at once")
+    }
+
+    // Natural waking ends the visit after the current round, for good.
+    do {
+        var t = trigger(sure)
+        while t.roundsLeft < 2 {
+            t = trigger(sure, seed: UInt64.random(in: 0...1000))
+            _ = run(&t, 10.1)
+        }
+        _ = run(&t, 0.1, asleep: false, guestOut: false)
+        check(t.roundsLeft == 1, "idle: waking leaves only the current round")
+        _ = run(&t, 20, guestOut: false)
+        check(t.roundsLeft == 1, "idle: falling asleep again doesn't bring rounds back")
+        t.roundEnded()
+        check(run(&t, 0.1, guestOut: false) == .absent, "idle: leaves after that round")
+    }
+
+    // A signal arriving mid-visit keeps the guest; when the rounds run out the signal holds it.
+    do {
+        var t = trigger(sure)
+        _ = run(&t, 10.1)
+        let rounds = t.roundsLeft
+        check(run(&t, 1, signal: .present, guestOut: false) == .present, "idle: signal during a visit")
+        for _ in 0..<rounds { t.roundEnded() }
+        check(run(&t, 1, signal: .present, guestOut: false) == .present, "idle: the signal carries on")
+        check(run(&t, 1, signal: .lingering, guestOut: false) == .lingering, "idle: then lingers")
+    }
+
+    // Reduce motion turned on mid-visit: a still guest finishes no rounds, so it goes.
+    do {
+        var t = trigger(sure)
+        _ = run(&t, 10.1)
+        check(run(&t, dt, guestOut: false, reduceMotion: true) == .absent && t.roundsLeft == 0,
+              "idle: reduce motion ends an idle visit")
+    }
+
+    // The choreography counts finished rounds: home, watched, and back to waiting.
+    do {
+        var c = choreography
+        c.dashChance = 0
+        var loop = GuestChoreography(c, random: SplitMix64(state: 3))
+        var ask: GuestChoreography.Ask?
+        var rounds: [Int] = []
+        for _ in 0..<(300 * 60) {
+            let attend: Bool
+            if case .attend? = ask { attend = true } else { attend = false }
+            ask = loop.advance(dt: dt, presence: .present, catLooking: ask != .doze, attentionOnGuest: attend,
+                               bracedAtGuest: attend, room: 400, reduceMotion: false).ask
+            if rounds.last != loop.rounds { rounds.append(loop.rounds) }
+        }
+        check(rounds.first == 0 && rounds.count >= 3 && rounds == Array(0..<rounds.count),
+              "idle: rounds count up one at a time, \(rounds)")
+    }
+
+    // The cat's real sleep, apart from any guest: only waking for real counts.
+    do {
+        var d = Driver(seed: 31)
+        _ = d.jiggle(1)
+        check(!d.animation.asleep, "asleep: awake after real input")
+        _ = d.still(6.2)
+        check(d.animation.asleep, "asleep: after 6 s idle")
+        _ = d.step(to: CGPoint(x: d.cursor.x + 1, y: d.cursor.y))
+        _ = d.still(0.5)
+        check(d.animation.asleep, "asleep: a nudge of the mouse doesn't wake it")
+        _ = d.jiggle(1)
+        check(!d.animation.asleep, "asleep: real movement wakes it")
+        d.animation.dozeForGuest(peekingAt: nil)
+        _ = d.still(1)
+        check(!d.animation.asleep, "asleep: a guest's doze is not real sleep")
+    }
+}
