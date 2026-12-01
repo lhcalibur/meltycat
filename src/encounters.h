@@ -85,6 +85,7 @@ private:
 };
 
 inline constexpr float crabWidth = 30.0f;
+inline constexpr float crabHeight = 18.0f;
 inline constexpr float entranceReach = 40.0f;
 
 struct GuestFrame {
@@ -95,6 +96,8 @@ struct GuestFrame {
     float opacity = 0;
     float blink = 0;
     std::optional<GuestRequest> request;
+    float bubbleAge = 0;
+    float bubblePop = 0;
 
     bool SameDrawing(const GuestFrame& other) const;
     Gdiplus::PointF Target() const;
@@ -118,6 +121,7 @@ private:
     void MoveTowards(float destination, float speed, float dt);
     std::optional<GuestRequest> Request() const;
     float Blink(bool canBlink, float elapsed);
+    void UpdateBreathBubble(bool watching, float elapsed);
 
     Phase phase_ = Phase::Hidden;
     bool stationary_ = false;
@@ -139,6 +143,9 @@ private:
     float gait_ = 0;
     float blinkIn_ = 0;
     float blinkRemaining_ = 0;
+    std::optional<float> bubbleWatchTime_;
+    float bubbleAge_ = 0;
+    float bubblePop_ = 0;
     std::mt19937 random_;
     std::mt19937 blinkRandom_;
 };

@@ -457,6 +457,32 @@ void CheckMovingTime(Scene scene, int& failures) {
     Check(doubled, "halving speed doubles active movement time for a fixed creep or dash", failures);
 }
 
+void CheckBreathBubble(Scene scene, int& failures) {
+    scene = TestScene(std::move(scene));
+    scene.approachSpeed = 0.01f;
+    scene.peek = {8.0f, 8.0f};
+    Choreography crab{42};
+    const auto tick = [&](bool looking, float elapsed = 0.25f) {
+        return crab.Advance(scene, Presence::Present, 200.0f, false, {looking, false, false}, elapsed);
+    };
+    GuestFrame frame;
+    for (int i = 0; i < 40 && frame.request != GuestRequest::Peek; ++i) frame = tick(false);
+    Check(frame.request == GuestRequest::Peek, "the breath bubble test reaches a scheduled peek", failures);
+
+    tick(true);
+    bool hiddenThroughFourSeconds = true;
+    for (int i = 0; i < 16; ++i) hiddenThroughFourSeconds &= tick(true).bubbleAge == 0;
+    const auto bubble = tick(true);
+    Check(hiddenThroughFourSeconds && bubble.bubbleAge == 0.25f && !frame.SameDrawing(bubble),
+          "a breath bubble draws only the time beyond a continuous four-second look", failures);
+
+    const auto burst = tick(false, 0.04f);
+    Check(burst.bubblePop > 0 && burst.bubbleAge == bubble.bubbleAge && !bubble.SameDrawing(burst),
+          "the first closed-eye frame starts the burst and freezes the bubble size", failures);
+    for (int i = 0; i < 3; ++i) frame = tick(false, 0.04f);
+    Check(frame.bubbleAge == 0 && frame.bubblePop == 0, "the burst clears after 0.16 seconds", failures);
+}
+
 void CheckDrawing(int& failures) {
     using namespace Gdiplus;
     GdiplusStartupInput input;
@@ -473,8 +499,8 @@ void CheckDrawing(int& failures) {
         Color shell;
         Color empty;
         const bool drawn = bitmap.GetPixel(39, 65, &shell) == Ok && bitmap.GetPixel(9, 65, &empty) == Ok;
-        Check(drawn && shell.GetValue() == Color(255, 0xE3, 0x57, 0x30).GetValue() && empty.GetA() == 0,
-              "GDI+ paints the placeholder at the requested gap inside a transparent footprint", failures);
+        Check(drawn && shell.GetValue() == Color(255, 0xD6, 0x81, 0x64).GetValue() && empty.GetA() == 0,
+              "GDI+ paints Terracotta Moon at the requested gap inside a transparent footprint", failures);
     }
     GdiplusShutdown(token);
 }
@@ -495,6 +521,7 @@ int main() {
             CheckGeometryAndCancellation(*scene, failures);
             CheckFixtureWithAnimation(*scene, failures);
             CheckMovingTime(*scene, failures);
+            CheckBreathBubble(*scene, failures);
             CheckDrawing(failures);
         }
         Check(ParseUtc(L"2026-11-28T23:00:00.0000001Z") > ParseUtc(L"2026-11-28T23:00:00Z") &&

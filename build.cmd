@@ -34,7 +34,7 @@ set "MELTYCAT_CXXFLAGS=/nologo /std:c++17 %MELTYCAT_COROUTINES% /O2 /MT /EHsc /W
 cl %MELTYCAT_CXXFLAGS% ^
    /Fo:build\ /Fe:build\meltycat.exe src\main.cpp src\cat.cpp src\animation.cpp src\tray_menu.cpp ^
    src\skin_spec.cpp src\skin_library.cpp src\skin_window.cpp src\poof.cpp src\updates.cpp ^
-   src\encounters.cpp src\crab_scene.cpp build\meltycat.res ^
+   src\encounters.cpp src\crab_scene.cpp src\crab_renderer.cpp build\meltycat.res ^
    /link /MACHINE:X64 /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:src\meltycat.manifest ^
    user32.lib gdi32.lib gdiplus.lib dwmapi.lib shell32.lib shcore.lib ole32.lib comdlg32.lib comctl32.lib advapi32.lib windowsapp.lib winhttp.lib wtsapi32.lib uuid.lib
 if errorlevel 1 goto failed
@@ -62,7 +62,7 @@ if /i "%~1"=="--test" (
     build\windows-encounters-core.exe
     if errorlevel 1 goto failed
     cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-encounters-step2.exe tests\windows-encounters-step2.cpp ^
-       build\encounters.obj build\crab_scene.obj build\animation.obj build\meltycat.res ^
+       build\encounters.obj build\crab_scene.obj build\crab_renderer.obj build\animation.obj build\meltycat.res ^
        /link /MACHINE:X64 /SUBSYSTEM:CONSOLE shell32.lib ole32.lib windowsapp.lib gdiplus.lib
     if errorlevel 1 goto failed
     build\windows-encounters-step2.exe
