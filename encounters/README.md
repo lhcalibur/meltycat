@@ -14,7 +14,7 @@ Connect your AI, and the crab also visits while it works on your request. Two se
 macOS, and Codex on Windows. For Claude Code on Windows or Codex on macOS, the guide shows your AI how to build one
 from these.
 
-1. Open the [installation guide](GUIDE.md).
+1. In the Encounters window, click **Copy Install Guide**. The guide is also [here](GUIDE.md).
 2. Give it to Claude Code or Codex and ask it to set things up. It shows you the change before making it.
 3. Send it any request in a new session. The window shows when MeltyCat last heard from it.
 
