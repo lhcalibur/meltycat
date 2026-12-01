@@ -36,6 +36,15 @@ There are a few more little details. We'll leave those for you to find!
 
 Nine built-in skins, 15 interface languages.
 
+## Encounters
+
+Turn on **Encounters…** in the menu, and a little crab sometimes sneaks over while your cat naps. Connect Claude
+Code or Codex, and it also visits while your AI works on your request.
+
+<p align="center"><img src="encounters/meltycat-encounters-en.png" width="720" alt="Encounters: a crab visits while your AI works or while the cat naps. It creeps closer, freezes when the cat peeks, and scurries home once spotted."></p>
+
+How it plays, and how to connect your AI: [Encounters](encounters/README.md).
+
 ## Make your own cat
 
 1. Open the menu, choose **Change Skin…**, then click **Copy AI Guide**.

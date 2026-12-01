@@ -1,5 +1,9 @@
 # Encounters
 
+<p align="center"><img src="meltycat-encounters-en.png" width="720" alt="Encounters: a crab visits while your AI works or while the cat naps. It creeps closer, freezes when the cat peeks, and scurries home once spotted."></p>
+
+<p align="center"><a href="meltycat-encounters-zh.png">中文版</a></p>
+
 While your cat sleeps, a crab sometimes sneaks over. It only moves while the cat's eyes are shut and freezes the
 moment the cat peeks. Once it is spotted right beside the cat, the cat springs up and the crab bolts home.
 

@@ -36,6 +36,14 @@
 
 自带九种皮肤，支持 15 种界面语言。
 
+## 际遇
+
+在菜单里打开「际遇…」，小猫睡着时，偶尔会有只小螃蟹悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。
+
+<p align="center"><img src="encounters/meltycat-encounters-zh.png" width="720" alt="际遇：AI 干活时或猫睡着时，螃蟹会来。它悄悄靠近，猫一睁眼就定住，被发现就溜回家。"></p>
+
+怎么玩、怎么接上你的 AI：[际遇](encounters/README.md)（英文）。
+
 ## 把你家的猫做成皮肤
 
 1. 打开菜单，选**换皮肤…**，点**复制 AI 指南**。
