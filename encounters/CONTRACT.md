@@ -213,8 +213,7 @@ Each file in `replays/idle/` drives the idle trigger (3.3) on its own, with its 
 
 ### 3.1 Fields
 
-`crab/crab.scene.json` is the reference. Unknown fields are ignored. v0.3 loads only the built-in Scene; users
-cannot import Scenes yet.
+The bundled v0.3 Scene is [`crab/crab.scene.json`](crab/crab.scene.json). Unknown fields are ignored.
 
 | Field | Value |
 | --- | --- |
@@ -223,10 +222,12 @@ cannot import Scenes yet.
 | `name` | Display name, at most 40 characters |
 | `version` | Scene version string |
 | `trigger` | When the guest is present (3.2) |
-| `guest.look` | A built-in look. v0.3 has `"crab"`, an original crab drawn natively on each platform |
-| `choreography` | What the guest does. `kind` names a choreography the builds implement; its Encounter's contract defines its fields. v0.3 has `"sneak"` (`crab/CONTRACT.md`) |
+| `guest.look` | Identifies a guest drawn natively on each platform. Its Encounter's contract describes the look. |
+| `choreography` | What the guest does. `kind` names a choreography the builds implement; its Encounter's contract defines its fields. |
 
 ### 3.2 Trigger
+
+Example with both trigger types:
 
 ```json
 "trigger": {
@@ -236,8 +237,8 @@ cannot import Scenes yet.
 }
 ```
 
-`signal` and `idle` are each optional; a Scene needs at least one. `chance` is 0–1. `rounds` are whole numbers, at
-least 1. Pairs are ranges, drawn uniformly each time.
+`signal` and `idle` are each optional; a Scene needs at least one. `lingerSeconds` is required with `signal`.
+`chance` is 0–1. `rounds` are whole numbers, at least 1. Pairs are ranges in ascending order, drawn uniformly each time.
 
 A valid snapshot **matches** when its `source` and `state` are listed. The **signal presence** is:
 
@@ -256,7 +257,8 @@ carries on the same visit.
 A guest may also come, with no signal at all, while the cat sleeps by real idle (`asleep`, 4.4).
 
 - **Roll.** Once `asleep` has held for `asleepSeconds` in a row, roll once: a hit, with `chance`, starts a visit of
-  a drawn number of `rounds`. One roll per sleep; after a miss, wait for the next sleep.
+  a drawn number of `rounds`. A miss uses up the opportunity for that sleep. A completed cooldown opens a new
+  opportunity as described below.
 - **Only when free.** A roll happens only while the signal presence is `absent`, no guest is on stage or leaving, a
   perch fits (5.1), reduce motion is off, and no cooldown runs. Otherwise it waits.
 - **Rounds.** Each round the choreography finishes uses one up. When `asleep` turns false, the visit ends after the current
@@ -336,11 +338,9 @@ What every guest shares, whatever its choreography.
 
 ### 5.1 Perch
 
-The guest stands on the cat's perch line, the top edge of the window (cat-local `y = 72`, the corner the cat lies
-on), to the left of the cat. Its distance is the horizontal gap from the guest's right edge to the left edge of the
-cat's box (cat-local `x = 0`). Each build extends its overlay to the left far enough to draw the guest; it reuses the
-cat's window and frame loop. The guest never stands past the left edge of the window it is on, or of the screen's
-work area.
+The perch line is the top edge of the window (cat-local `y = 72`, the corner the cat lies on). The choreography
+defines where to put its guest along that line and how much room it needs. Each build reuses the cat's overlay and
+frame loop. Along the perch line, the guest's footprint stays within the available window edge and screen work area.
 
 A perch **fits** when there is room for the closest position the choreography needs. While none fits (the cat is
 hidden, for example by a full-screen window, or the window is too narrow), the guest is hidden, nothing is asked of
@@ -388,13 +388,13 @@ Tools show as `Claude Code` (`claude-code`) and `Codex` (`codex`); any other sou
 `justNow` under a minute, else whole minutes. The time is this computer's, at the reader pass, kept in memory only.
 With the switch off, nothing reads the signal directory, the window open or not.
 
+The Encounter's contract gives `on`, `asleep` and `cameWith`. The window substitutes the tool name for `{tool}`
+in `cameWith`. The following strings are shared.
+
 | Key | English | 简体中文 |
 | --- | --- | --- |
 | `menuTitle` | Encounters… | 际遇… |
 | `off` | Off | 已关闭 |
-| `on` | On: the crab may come once the cat falls asleep | 已开启：小猫睡着后，螃蟹可能会来 |
-| `asleep` | The cat is asleep, and the crab is here | 小猫睡着了，螃蟹来了 |
-| `cameWith` | The crab came with {tool} | 螃蟹跟着 {tool} 来了 |
 | `notHeard` | No signal from Claude Code or Codex yet | 还没收到 Claude Code 或 Codex 的信号 |
 | `heard` | Last signal from {tool}: {when} | 上次收到 {tool} 的信号：{when} |
 | `justNow` | just now | 刚刚 |
@@ -404,7 +404,7 @@ Both builds carry the same translations for the app's other languages.
 
 ## 7. Out of scope for v0.3
 
-Paw reach, user Scene import or editing, one-shot events, a general timeline or state-machine language, scripts or
+Paw reach, one-shot events, a general timeline or state-machine language, scripts or
 third-party code in MeltyCat, automatic installers, skeletal animation, extra resident services or listening ports.
 A Scene never changes real-input state.
 

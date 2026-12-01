@@ -118,9 +118,16 @@ int RunReplay(const fs::path& file) {
     Scene scene;
     for (const auto& source : signal.GetNamedArray(L"sources")) scene.sources.emplace_back(source.GetString());
     for (const auto& state : signal.GetNamedArray(L"states")) {
-        scene.states.push_back(state.GetString() == L"waiting" ? WorkState::Waiting : WorkState::Working);
+        const auto value = state.GetString();
+        if (value == L"working") scene.states.push_back(WorkState::Working);
+        else if (value == L"waiting") scene.states.push_back(WorkState::Waiting);
+        else throw std::runtime_error("unknown state in replay trigger");
     }
-    scene.linger = std::chrono::duration<double>(config.GetNamedNumber(L"lingerSeconds"));
+    const auto linger = config.GetNamedNumber(L"lingerSeconds");
+    if (scene.sources.empty() || scene.states.empty() || !std::isfinite(linger) || linger < 0) {
+        throw std::runtime_error("invalid signal replay trigger");
+    }
+    scene.linger = std::chrono::duration<double>(linger);
     const ReplayDirectory directory;
     SignalReader reader(directory.Path());
     Trigger trigger;
@@ -479,10 +486,10 @@ int main() {
     int failures = 0;
     try {
         CheckReplays(L"encounters/replays", failures);
+        CheckConcurrentPublication(failures);
         const auto scene = LoadCrabScene();
         Check(scene.has_value(), "the executable resource contains a valid shared Crab Scene", failures);
         if (scene) {
-            CheckConcurrentPublication(failures);
             CheckPeeking(*scene, failures);
             CheckNearAndReturn(*scene, failures);
             CheckGeometryAndCancellation(*scene, failures);

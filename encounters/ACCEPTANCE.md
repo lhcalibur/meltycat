@@ -4,9 +4,9 @@ Both builds pass the same scenarios. Each gate is passed on each platform separa
 platform's PR: what was run, on which machine, and the result. Rhythm must match between platforms; pixels need not.
 
 These are the platform's scenarios. Each Encounter's own are in its folder, numbered in the same sequence; the
-entries below that point there keep their numbers. "Fixture" means the built-in Scene, `crab/crab.scene.json`,
-unchanged unless a scenario says otherwise. "Signal-only" means the fixture without `trigger.idle`, so that only
-signals bring the guest. Section numbers refer to `CONTRACT.md`.
+entries below that point there keep their numbers. Shared replay tests supply their own trigger configuration.
+Desktop scenarios that need a guest use a built-in test Scene. For v0.3 use the [Crab Scene](crab/crab.scene.json).
+"Signal-only" means that test Scene without `trigger.idle`. Section numbers refer to `CONTRACT.md`.
 
 ## Gate 1: core refactor, Encounters off
 
@@ -48,17 +48,9 @@ signals bring the guest. Section numbers refer to `CONTRACT.md`.
 
 16. **Data-only tuning** → [`crab/ACCEPTANCE.md`](crab/ACCEPTANCE.md#gate-3)
 17. **Idle replays.** A unit test feeds every file in `replays/idle/` to the idle trigger and checks each `expect`.
-18. **An idle visit.** Turn the switch on in the window, close the window, and leave the computer alone: about 16 s
-    later (6 s to fall asleep, 10 s asleep) the guest comes, plays one or two rounds and leaves. Wake the cat with
-    real input during a visit: the guest finishes the round under way and leaves. A nudge of the mouse or a single
-    key doesn't count.
-19. **Hand-overs.** Write a `working` snapshot during an idle visit: the guest carries on without re-entering, and
-    stays once its rounds are used up. Remove it: the guest lingers and leaves, and with the cat still asleep it
-    doesn't come back before the cooldown ends. A signal arriving as the last round ends, one returning while
-    lingering, and one returning while the guest leaves each carry on a single visit.
-20. **The first visit.** Turn the switch off and on: the next time the cat has slept `asleepSeconds` the guest comes
-    for sure, also if a signal, a cooldown or a missing perch held it back first. Restart the app with the switch
-    on: the usual chance.
+18. **An idle visit** → [`crab/ACCEPTANCE.md`](crab/ACCEPTANCE.md#gate-3)
+19. **Hand-overs** → [`crab/ACCEPTANCE.md`](crab/ACCEPTANCE.md#gate-3)
+20. **The first visit** → [`crab/ACCEPTANCE.md`](crab/ACCEPTANCE.md#gate-3)
 21. **Window and pauses.** The status lines of section 6: off, on with nothing heard, an idle visit, a signal visit
     for each tool, minutes since the last signal. With the switch off and the window open, nothing lists the signal
     directory. Reduce motion: no idle visits. Session lock with the screen still lit, and screen sleep: no rolls,

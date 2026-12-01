@@ -2,9 +2,12 @@
 
 Both builds pass these alongside [`../ACCEPTANCE.md`](../ACCEPTANCE.md), recorded the same way. Numbers continue the
 root's sequence, so earlier references hold. "Fixture" means `crab.scene.json` unchanged unless a scenario says
-otherwise. Section numbers refer to this folder's `CONTRACT.md`.
+otherwise. "Signal-only" means the fixture without `trigger.idle`. Section numbers refer to this folder's
+`CONTRACT.md`.
 
 ## Gate 2
+
+Use the signal-only fixture for scenarios 6–14.
 
 6. **The game.** With one hand-written `working` snapshot, watch three rounds: the crab appears at home and holds
    still; the cat dozes off with every paw out; once its eyes have stayed shut for `resumeSeconds` the crab creeps
@@ -36,3 +39,15 @@ otherwise. Section numbers refer to this folder's `CONTRACT.md`.
     beside it. Then change only the peek, pause and dash values to make a timid crab (long hesitations, no dashes) and
     a bold one (short hesitations, frequent dashes). Both platforms show the same rhythm from the same file. Needing
     to touch Swift or C++ timing to get there means the boundary is wrong.
+
+18. **An idle visit.** Turn the switch on, close the window, and leave the computer alone. With a fitting perch and
+    no active signal, the crab comes after 10 s of natural sleep and plays one or two rounds. From a freshly awake
+    cat this takes about 16 s after the last activity. Wake it with real input during a visit: the crab finishes the
+    current round and leaves. A nudge of the mouse or a single key doesn't count when the cat stays naturally asleep.
+19. **Hand-overs.** Write a `working` snapshot during an idle visit. The crab carries on without re-entering and stays
+    once its rounds are used up. Remove the snapshot: the crab lingers and leaves. It stays out until the cooldown
+    ends even if the cat is still asleep. Check a signal arriving as the last idle round ends, one returning while
+    lingering, and one returning while the crab is leaving. Each carries on the same visit.
+20. **The first visit.** Turn the switch off and on. The first eligible idle roll brings the crab for sure, including
+    when a signal, a cooldown or a missing perch holds it back first. Restart with the switch on: the usual chance
+    applies.

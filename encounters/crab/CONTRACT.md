@@ -45,16 +45,18 @@ uniformly each time it is used.
 | `settleSeconds` | 4.5 | How long the braced cat watches the guest at home |
 | `resumeSeconds` | 2.0 | How long the cat's eyes must stay shut, or its attention back, before the guest acts |
 
-Fixed for every Scene in v0.3: walking in or out goes at `2 × approachSpeed`; a new guest holds still 1 s after it
+Fixed for Sneak: walking in or out goes at `2 × approachSpeed`; a new guest holds still 1 s after it
 appears; the run home reaches full speed within 0.12 s and brakes evenly over its last 40 units, never slower than
 3, to stop right at home; after the watch at home the cat spends 0.8 s at level 1 and 1 s at level 0 before it
 dozes.
 
 ### 2.1 Geometry
 
-Distances are measured as in root 5.1. The crab's footprint is 30 × 18 cat units, so `nearDistance` is at least
-−30. Home is at `farDistance`; when there is less room, home moves in. The perch fits (root 5.1) when `nearDistance`
-fits. Home is placed only once the perch is known.
+The crab stands on the perch line (root 5.1), to the cat's left. Distance is the signed horizontal gap from the
+crab's right edge to the left edge of the cat's box (cat-local `x = 0`). The overlay extends left to draw it within
+the available room. Its footprint is 30 × 18 cat units, so `nearDistance` is at least −30. Home is at `farDistance`;
+when there is less room, home moves in. The perch fits (root 5.1) when `nearDistance` fits. Home is placed only once
+the perch is known.
 
 ### 2.2 At ease
 
@@ -69,7 +71,7 @@ Movement advances with elapsed time, so the rhythm is the same at any frame rate
 
 | Phase | Asks | What happens |
 | --- | --- | --- |
-| **Enter** | `doze` | The guest appears at home (5.1); one called back while leaving walks back home at `2 × approachSpeed` while at ease |
+| **Enter** | `doze` | The guest appears at home (2.1); one called back while leaving walks back home at `2 × approachSpeed` while at ease |
 | **Wait** | `doze` | Once at ease, waits a drawn `waitSeconds` |
 | **Sneak** | `doze`, `peek` | Steps and hesitations: each step is a dash with `dashChance`, else a careful step; a pause follows each. While at ease, `peekEverySeconds` counts down to a peek of `peekSeconds`, asked as `peek`. A peek once begun runs its `peekSeconds` on every active frame: neither its own open eyes nor the player taking the cat pause it. The guest moves only while at ease and not peeking, so a peek freezes it mid-step or mid-dash |
 | **Near** | `attend(1)`, then `attend(2)` | At `nearDistance`: `attend(1)` while `stareSeconds` count down (only while the request has the cat), then `attend(2)`. Once `bracedAtGuest` has been seen and has held for `reactSeconds`, go on; with `reactSeconds` 0 the guest still waits for the brace. No timeout |
@@ -77,7 +79,8 @@ Movement advances with elapsed time, so the rhythm is the same at any frame rate
 | **Watch** | `attend(2)`, `attend(1)`, `attend(0)` | At home, the guest holds still: `settleSeconds` braced, 0.8 s at level 1, 1 s at level 0 |
 | back to **Wait** | `doze` | The cat dozes off; the guest waits until at ease again |
 
-A **round** ends each time the loop goes from Watch back to Wait. This is the round of root 3.3.
+A **round** ends when Watch completes, before the next Wait (root 3.3). If the last idle round finishes and the
+signal is absent, the crab begins its departure and releases the cat at that boundary.
 
 ### 2.4 Interruptions
 
@@ -101,18 +104,23 @@ The Terracotta Moon crab of the reference images in this folder. It blinks every
 only while at ease: never while the cat is looking at it, nor in the `resumeSeconds` after. Its legs step with the
 distance it travels, so they are still whenever it is.
 
-**Held breath.** In Sneak, a `peek` starts a watch. Once `catLooking` has held for 4.0 s in a row, the crab holds
-its breath: a bubble shows and grows. When `catLooking` turns false the bubble pops over 0.16 s, frozen at its
-size. Leaving Sneak clears it at once. The bubble is drawing only; it changes nothing in the loop.
+**Held breath.** In Sneak, a `peek` starts a watch. After more than 4.0 s of continuous `catLooking`, a bubble appears
+and grows using the time beyond the threshold. Closing the eyes before then resets the watch. When `catLooking`
+turns false after a bubble appears, its size freezes and it pops over 0.16 s. Leaving Sneak clears it at once.
+The bubble affects drawing only.
 
 ## 4. Window text
 
-The row of root section 6. Both builds carry the same translations for the app's other languages.
+The row and the Crab-specific status text for root section 6. Both builds carry the same translations for the app's
+other languages.
 
 | Key | English | 简体中文 |
 | --- | --- | --- |
 | `name` | Crab | 螃蟹 |
 | `description` | A crab sometimes sneaks over while your cat sleeps. Connect Claude Code or Codex and it may also visit while you work with them. | 小猫睡着时，螃蟹偶尔会悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。 |
+| `on` | On: the crab may come once the cat falls asleep | 已开启：小猫睡着后，螃蟹可能会来 |
+| `asleep` | The cat is asleep, and the crab is here | 小猫睡着了，螃蟹来了 |
+| `cameWith` | The crab came with {tool} | 螃蟹跟着 {tool} 来了 |
 
 ## 5. Open items
 
