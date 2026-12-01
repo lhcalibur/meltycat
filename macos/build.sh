@@ -36,6 +36,7 @@ cp "$ROOT/../skins/AI-GUIDE.md" "$RES_DIR/AI-GUIDE.md"
 # The built-in Crab Scene is the shared fixture in the repository's encounters folder.
 mkdir -p "$RES_DIR/encounters"
 cp "$ROOT/../encounters/crab/crab.scene.json" "$RES_DIR/encounters/"
+cp "$ROOT/../encounters/GUIDE.md" "$RES_DIR/encounters/"
 
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
     cp "$ROOT/Resources/AppIcon.icns" "$RES_DIR/AppIcon.icns"

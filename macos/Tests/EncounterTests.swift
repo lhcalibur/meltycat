@@ -41,6 +41,9 @@ func encounterTests(_ encounters: URL) {
     idleTests(scene.choreography)
     encounterStatusTests()
     check(scene.trigger.idle != nil, "encounters: the fixture has an idle trigger")
+    check(EncounterRuntime.guide(in: encounters) == (try? String(contentsOf: encounters.appendingPathComponent("GUIDE.md"))),
+          "encounters: the install guide is read unchanged")
+    check(EncounterRuntime.guide(in: encounters.appendingPathComponent("crab")) == nil, "encounters: no guide, nothing to copy")
     idleReplayTests(encounters.appendingPathComponent("replays/idle"))
     encounterStatusLineTests()
 }

@@ -37,7 +37,9 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
     private let summary = NSTextField(wrappingLabelWithString: "")
     private let toggle = NSSwitch()
     private let status = NSTextField(wrappingLabelWithString: "")
+    private let copyGuide = NSButton(title: "", target: nil, action: nil)
     private var refresh: Timer?
+    private var restoreTitle: Timer?
 
     override init() {
         let content = NSView(frame: NSRect(x: 0, y: 0, width: 460, height: 210))
@@ -53,6 +55,8 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
         status.isSelectable = true
         toggle.target = self
         toggle.action = #selector(switched)
+        copyGuide.target = self
+        copyGuide.action = #selector(copyInstallGuide)
 
         let heading = NSStackView(views: [name, NSView(), toggle])
         heading.distribution = .fill
@@ -63,7 +67,7 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
         let top = NSStackView(views: [preview, words])
         top.alignment = .top
         top.spacing = 14
-        let stack = NSStackView(views: [top, status])
+        let stack = NSStackView(views: [top, status, copyGuide])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 16
@@ -86,6 +90,7 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
         window.title = text.menuTitle.trimmingCharacters(in: CharacterSet(charactersIn: "…."))
         name.stringValue = text.name
         summary.stringValue = text.description
+        copyGuide.title = text.copyGuide
         update()
         window.layoutIfNeeded()
         window.setContentSize(window.contentView?.fittingSize ?? window.frame.size)
@@ -110,6 +115,18 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         refresh?.invalidate()
         refresh = nil
+    }
+
+    @objc private func copyInstallGuide() {
+        guard let encounters = Bundle.main.resourceURL?.appendingPathComponent("encounters"),
+              let guide = EncounterRuntime.guide(in: encounters) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(guide, forType: .string)
+        copyGuide.title = Settings.language.encountersText.copied
+        restoreTitle?.invalidate()
+        restoreTitle = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
+            self?.copyGuide.title = Settings.language.encountersText.copyGuide
+        }
     }
 
     @objc private func switched() {
