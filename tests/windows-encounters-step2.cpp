@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <stdexcept>
 #include <thread>
 
@@ -105,11 +106,15 @@ std::wstring_view PresenceName(Presence presence) {
     return {};
 }
 
-int RunReplay(const fs::path& file) {
+JsonObject ReadReplay(const fs::path& file) {
     std::ifstream stream(file, std::ios::binary);
     if (!stream) throw std::runtime_error("could not open shared replay");
     const std::string data(std::istreambuf_iterator<char>{stream}, {});
-    const auto replay = JsonObject::Parse(winrt::to_hstring(data));
+    return JsonObject::Parse(winrt::to_hstring(data));
+}
+
+int RunReplay(const fs::path& file) {
+    const auto replay = ReadReplay(file);
     const auto start = ParseUtc(replay.GetNamedString(L"start"));
     if (!start || replay.GetNamedString(L"format") != L"meltycat-signal-replay" ||
         replay.GetNamedNumber(L"formatVersion") != 1) throw std::runtime_error("invalid shared replay header");
@@ -167,14 +172,120 @@ int RunReplay(const fs::path& file) {
     return assertions;
 }
 
-void CheckReplays(const fs::path& source, int& failures) {
+struct IdleReplayInputs {
+    bool asleep = false;
+    Presence signal = Presence::Absent;
+    bool fits = true;
+    bool reduceMotion = false;
+    bool paused = false;
+
+    void Set(const JsonObject& change) {
+        asleep = change.GetNamedBoolean(L"asleep", asleep);
+        fits = change.GetNamedBoolean(L"fits", fits);
+        reduceMotion = change.GetNamedBoolean(L"reduceMotion", reduceMotion);
+        paused = change.GetNamedBoolean(L"paused", paused);
+        if (const auto value = change.TryLookup(L"signal")) {
+            const auto name = value.GetString();
+            if (name == L"absent") signal = Presence::Absent;
+            else if (name == L"present") signal = Presence::Present;
+            else if (name == L"lingering") signal = Presence::Lingering;
+            else throw std::runtime_error("invalid idle replay signal presence");
+        }
+    }
+};
+
+int RunIdleReplay(const fs::path& file) {
+    const auto replay = ReadReplay(file);
+    if (replay.GetNamedString(L"format") != L"meltycat-idle-replay" || replay.GetNamedNumber(L"formatVersion") != 1) {
+        throw std::runtime_error("invalid idle replay header");
+    }
+    const auto rules = ParseIdleRules(winrt::to_string(replay.GetNamedObject(L"trigger").GetNamedObject(L"idle").Stringify()));
+    if (!rules) throw std::runtime_error("invalid idle replay trigger");
+    const auto rolls = replay.GetNamedArray(L"rolls");
+    const auto cooldowns = replay.GetNamedArray(L"cooldowns");
+    uint32_t rollIndex = 0, cooldownIndex = 0;
+    IdleReplayInputs inputs;
+    IdleTrigger idle;
+    idle.ResetVisit(replay.GetNamedBoolean(L"firstVisitCertain"));
+
+    std::vector<std::pair<int, JsonObject>> steps;
+    for (const auto& value : replay.GetNamedArray(L"steps")) {
+        auto step = value.GetObject();
+        const auto time = step.GetNamedNumber(L"at") * 10;
+        const auto tick = std::round(time);
+        if (!(tick >= 0 && tick < std::numeric_limits<int>::max()) || std::abs(tick - time) > 1e-6 ||
+            (!steps.empty() && tick < steps.back().first)) {
+            throw std::runtime_error("idle replay steps must be ordered on 0.1 s boundaries");
+        }
+        steps.emplace_back(static_cast<int>(tick), std::move(step));
+    }
+    if (steps.empty()) throw std::runtime_error("empty idle replay");
+
+    auto next = steps.begin();
+    auto presence = Presence::Absent;
+    bool guestOut = true;
+    int assertions = 0;
+    for (int tick = 0; tick <= steps.back().first; ++tick) {
+        const auto first = next;
+        for (; next != steps.end() && next->first == tick; ++next) {
+            const auto& step = next->second;
+            if (const auto set = step.TryLookup(L"set")) inputs.Set(set.GetObject());
+            if (const auto event = step.TryLookup(L"event")) {
+                const auto name = event.GetString();
+                if (name == L"roundEnded") {
+                    idle.RoundEnded();
+                } else if (name == L"left") {
+                    if (cooldownIndex == cooldowns.Size()) throw std::runtime_error("idle replay exhausted cooldowns");
+                    const auto cooldown = cooldowns.GetNumberAt(cooldownIndex++);
+                    if (!(cooldown >= rules->cooldown.minimum && cooldown <= rules->cooldown.maximum)) {
+                        throw std::runtime_error("idle replay cooldown is outside its range");
+                    }
+                    idle.Left(cooldown);
+                    guestOut = true;
+                } else {
+                    throw std::runtime_error("unknown idle replay event");
+                }
+            }
+        }
+        if (!inputs.paused) {
+            idle.Observe(tick == 0 ? 0.0 : 0.1, inputs.asleep, guestOut, inputs.reduceMotion);
+            if (idle.Ready(*rules, inputs.signal, guestOut, inputs.fits, inputs.reduceMotion)) {
+                if (rollIndex == rolls.Size()) throw std::runtime_error("idle replay exhausted rolls");
+                const auto roll = rolls.GetObjectAt(rollIndex++);
+                const bool hit = roll.GetNamedBoolean(L"hit") || idle.Certain();
+                const double rounds = hit ? roll.GetNamedNumber(L"rounds") : 0;
+                if (hit && (!(rounds >= rules->minimumRounds && rounds <= rules->maximumRounds) ||
+                            std::floor(rounds) != rounds)) {
+                    throw std::runtime_error("idle replay roll is outside its round range");
+                }
+                idle.Roll(static_cast<int>(rounds));
+            }
+            presence = idle.Visiting() ? Presence::Present : inputs.signal;
+            if (presence != Presence::Absent) guestOut = false;
+        }
+        for (auto check = first; check != next; ++check) {
+            if (const auto expected = check->second.TryLookup(L"expect")) {
+                ++assertions;
+                const auto result = expected.GetObject();
+                if (result.GetNamedString(L"guest") != PresenceName(presence) ||
+                    result.GetNamedNumber(L"roundsLeft", idle.RoundsLeft()) != idle.RoundsLeft()) {
+                    throw std::runtime_error("idle replay comparison failed at tick " + std::to_string(tick));
+                }
+            }
+        }
+    }
+    return assertions;
+}
+
+
+void CheckReplays(const fs::path& source, int (*run)(const fs::path&), std::string_view label, int& failures) {
     int count = 0;
     int assertions = 0;
     for (const auto& entry : fs::directory_iterator(source)) {
         if (entry.path().extension() != L".json") continue;
         ++count;
         try {
-            const int passed = RunReplay(entry.path());
+            const int passed = run(entry.path());
             assertions += passed;
             std::cout << "PASS " << entry.path().filename().string() << " (" << passed << " assertions)\n";
         } catch (const std::exception& error) {
@@ -182,8 +293,8 @@ void CheckReplays(const fs::path& source, int& failures) {
             std::cerr << "FAIL " << entry.path().filename().string() << ": " << error.what() << '\n';
         }
     }
-    Check(count > 0 && assertions > 0, "the native reader ran the shared replay directory", failures);
-    std::cout << "Shared replay coverage: " << count << " files, " << assertions << " passing assertions\n";
+    Check(count > 0 && assertions > 0, label, failures);
+    std::cout << label << " coverage: " << count << " files, " << assertions << " passing assertions\n";
 }
 
 void CheckConcurrentPublication(int& failures) {
@@ -483,6 +594,85 @@ void CheckBreathBubble(Scene scene, int& failures) {
     Check(frame.bubbleAge == 0 && frame.bubblePop == 0, "the burst clears after 0.16 seconds", failures);
 }
 
+void CheckIdleRules(int& failures) {
+    const IdleRules rules{10, 0.5, 1, 2, {180, 300}};
+    IdleTrigger idle;
+    const auto ready = [&](Presence signal = Presence::Absent, bool guestOut = true,
+                           bool fits = true, bool reduceMotion = false) {
+        return idle.Ready(rules, signal, guestOut, fits, reduceMotion);
+    };
+    idle.Observe(0, true, true, false);
+    idle.Observe(9, true, true, false);
+    Check(!ready() && !idle.Certain(), "an enabled startup waits for ten seconds and uses normal odds", failures);
+    idle.Observe(1, true, true, false);
+    idle.ResetVisit(true);
+    Check(idle.Certain() && !ready(Presence::Present) && !ready(Presence::Lingering) &&
+          !ready(Presence::Absent, false) && !ready(Presence::Absent, true, false) &&
+          !ready(Presence::Absent, true, true, true) && ready(),
+          "a switch-on respects prior sleep and keeps its guarantee while a visit cannot start", failures);
+    idle.Roll(2);
+    idle.Observe(1, false, false, false);
+    idle.Observe(0, true, false, false);
+    Check(!idle.Certain() && idle.LastRound(), "natural wake keeps only the current idle round after falling asleep again", failures);
+    idle.RoundEnded();
+    idle.Left(180);
+    idle.Observe(179, true, true, false);
+    idle.Observe(0, true, true, false);
+    Check(!idle.Visiting() && !ready(), "a departure starts cooldown and a paused frame does not spend it", failures);
+    idle.Observe(1, true, true, false);
+    Check(ready(), "cooldown permits one new roll in the same sleep", failures);
+    idle.Roll(0);
+    idle.Observe(600, true, true, false);
+    Check(!ready(), "a miss waits for the next natural sleep without starting cooldown", failures);
+    idle.Observe(1, false, true, false);
+    idle.Observe(1, true, true, false);
+    idle.Observe(9, true, true, false);
+    Check(!ready(), "the frame that first observes sleep does not count preceding awake time", failures);
+    idle.Observe(1, true, true, false);
+    Check(ready(), "the next sleep becomes eligible after another ten seconds", failures);
+}
+
+void CheckIdleScene(int& failures) {
+    std::ifstream stream(L"encounters/crab/crab.scene.json", std::ios::binary);
+    const std::string data(std::istreambuf_iterator<char>{stream}, {});
+    auto json = JsonObject::Parse(winrt::to_hstring(data));
+    auto trigger = json.GetNamedObject(L"trigger");
+    const auto idle = JsonObject::Parse(LR"({"asleepSeconds":10,"chance":0.5,"rounds":[1,2],"cooldownSeconds":[180,300]})");
+    trigger.Insert(L"idle", idle);
+    const auto parse = [&] { return ParseScene(winrt::to_string(json.Stringify())); };
+    const auto mixed = parse();
+    Check(mixed && !mixed->sources.empty() && mixed->idle && mixed->idle->maximumRounds == 2,
+          "a Scene can combine signal and idle", failures);
+    trigger.Remove(L"signal");
+    trigger.Remove(L"lingerSeconds");
+    const auto idleOnly = parse();
+    Check(idleOnly && idleOnly->sources.empty() && idleOnly->idle,
+          "an idle-only Scene has no signal-reader configuration", failures);
+    idle.Insert(L"rounds", JsonArray::Parse(L"[1,1.5]"));
+    Check(!parse(), "the idle round range must contain integers", failures);
+    trigger.Remove(L"idle");
+    Check(!parse(), "a Scene with neither trigger is rejected", failures);
+}
+
+void CheckIdleDeparture(Scene scene, int& failures) {
+    scene = TestScene(std::move(scene));
+    for (const bool finish : {false, true}) {
+        Choreography crab{42};
+        GuestFrame frame;
+        for (int i = 0; i < 3000 && !crab.RoundEnded(); ++i) {
+            frame = crab.Advance(scene, Presence::Present, 200.0f, false, {false, true, true}, 0.01f, finish);
+        }
+        Check(crab.RoundEnded() && frame.visible && (finish ? !frame.request : frame.request == GuestRequest::Doze),
+              finish ? "the final idle round releases the cat before the next Wait" :
+                       "a signal takeover keeps the choreography going at the round boundary", failures);
+        if (!finish) continue;
+        for (int i = 0; i < 300 && !crab.Hidden(); ++i) {
+            crab.Advance(scene, Presence::Absent, 200.0f, false, {}, 0.01f);
+        }
+        Check(crab.Hidden(), "the idle visit reaches hidden after the normal departure", failures);
+    }
+}
+
 void CheckDrawing(int& failures) {
     using namespace Gdiplus;
     GdiplusStartupInput input;
@@ -511,7 +701,8 @@ int main() {
     winrt::init_apartment(winrt::apartment_type::single_threaded);
     int failures = 0;
     try {
-        CheckReplays(L"encounters/replays", failures);
+        CheckReplays(L"encounters/replays", RunReplay, "Shared signal replay", failures);
+        CheckReplays(L"encounters/replays/idle", RunIdleReplay, "Shared idle replay", failures);
         CheckConcurrentPublication(failures);
         const auto scene = LoadCrabScene();
         Check(scene.has_value(), "the executable resource contains a valid shared Crab Scene", failures);
@@ -522,6 +713,9 @@ int main() {
             CheckFixtureWithAnimation(*scene, failures);
             CheckMovingTime(*scene, failures);
             CheckBreathBubble(*scene, failures);
+            CheckIdleRules(failures);
+            CheckIdleScene(failures);
+            CheckIdleDeparture(*scene, failures);
             CheckDrawing(failures);
         }
         Check(ParseUtc(L"2026-11-28T23:00:00.0000001Z") > ParseUtc(L"2026-11-28T23:00:00Z") &&

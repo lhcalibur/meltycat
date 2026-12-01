@@ -1,6 +1,7 @@
 #include "skin_resources.h"
 #include "meltycat-version.h"
 #include <winver.h>
+#include <winuser.h>
 
 ID_APP_ICON ICON "assets\\meltycat.ico"
 
@@ -15,6 +16,19 @@ ID_SKIN_CLASSIC_TUXEDO RCDATA "skins\\classic-tuxedo.meltycat"
 ID_SKIN_TUXEDO RCDATA "skins\\tuxedo.meltycat"
 ID_SKIN_GUIDE RCDATA "skins\\AI-GUIDE.md"
 ID_CRAB_SCENE RCDATA "encounters\\crab\\crab.scene.json"
+
+ID_ENCOUNTERS_DIALOG DIALOGEX 0, 0, 308, 106
+STYLE DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Encounters"
+FONT 9, "Segoe UI"
+BEGIN
+    CONTROL "", ID_ENCOUNTERS_ICON, "Static", SS_OWNERDRAW, 11, 11, 52, 34
+    LTEXT "", ID_ENCOUNTERS_GUEST, 74, 11, 104, 13
+    CONTROL "", ID_ENCOUNTERS_ENABLED, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 192, 9, 105, 15
+    LTEXT "", ID_ENCOUNTERS_DESCRIPTION, 74, 27, 223, 37
+    LTEXT "", ID_ENCOUNTERS_STATUS, 11, 71, 286, 12
+    LTEXT "", ID_ENCOUNTERS_SIGNAL_STATUS, 11, 87, 286, 12
+END
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION MELTYCAT_VERSION_PARTS

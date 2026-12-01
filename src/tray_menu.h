@@ -38,9 +38,24 @@ struct UpdateText {
     std::wstring Newer(std::wstring_view version, std::wstring_view current) const;
 };
 
+struct EncountersText {
+    const wchar_t* title;
+    const wchar_t* enable;
+    const wchar_t* guest;
+    const wchar_t* description;
+    const wchar_t* off;
+    const wchar_t* on;
+    const wchar_t* idleGuest;
+    const wchar_t* signalGuest;
+    const wchar_t* noSignal;
+    const wchar_t* lastSignal;
+    const wchar_t* justNow;
+    const wchar_t* minutesAgo;
+};
+
 class TrayMenu {
 public:
-    enum class Action { None, SkinChanged, ChangeSkin, EncountersChanged, CheckForUpdates, Exit };
+    enum class Action { None, SkinChanged, ChangeSkin, OpenEncounters, CheckForUpdates, Exit };
 
     explicit TrayMenu(const SkinLibrary& library);
 
@@ -50,6 +65,8 @@ public:
     bool EncountersEnabled() const { return encountersEnabled_; }
     const SkinText& Text() const;
     const UpdateText& UpdateLabels() const;
+    const EncountersText& EncountersLabels() const;
+    void SetEncountersEnabled(bool enabled);
     bool AutoCheckUpdates() const { return autoCheckUpdates_; }
     std::optional<std::chrono::seconds> LastUpdateCheck() const { return lastUpdateCheck_; }
     void SetAutoCheckUpdates(bool enabled);

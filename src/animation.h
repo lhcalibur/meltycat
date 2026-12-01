@@ -23,6 +23,7 @@ public:
     bool CatLooking() const { return catLooking_; }
     bool AttentionOnGuest() const { return attentionOnGuest_; }
     bool BracedAtGuest() const { return bracedAtGuest_; }
+    bool AsleepFromInput() const { return !lastActivity_; }
 
 private:
     enum class HuntStage { Ordinary, LevelOne, LevelTwo, LevelThree };
