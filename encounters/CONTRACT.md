@@ -213,7 +213,8 @@ Each file in `replays/idle/` drives the idle trigger (3.3) on its own, with its 
 
 ### 3.1 Fields
 
-The bundled v0.3 Scene is [`crab/crab.scene.json`](crab/crab.scene.json). Unknown fields are ignored.
+The bundled v0.3 Scene is [`crab/crab.scene.json`](crab/crab.scene.json). Unknown fields are ignored. v0.3 loads
+only the bundled Scene.
 
 | Field | Value |
 | --- | --- |
@@ -404,7 +405,7 @@ Both builds carry the same translations for the app's other languages.
 
 ## 7. Out of scope for v0.3
 
-Paw reach, one-shot events, a general timeline or state-machine language, scripts or
+Paw reach, user Scene import or editing, one-shot events, a general timeline or state-machine language, scripts or
 third-party code in MeltyCat, automatic installers, skeletal animation, extra resident services or listening ports.
 A Scene never changes real-input state.
 
