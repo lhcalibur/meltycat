@@ -205,6 +205,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let changeSkin = menu.addItem(withTitle: language.skinText.changeSkin, action: #selector(openSkinWindow), keyEquivalent: "")
         changeSkin.target = self
         menu.addItem(.separator())
+        menu.addItem(withTitle: language.encountersText.menuTitle, action: #selector(openEncountersWindow),
+                     keyEquivalent: "").target = self
+        menu.addItem(.separator())
         let languages = NSMenu()
         for choice in Language.all {
             let item = languages.addItem(withTitle: choice.name, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
@@ -221,8 +224,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.state = mode == Settings.poof ? .on : .off
         }
         menu.addItem(withTitle: language.poofText.title, action: nil, keyEquivalent: "").submenu = poofMenu
-        menu.addItem(withTitle: language.encountersText.menuTitle, action: #selector(openEncountersWindow),
-                     keyEquivalent: "").target = self
         menu.addItem(.separator())
         // One item: it names a newer release once one is known, and the automatic toggle lives in its alert.
         let updates = language.updateText

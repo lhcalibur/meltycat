@@ -209,8 +209,8 @@ func encounterStatusLineTests() {
         EncounterRuntime.statusLines(text, enabled: enabled, visit: visit, heard: heard, now: 1000)
     }
     check(lines(false, .none, nil) == ["Off"], "status line: off says only off")
-    check(lines(true, .none, nil) == ["On", "No signal from Claude Code or Codex yet"], "status line: on, nothing heard")
-    check(lines(true, .asleep, nil)[0] == "The crab is here: the cat is asleep", "status line: came because the cat sleeps")
+    check(lines(true, .none, nil) == ["On: the crab may come once the cat falls asleep", "No signal from Claude Code or Codex yet"], "status line: on, nothing heard")
+    check(lines(true, .asleep, nil)[0] == "The cat is asleep, and the crab is here", "status line: came because the cat sleeps")
     check(lines(true, .signal("claude-code"), .init(source: "claude-code", at: 990))
           == ["The crab came with Claude Code", "Last signal from Claude Code: just now"], "status line: came with a tool")
     check(lines(true, .none, .init(source: "codex", at: 1000 - 185))[1] == "Last signal from Codex: 3 min ago",
