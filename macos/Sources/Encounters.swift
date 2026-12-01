@@ -278,6 +278,9 @@ struct GuestChoreography {
     // The run home: full speed within this long, and braking over the last stretch to stop right at home.
     static let boltSeconds = 0.12
     static let brakeDistance: CGFloat = 40
+    // A peek the cat holds open longer than this makes the guest hold its breath; the bubble pops this fast.
+    static let breathHold = 4.0
+    static let popSeconds = 0.16
 
     let choreography: Scene.Choreography
     private var random: AnyGenerator
@@ -299,6 +302,10 @@ struct GuestChoreography {
     private var pauseLeft: Double = 0
     private var peekIn: Double = 0
     private var peekLeft: Double = 0
+    private var breathWatch: Double?
+    // Drawing only: how long the bubble has shown, and how far its pop has gone (0 to 1).
+    private(set) var bubbleAge: Double = 0
+    private(set) var bubblePop: Double = 0
 
     init(_ choreography: Scene.Choreography, random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         self.choreography = choreography
@@ -439,6 +446,8 @@ struct GuestChoreography {
             if distance >= outside { phase = .hidden }
         }
 
+        holdBreath(watching: catLooking, dt: dt)
+
         let ask: Ask?
         switch phase {
         case .hidden, .leaving: ask = nil
@@ -451,6 +460,31 @@ struct GuestChoreography {
         }
         return Frame(visible: phase != .hidden, distance: distance, ask: ask)
     }
+
+    // Only a peek starts the count, and the eyes may stay open while it winds down. Closing them before the count
+    // runs out leaves no bubble; closing them on a bubble pops it.
+    private mutating func holdBreath(watching: Bool, dt: Double) {
+        guard phase == .sneaking else {
+            breathWatch = nil
+            bubbleAge = 0
+            bubblePop = 0
+            return
+        }
+        if bubblePop > 0 || (!watching && bubbleAge > 0) {
+            bubblePop += dt / Self.popSeconds
+            if bubblePop >= 1 { bubbleAge = 0; bubblePop = 0 }
+        } else if bubbleAge > 0 {
+            bubbleAge += dt
+        } else if !watching {
+            breathWatch = nil
+        } else if let watched = breathWatch {
+            breathWatch = watched + dt
+            bubbleAge = max(0, watched + dt - Self.breathHold)
+            if bubbleAge > 0 { breathWatch = nil }
+        } else if peekLeft > 0 {
+            breathWatch = 0
+        }
+    }
 }
 
 // One Scene driven from the signal directory, owned by the app while Encounters is enabled.
@@ -460,6 +494,8 @@ struct EncounterRuntime {
         var walk: CGFloat
         var blink: CGFloat
         var alpha: CGFloat
+        var bubbleAge: CGFloat
+        var bubblePop: CGFloat
         // How far left of the cat's box the overlay must reach, in cat units.
         var extent: CGFloat
         // Where the cat looks, in cat-local coordinates.
@@ -521,6 +557,7 @@ struct EncounterRuntime {
         let far = min(scene.choreography.farDistance, room)
         let alpha = min(max(1 - (frame.distance - far) / GuestChoreography.offstage, 0), 1)
         let extent = min(room, far + GuestChoreography.offstage) + CrabRenderer.footprint.width + 2
-        return (Guest(distance: frame.distance, walk: walk, blink: blink, alpha: alpha, extent: extent), frame.ask)
+        return (Guest(distance: frame.distance, walk: walk, blink: blink, alpha: alpha,
+                      bubbleAge: CGFloat(loop.bubbleAge), bubblePop: CGFloat(loop.bubblePop), extent: extent), frame.ask)
     }
 }

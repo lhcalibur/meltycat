@@ -15,7 +15,7 @@ final class CatView: NSView {
         g.translateBy(x: (guest?.extent ?? 0) * placement.scale, y: placement.topPadding)
         g.scaleBy(x: placement.scale, y: placement.scale)
         if let guest { CrabRenderer.draw(in: g, distance: guest.distance, walk: guest.walk, blink: guest.blink,
-                                              alpha: guest.alpha) }
+                                              alpha: guest.alpha, bubbleAge: guest.bubbleAge, bubblePop: guest.bubblePop) }
         CatRenderer.draw(in: g, pose: pose, spec: spec, headroom: placement.topPadding / placement.scale)
     }
 }
