@@ -1,0 +1,30 @@
+# Encounters
+
+While your cat sleeps, a crab sometimes sneaks over. It only moves while the cat's eyes are shut and freezes the
+moment the cat peeks. Once it is spotted right beside the cat, the cat springs up and the crab bolts home.
+
+## Turn it on
+
+In MeltyCat's menu, choose **Encounters…** and turn the switch on. The crab may come once the cat has fallen
+asleep. It is off until you turn it on.
+
+## Let it come while you work with Claude Code or Codex
+
+Connect Claude Code (macOS) or Codex (Windows), and the crab also visits while it works on your request.
+
+1. In the Encounters window, click **Copy Install Guide**.
+2. Paste it to Claude Code or Codex and ask it to set things up. It shows you the change before making it.
+3. Send it any request in a new session. The window shows when MeltyCat last heard from it.
+
+The guide is also here: [GUIDE.md](GUIDE.md). You can follow it by hand.
+
+## Privacy
+
+The connection is a tiny program run by Claude Code or Codex. It writes one small file per session saying only
+"working" or "waiting for you". It never writes your prompts, files, paths or tool names. MeltyCat only reads that
+folder, and only while the switch is on. Nothing leaves your computer.
+
+## Remove
+
+Turn the switch off to stop the crab. To remove the connection, ask your AI to follow the "Remove" steps in
+[GUIDE.md](GUIDE.md).

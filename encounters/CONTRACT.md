@@ -9,10 +9,13 @@ scenarios in its folder. Removing an Encounter's folder leaves these rules and t
 
 | File | What it is |
 | --- | --- |
+| `README.md` | For people using MeltyCat: what Encounters is, turning it on, connecting a tool, privacy |
+| `GUIDE.md` | For the person's AI: installing, testing and removing an adapter, with the adapter inline |
 | `CONTRACT.md` | This file: signals, Scene format and trigger, what a guest may ask of the cat, the stage, the window |
 | `ACCEPTANCE.md` | Platform scenarios both builds must pass, by gate |
 | `replays/*.json` | Signal sequences with the expected reader result, for unit tests and for replaying by hand |
 | `replays/idle/*.json` | Idle trigger sequences with injected rolls and the expected presence (3.3) |
+| `adapters/claude-code/` | The reference Signal Adapter for Claude Code on macOS, its hook entries and its tests |
 | `crab/` | The Crab Encounter: its Scene, its `CONTRACT.md` (choreography `sneak`, look, text) and its `ACCEPTANCE.md` |
 
 Status: Gate 0 passed at `a897b78`. The cat's requests (section 4) and the choreography were reworked after
@@ -419,19 +422,28 @@ To be settled by measurement, mostly in Step 1, and written back here:
 
   *Claude Code 2.1.332, measured 2026-11-28.* Every hook input carries `session_id`. `UserPromptSubmit`,
   `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop` and `SessionEnd` also carry `prompt_id`, one per
-  turn, which serves as `turn`. Proposed mapping:
+  turn, which serves as `turn`. The reference adapter (`adapters/claude-code/`) maps them:
 
   | Event | Adapter writes |
   | --- | --- |
   | `UserPromptSubmit` | `working`, `turn` = `prompt_id` |
-  | `PreToolUse`, `PostToolUse` | refresh (`working`) |
+  | `PreToolUse`, `PostToolUse` | refresh (`working`), at most every 5 s; at once after `waiting` |
   | `PermissionRequest` | `waiting` |
   | `Stop` | delete if `turn` matches. Fires at the end of every turn, also while the session stays open |
   | `SessionEnd` | delete. Also fires when a `-p` run is interrupted with SIGINT, which sends no `Stop` |
 
   SIGKILL sends nothing, so the file stays until its TTL. No event arrives while the model thinks without using
-  tools, or while an approval prompt is open, so `ttlSeconds` has to cover those gaps. Still to measure in an
-  interactive session: Esc cancelling a turn, approving and resuming, and subagents.
+  tools, or while an approval prompt is open, so `ttlSeconds` has to cover those gaps.
+
+  *Interactive, measured 2026-11-29.* Esc during a tool or while streaming fires no hook (no `Stop`,
+  `StopFailure` or `PostToolUseFailure`); the next `UserPromptSubmit` is the first event, and it replaces the
+  snapshot. `Interrupt` is not a Claude Code hook event. A background subagent's main turn sends its `Stop` while
+  the subagent runs; its hand-back opens a new turn with its own `Stop`. Every `Stop` is followed by an internal
+  `SubagentStop` with an empty `agent_type`, which is not a turn end and is not mapped. Decided: the adapter
+  refreshes on every activity event and writes `ttlSeconds` 300, rather than watching the transcript. A cancelled
+  turn therefore keeps the guest until the next prompt or 5 minutes, and a single tool run longer than 5 minutes
+  drops it until the next event. Approving and resuming are covered by the adapter's tests and checked live in
+  Gate 4 scenario 22.
 
   *Codex, local threads in the ChatGPT App on Windows, measured 2026-11-28.* `SessionStart` (`startup`) carries
   only `session_id`. `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop` carry `session_id` and
@@ -442,7 +454,7 @@ To be settled by measurement, mostly in Step 1, and written back here:
   pressing stop sends `Interrupt`. Back in the same chat, the next turn reuses the `session_id` with a new
   `turn_id`. Still to measure: a manual approval, a force quit and reopening, and the late `SessionEnd`.
 - **`ttlSeconds` default**: from the longest silent gaps seen during long thinking and long approval waits, and how
-  long a force-quit file may linger.
+  long a force-quit file may linger. Claude Code: 300 (above). Codex: to be set with its adapter.
 - **`waiting`**: which waits each adapter can really tell apart. v0.3 treats `waiting` like `working`.
 - **Reader interval** (2 s) and **`lingerSeconds`** (4 s): confirmed with real adapters in Step 4.
 - **Overlay growth**: how far left each build can extend its window, and behaviour near screen edges and on
