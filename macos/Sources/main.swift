@@ -456,11 +456,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if landed { appearStart = nil }
             overlay.alphaValue = landed ? 1 : appearCloud ? poofCatAlpha(appearing: true, progress: progress) : progress
         }
-        let effects = !poofs.isEmpty || appearStart != nil || guest != nil
+        let encounterMoved = guestChanged(guest, shown: displayed?.guest) || eyesChanged(pose, shown: displayed?.pose)
+        let effects = !poofs.isEmpty || appearStart != nil || encounterMoved
         schedule(effects ? 1.0 / 60 : frameInterval(perched: true, pose: pose, secondsSinceInput: idle))
         let skinID = skin.setting
         if resting && samePlacement && displayed?.resting == true && displayed?.skin == skinID && !arriving
-            && guest == nil && displayed?.guest == nil { return }
+            && !encounterMoved { return }
 
         let extent = (guest?.extent ?? 0) * placement.scale
         let catFrame = CGRect(origin: placement.origin, size: placement.size)
