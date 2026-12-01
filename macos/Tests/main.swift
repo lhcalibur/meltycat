@@ -398,6 +398,17 @@ do {
     var dozing = asleep
     dozing.alert = 0.5; dozing.eyeOpen = 0.5; dozing.tailMotion = 1
     check(frameInterval(perched: true, pose: dozing, secondsSinceInput: 7) == 1.0 / 60, "full rate while dozing off")
+    let crab = EncounterRuntime.Guest(distance: 180, walk: 0, blink: 0, alpha: 1, bubbleAge: 0, bubblePop: 0, extent: 210)
+    var stepped = crab
+    stepped.distance -= 0.2
+    check(!guestChanged(nil, shown: nil) && !guestChanged(crab, shown: crab), "a still or absent guest keeps the cat's rate")
+    check(guestChanged(crab, shown: nil) && guestChanged(stepped, shown: crab) && guestChanged(nil, shown: crab),
+          "a guest that appears, moves or goes needs a frame drawn at full rate")
+    var peeking = asleep
+    peeking.eyeOpen = 0.3
+    check(eyesChanged(peeking, shown: asleep) && eyesChanged(asleep, shown: peeking) && eyesChanged(peeking, shown: nil),
+          "eyes opening or closing in a peek need a frame drawn at full rate")
+    check(!eyesChanged(peeking, shown: peeking) && !eyesChanged(asleep, shown: asleep), "eyes held still keep the cat's rate")
     var settling = asleep
     settling.tailMotion = 0.3
     check(frameInterval(perched: true, pose: settling, secondsSinceInput: 15) == 1.0 / 60, "full rate until the tail is still")
