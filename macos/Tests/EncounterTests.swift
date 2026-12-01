@@ -28,6 +28,11 @@ func encounterTests(_ encounters: URL) {
     choreographyTests(scene.choreography)
     idleTests(scene.choreography)
     encounterStatusTests()
+    if let idle = scene.trigger.idle {
+        idleReplayTests(encounters.appendingPathComponent("replays/idle"), rule: idle)
+    } else {
+        check(false, "encounters: the fixture has an idle trigger")
+    }
     encounterStatusLineTests()
 }
 

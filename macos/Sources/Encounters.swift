@@ -302,11 +302,29 @@ struct HeardSignals {
     }
 }
 
-// The idle trigger: while the cat sleeps by real idle, one roll per sleep brings a guest for a few rounds. Any
-// guest's exit starts a cooldown, so one never bounces straight back. It reads the cat's real sleep and never moves it.
+// Where the idle trigger's chances come from: random in the app, scripted in replays.
+protocol IdleDice {
+    mutating func hit(_ chance: Double) -> Bool
+    mutating func rounds(_ range: ClosedRange<Int>) -> Int
+    mutating func cooldown(_ range: ClosedRange<Double>) -> Double
+}
+
+struct RandomDice: IdleDice {
+    private var random: AnyGenerator
+
+    init(_ random: any RandomNumberGenerator = SystemRandomNumberGenerator()) { self.random = AnyGenerator(base: random) }
+
+    mutating func hit(_ chance: Double) -> Bool { Double.random(in: 0..<1, using: &random) < chance }
+    mutating func rounds(_ range: ClosedRange<Int>) -> Int { Int.random(in: range, using: &random) }
+    mutating func cooldown(_ range: ClosedRange<Double>) -> Double { Double.random(in: range, using: &random) }
+}
+
+// The idle trigger (section 3.3): while the cat sleeps by real idle, one roll per sleep brings a guest for a few
+// rounds. Any guest's exit starts a cooldown, so one never bounces straight back. It reads the cat's real sleep and
+// never moves it.
 struct IdleTrigger {
     var rule: Scene.Idle
-    private var random: AnyGenerator
+    private(set) var dice: any IdleDice
     // Switching Encounters on makes the first roll a sure hit; it waits until a roll can happen.
     private var certain: Bool
     private(set) var roundsLeft = 0
@@ -314,16 +332,17 @@ struct IdleTrigger {
     private var rolled = false
     private var cooldownLeft: Double = 0
 
-    init(_ rule: Scene.Idle, firstVisitCertain: Bool,
-         random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
+    init(_ rule: Scene.Idle, firstVisitCertain: Bool, dice: any IdleDice = RandomDice()) {
         self.rule = rule
         certain = firstVisitCertain
-        self.random = AnyGenerator(base: random)
+        self.dice = dice
     }
 
-    // `signal` is the signal trigger's presence; `guestOut` is true once the guest is fully gone.
+    // `signal` is the signal trigger's presence; `guestOut` is true once the guest is fully gone. A pause (screen
+    // sleep, session lock) holds everything.
     mutating func update(dt: Double, asleep: Bool, signal: EncounterTrigger.Presence, guestOut: Bool, fits: Bool,
-                         reduceMotion: Bool) -> EncounterTrigger.Presence {
+                         reduceMotion: Bool, paused: Bool) -> EncounterTrigger.Presence {
+        guard !paused else { return roundsLeft > 0 ? .present : signal }
         if asleep {
             asleepFor += dt
         } else {
@@ -338,9 +357,7 @@ struct IdleTrigger {
         if roundsLeft == 0 && signal == .absent && guestOut && fits && !reduceMotion && cooldownLeft == 0
             && asleepFor >= rule.asleepSeconds && !rolled {
             rolled = true
-            if certain || Double.random(in: 0..<1, using: &random) < rule.chance {
-                roundsLeft = Int.random(in: rule.rounds, using: &random)
-            }
+            if dice.hit(rule.chance) || certain { roundsLeft = dice.rounds(rule.rounds) }
             certain = false
         }
         return roundsLeft > 0 ? .present : signal
@@ -350,7 +367,7 @@ struct IdleTrigger {
 
     // The guest has gone, whatever brought it.
     mutating func left() {
-        cooldownLeft = Double.random(in: rule.cooldownSeconds, using: &random)
+        cooldownLeft = dice.cooldown(rule.cooldownSeconds)
         rolled = false
     }
 }
@@ -689,7 +706,7 @@ struct EncounterRuntime {
         if idle != nil {
             let fits = room.map { $0 >= scene.choreography.nearDistance } ?? false
             presence = idle!.update(dt: dt, asleep: asleep, signal: presence, guestOut: wasOut, fits: fits,
-                                    reduceMotion: reduceMotion)
+                                    reduceMotion: reduceMotion, paused: locked)
         }
         let rounds = loop.rounds
         let frame = loop.advance(dt: dt, presence: presence, catLooking: catLooking, attentionOnGuest: attentionOnGuest,

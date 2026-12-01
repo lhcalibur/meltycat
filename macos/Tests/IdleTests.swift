@@ -33,7 +33,7 @@ func idleTests(_ choreography: Scene.Choreography) {
     }
 
     func trigger(_ rule: Scene.Idle, certain: Bool = false, seed: UInt64 = 5) -> IdleTrigger {
-        IdleTrigger(rule, firstVisitCertain: certain, random: SplitMix64(state: seed))
+        IdleTrigger(rule, firstVisitCertain: certain, dice: RandomDice(SplitMix64(state: seed)))
     }
     let dt = 1.0 / 60
     func run(_ t: inout IdleTrigger, _ seconds: Double, asleep: Bool = true, signal: EncounterTrigger.Presence = .absent,
@@ -41,7 +41,7 @@ func idleTests(_ choreography: Scene.Choreography) {
         var presence = EncounterTrigger.Presence.absent
         for _ in 0..<Int((seconds * 60).rounded()) {
             presence = t.update(dt: dt, asleep: asleep, signal: signal, guestOut: guestOut, fits: fits,
-                                reduceMotion: reduceMotion)
+                                reduceMotion: reduceMotion, paused: false)
         }
         return presence
     }
@@ -142,6 +142,16 @@ func idleTests(_ choreography: Scene.Choreography) {
               "idle: reduce motion ends an idle visit")
     }
 
+    // A pause holds everything, rolls included.
+    do {
+        var t = trigger(sure)
+        _ = run(&t, 9.9)
+        for _ in 0..<600 { _ = t.update(dt: 0, asleep: true, signal: .absent, guestOut: true, fits: true,
+                                        reduceMotion: false, paused: true) }
+        check(t.roundsLeft == 0, "idle: no roll while paused")
+        check(run(&t, 0.2) == .present, "idle: the sleep count carries on after the pause")
+    }
+
     // The choreography counts finished rounds: home, watched, and back to waiting.
     do {
         var c = choreography
@@ -221,5 +231,85 @@ func encounterStatusLineTests() {
         let t = language.encountersText
         check(t.cameWithFormat.contains("{tool}") && t.heardFormat.contains("{tool}") && t.heardFormat.contains("{when}")
               && t.minutesAgoFormat.contains("{n}") && t.menuTitle.hasSuffix("…"), "status line: \(language.setting) placeholders")
+    }
+}
+
+// Rolls and cooldowns taken in order from a replay (CONTRACT 2.6).
+private struct ScriptedDice: IdleDice {
+    var rolls: [(hit: Bool, rounds: Int)]
+    var cooldowns: [Double]
+    var pendingRounds = 0
+    var ranOut = false
+
+    mutating func hit(_ chance: Double) -> Bool {
+        guard !rolls.isEmpty else { ranOut = true; return false }
+        let roll = rolls.removeFirst()
+        pendingRounds = roll.rounds
+        return roll.hit
+    }
+
+    mutating func rounds(_ range: ClosedRange<Int>) -> Int { pendingRounds }
+
+    mutating func cooldown(_ range: ClosedRange<Double>) -> Double {
+        guard !cooldowns.isEmpty else { ranOut = true; return 0 }
+        return cooldowns.removeFirst()
+    }
+}
+
+func idleReplayTests(_ directory: URL, rule: Scene.Idle) {
+    let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil))?
+        .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent } ?? []
+    check(files.count >= 4, "idle replays: found \(files.count)")
+    for url in files {
+        let name = url.lastPathComponent
+        guard let data = try? Data(contentsOf: url),
+              let replay = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              replay["format"] as? String == "meltycat-idle-replay",
+              let rolls = replay["rolls"] as? [[String: Any]], let cooldowns = replay["cooldowns"] as? [Double],
+              let steps = replay["steps"] as? [[String: Any]] else {
+            check(false, "idle replay \(name) loads")
+            continue
+        }
+        let dice = ScriptedDice(rolls: rolls.map { ($0["hit"] as? Bool ?? false, $0["rounds"] as? Int ?? 0) },
+                                cooldowns: cooldowns)
+        var trigger = IdleTrigger(rule, firstVisitCertain: replay["firstVisitCertain"] as? Bool ?? false, dice: dice)
+        var asleep = false, fits = true, reduceMotion = false, paused = false
+        var signal = EncounterTrigger.Presence.absent
+        var onStage = false
+        var presence = EncounterTrigger.Presence.absent
+        let last = steps.compactMap { $0["at"] as? Double }.max() ?? 0
+        for tick in 0...Int((last * 10).rounded()) {
+            let at = Double(tick) / 10
+            let now = steps.filter { abs(($0["at"] as? Double ?? -1) - at) < 1e-6 }
+            for step in now {
+                if let set = step["set"] as? [String: Any] {
+                    asleep = set["asleep"] as? Bool ?? asleep
+                    fits = set["fits"] as? Bool ?? fits
+                    reduceMotion = set["reduceMotion"] as? Bool ?? reduceMotion
+                    paused = set["paused"] as? Bool ?? paused
+                    signal = (set["signal"] as? String).flatMap(EncounterTrigger.Presence.init(rawValue:)) ?? signal
+                }
+                switch step["event"] as? String {
+                case "roundEnded": trigger.roundEnded()
+                case "left":
+                    trigger.left()
+                    onStage = false
+                default: break
+                }
+            }
+            presence = trigger.update(dt: 0.1, asleep: asleep, signal: signal, guestOut: !onStage, fits: fits,
+                                      reduceMotion: reduceMotion, paused: paused)
+            if presence != .absent { onStage = true }
+            for step in now {
+                guard let expect = step["expect"] as? [String: Any] else { continue }
+                check(presence.rawValue == expect["guest"] as? String,
+                      "idle replay \(name) at \(at): guest \(presence), expected \(expect["guest"] ?? "")")
+                if let rounds = expect["roundsLeft"] as? Int {
+                    check(trigger.roundsLeft == rounds,
+                          "idle replay \(name) at \(at): \(trigger.roundsLeft) rounds left, expected \(rounds)")
+                }
+            }
+        }
+        check(!((trigger.dice as? ScriptedDice)?.ranOut ?? true), "idle replay \(name): enough rolls and cooldowns")
     }
 }
