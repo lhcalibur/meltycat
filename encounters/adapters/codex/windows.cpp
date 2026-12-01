@@ -234,7 +234,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (FAILED(RoInitialize(RO_INIT_MULTITHREADED))) return 0;
     try {
         const auto bytes = ReadEvent(std::min(deadline, Clock::now() + 30ms));
-        if (bytes && !bytes->empty()) Apply(JsonObject::Parse(winrt::to_hstring(*bytes)), deadline);
+        if (bytes && !bytes->empty()) {
+            std::string_view input(*bytes);
+            // Windows PowerShell can prefix redirected UTF-8 input with a byte-order mark.
+            if (input.substr(0, 3) == "\xEF\xBB\xBF") input.remove_prefix(3);
+            Apply(JsonObject::Parse(winrt::to_hstring(input)), deadline);
+        }
     } catch (...) {
         // Hook failures must not affect the Codex turn.
     }

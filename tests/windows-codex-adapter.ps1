@@ -8,6 +8,7 @@ $lockPath = Join-Path $root 'signal-locks/codex.lock'
 $alpha = Join-Path $signals 'codex.alpha.json'
 $beta = Join-Path $signals 'codex.beta.json'
 $elapsed = [Collections.Generic.List[double]]::new()
+$originalInputEncoding = [Console]::InputEncoding
 
 function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
@@ -40,6 +41,7 @@ function Send-Json([string]$payload) {
 }
 
 function Send-Hook([string]$name, [string]$session, [string]$turn = '') {
+    $script:lastHook = "$name ($session, $turn)"
     $payload = @{ hook_event_name = $name; session_id = $session; prompt = 'not for the signal';
                   cwd = 'C:/private'; tool_name = 'private tool' }
     if ($turn) { $payload.turn_id = $turn }
@@ -47,10 +49,12 @@ function Send-Hook([string]$name, [string]$session, [string]$turn = '') {
 }
 
 function Read-Snapshot([string]$path) {
+    Assert (Test-Path -LiteralPath $path) "Expected snapshot $(Split-Path -Leaf $path) after $script:lastHook"
     Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
 }
 
 try {
+    [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
     $adapterSources = Join-Path $PSScriptRoot '../encounters/adapters/codex'
     $template = Get-Content -Raw (Join-Path $adapterSources 'codex-hooks.windows.json') | ConvertFrom-Json
     $events = $template.hooks.PSObject.Properties
@@ -106,6 +110,10 @@ try {
     Send-Hook PreToolUse beta second
     Assert (-not (Test-Path -LiteralPath $beta)) 'Stop failed to remove its session'
 
+    Send-Json ([string][char]0xFEFF + '{"hook_event_name":"UserPromptSubmit","session_id":"beta","turn_id":"utf8"}')
+    Assert ((Read-Snapshot $beta).turn -eq 'utf8') 'A UTF-8 byte order mark prevented a valid event'
+    Send-Hook Stop beta utf8
+
     Send-Hook UserPromptSubmit alpha
     Assert (-not (Read-Snapshot $alpha).PSObject.Properties['turn']) 'Missing turn was published'
     Send-Hook Stop alpha
@@ -143,6 +151,7 @@ try {
     Write-Host ('Windows Codex adapter passed ({0} hook processes; median {1:N0} ms, maximum {2:N0} ms)' -f
                 $elapsed.Count, $median, $elapsed[$elapsed.Count - 1])
 } finally {
+    [Console]::InputEncoding = $originalInputEncoding
     # This GUID-named fixture sits beside the test executable in the build directory.
     if (Test-Path -LiteralPath $root) {
         $resolvedRoot = (Resolve-Path -LiteralPath $root).Path
