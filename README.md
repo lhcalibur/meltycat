@@ -41,7 +41,7 @@ Nine built-in skins, 15 interface languages.
 Turn on **Encounters…** in the menu, and a little crab sometimes sneaks over while your cat naps. Connect Claude
 Code or Codex, and it also visits while your AI works on your request.
 
-<p align="center"><img src="assets/preview-encounters.gif" width="720" alt="A crab creeps toward a sleeping tuxedo cat, freezes when the cat peeks, holds its breath, and bolts home once the cat springs up"></p>
+<p align="center"><img src="assets/preview-encounters.gif" width="480" alt="A crab creeps toward a sleeping tuxedo cat, freezes when the cat peeks, holds its breath, and bolts home once the cat springs up"></p>
 
 How it plays, and how to connect your AI: [Encounters](encounters/README.md).
 
