@@ -255,7 +255,8 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
     const bool playerHunting = huntStage_ != HuntStage::Ordinary;
     if (guestRequest_ && playerHunting) {
         followingPlayer_ = true;
-    } else if (followingPlayer_ && !petting_ && (!lastCursorMotion_ || now - *lastCursorMotion_ >= returnStill)) {
+    } else if (followingPlayer_ && !petting_ && hunt_ == 0.0f &&
+               (!lastCursorMotion_ || now - *lastCursorMotion_ >= returnStill)) {
         followingPlayer_ = false;
     }
     const bool guestHasCat = guestRequest_ && !petting_ && !playerHunting && !followingPlayer_;
