@@ -4,7 +4,10 @@
  "name": "restart-recovery",
  "description": "MeltyCat restarts while a turn is running: the guest comes back straight from the directory; after a restart with an empty directory nothing lingers.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,

@@ -3,6 +3,7 @@
   "formatVersion": 1,
   "name": "reduce-motion-and-pause",
   "description": "Reduce motion holds the sure first hit back and ends a visit under way. A pause freezes the cooldown.",
+  "trigger": { "idle": { "asleepSeconds": 10, "chance": 0.5, "rounds": [1, 2], "cooldownSeconds": [180, 300] } },
   "firstVisitCertain": true,
   "rolls": [{ "hit": true, "rounds": 2 }, { "hit": true, "rounds": 1 }],
   "cooldowns": [180],

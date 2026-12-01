@@ -4,7 +4,10 @@
  "name": "expiry",
  "description": "A tool crashes and leaves its file; it counts until updatedAt + ttlSeconds, then the guest lingers and leaves. The file stays on disk.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,

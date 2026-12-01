@@ -4,7 +4,10 @@
  "name": "capacity",
  "description": "Seventy short-lived snapshots expire and stay on disk; they sort before a fresh session by name, but the reader reads the newest 64 by modification time and still finds it.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,

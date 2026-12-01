@@ -3,6 +3,7 @@
   "formatVersion": 1,
   "name": "idle-only",
   "description": "The cat sleeps, a hit brings two rounds, the guest leaves, and the cooldown ends with the cat still asleep, so it rolls at once.",
+  "trigger": { "idle": { "asleepSeconds": 10, "chance": 0.5, "rounds": [1, 2], "cooldownSeconds": [180, 300] } },
   "firstVisitCertain": false,
   "rolls": [{ "hit": true, "rounds": 2 }, { "hit": true, "rounds": 1 }],
   "cooldowns": [200],

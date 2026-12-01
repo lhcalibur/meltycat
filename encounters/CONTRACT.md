@@ -1,29 +1,35 @@
 # Encounters contract (v0.3)
 
 This folder is the one definition of Encounters that the macOS build (`macos/`) and the Windows build (`src/`) share.
-The two builds share no code, so anything both must agree on lives here: the signal protocol, the Scene format, what
-a Scene may ask of the cat, and the scenarios both builds are tested against. Platform code follows these files.
+The two builds share no code, so anything both must agree on lives here. Platform code follows these files.
 Changing them takes a PR that both sides review. A platform PR never edits them on the side.
+
+The files at this level are the platform: what every Encounter shares. Each Encounter keeps its own rules, values and
+scenarios in its folder. Removing an Encounter's folder leaves these rules and the replays whole.
 
 | File | What it is |
 | --- | --- |
-| `CONTRACT.md` | This file: signals, Scene format, attention and hunt requests, the v0.3 choreography, open items |
-| `crab.scene.json` | The Crab Scene fixture both builds load from the first integration on |
+| `CONTRACT.md` | This file: signals, Scene format and trigger, what a guest may ask of the cat, the stage, the window |
+| `ACCEPTANCE.md` | Platform scenarios both builds must pass, by gate |
 | `replays/*.json` | Signal sequences with the expected reader result, for unit tests and for replaying by hand |
 | `replays/idle/*.json` | Idle trigger sequences with injected rolls and the expected presence (3.3) |
-| `ACCEPTANCE.md` | Behaviour scenarios both builds must pass, by gate |
+| `crab/` | The Crab Encounter: its Scene, its `CONTRACT.md` (choreography `sneak`, look, text) and its `ACCEPTANCE.md` |
 
-Status: Gate 0 passed at `a897b78`. The cat's requests (section 4) and the choreography (section 5) were reworked
-after play-testing on macOS on 2026-11-29. The idle trigger (3.3), the crab's held breath (5.6) and the window
-(section 6) were added after play-testing on macOS on 2026-12-01. Values marked *provisional* may still change with
+Status: Gate 0 passed at `a897b78`. The cat's requests (section 4) and the choreography were reworked after
+play-testing on macOS on 2026-11-29. The idle trigger (3.3) and the window (section 6) were added after play-testing
+on macOS on 2026-12-01, and the crab moved into `crab/`. Values marked *provisional* may still change with
 measurements; they are listed again under [Open items](#8-open-items).
 
 ## 1. Terms
 
 - **Encounters**: the feature as a whole. The menu item "Encounters…" opens its window (section 6), whose switch is
   off by default.
-- **Encounter**: one complete play that can be shared and installed. v0.3 ships exactly one, built in.
+- **Encounter**: one complete play. It is a folder here holding its Scene, its `CONTRACT.md` and its
+  `ACCEPTANCE.md`. It may rely on signal sources (section 2) but owns no adapter. v0.3 ships exactly one, built in:
+  `crab/`.
 - **Scene**: the pure data MeltyCat reads: Trigger + Assets + Choreography + Metadata.
+- **Choreography**: what the guest does and asks of the cat. Each build implements it natively; its Encounter's
+  contract defines it.
 - **Signal Adapter**: a separate program, run by another tool (Claude Code, Codex), that writes signal snapshots.
   MeltyCat never runs it.
 - **Signal**: an external fact, here "a local work session is in progress". **Signal Protocol**: section 2.
@@ -143,7 +149,10 @@ Each file in `replays/` is a timed sequence of directory changes with the expect
   "name": "single-turn",
   "description": "One Claude Code turn starts, refreshes, and ends.",
   "start": "2026-11-28T23:00:00Z",
-  "lingerSeconds": 4,
+  "trigger": {
+    "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+    "lingerSeconds": 4
+  },
   "steps": [
     { "at": 0, "write": "claude-code.s1.json", "snapshot": { "...": "..." } },
     { "at": 0, "expect": { "valid": ["claude-code.s1.json"], "guest": "present" } },
@@ -154,17 +163,19 @@ Each file in `replays/` is a timed sequence of directory changes with the expect
 }
 ```
 
+- `trigger` is a Scene trigger (3.2), the one the replay runs with; a signal replay needs `signal` and
+  `lingerSeconds`. A replay never reads an Encounter's Scene.
 - `at` is seconds after `start`; the reader's clock reads `start + at`. Steps run in order.
 - `write` creates or atomically replaces a file and sets its modification time to `start + at`. Its body is
   `snapshot` (a JSON value, written compactly) or `text` (written verbatim, for malformed files). `remove`
   deletes a file. `restartReader: true` discards all reader and trigger state, as after an app restart.
 - The runner makes one reader pass after every step, at that step's time, with nothing in between.
 - `expect.valid` is the sorted list of valid file names. `expect.guest` is `"absent"`, `"present"` or `"lingering"`
-  (3.2), using the replay's `lingerSeconds`.
+  (3.2), using the replay's `trigger`.
 - To replay by hand, copy each `snapshot` into the signal directory at its `at` time with `updatedAt` shifted to
   the real clock, and watch the guest.
 
-Each file in `replays/idle/` drives the idle trigger (3.3) on its own, with the fixture's `idle` values:
+Each file in `replays/idle/` drives the idle trigger (3.3) on its own, with its `trigger.idle` values:
 
 ```json
 {
@@ -172,6 +183,7 @@ Each file in `replays/idle/` drives the idle trigger (3.3) on its own, with the 
   "formatVersion": 1,
   "name": "idle-only",
   "description": "The cat sleeps, a hit brings two rounds, the guest leaves, the cooldown runs.",
+  "trigger": { "idle": { "asleepSeconds": 10, "chance": 0.5, "rounds": [1, 2], "cooldownSeconds": [180, 300] } },
   "firstVisitCertain": false,
   "rolls": [{ "hit": true, "rounds": 2 }],
   "cooldowns": [200],
@@ -192,7 +204,7 @@ Each file in `replays/idle/` drives the idle trigger (3.3) on its own, with the 
 - The runner ticks every 0.1 s from 0 up to the last step's `at`. At each tick it applies that tick's `set` and
   `event` steps, updates the trigger, then checks that tick's `expect`. Expectations stay clear of the exact tick a
   threshold is reached.
-- `event` is `roundEnded` (5.3) or `left` (the guest has fully left).
+- `event` is `roundEnded` (the choreography finished a round, 3.3) or `left` (the guest has fully left).
 - Each roll takes the next entry of `rolls`, hit or miss; the first-visit roll hits whatever its entry says. Each
   cooldown takes the next entry of `cooldowns`. Running out of either fails the replay.
 - `expect.guest` is the guest's presence (3.2); `expect.roundsLeft`, when given, the idle visit's rounds left.
@@ -201,8 +213,8 @@ Each file in `replays/idle/` drives the idle trigger (3.3) on its own, with the 
 
 ### 3.1 Fields
 
-`crab.scene.json` is the reference. Unknown fields are ignored. v0.3 loads only the built-in Scene; users cannot
-import Scenes yet.
+`crab/crab.scene.json` is the reference. Unknown fields are ignored. v0.3 loads only the built-in Scene; users
+cannot import Scenes yet.
 
 | Field | Value |
 | --- | --- |
@@ -212,7 +224,7 @@ import Scenes yet.
 | `version` | Scene version string |
 | `trigger` | When the guest is present (3.2) |
 | `guest.look` | A built-in look. v0.3 has `"crab"`, an original crab drawn natively on each platform |
-| `choreography` | What the guest does (section 5) |
+| `choreography` | What the guest does. `kind` names a choreography the builds implement; its Encounter's contract defines its fields. v0.3 has `"sneak"` (`crab/CONTRACT.md`) |
 
 ### 3.2 Trigger
 
@@ -236,7 +248,7 @@ A valid snapshot **matches** when its `source` and `state` are listed. The **sig
 
 The guest is `present` while the signal presence is `present` or an idle visit (3.3) has rounds left; otherwise it
 follows the signal presence. Going from `absent` to `present` starts the choreography; going to `absent` ends it
-(5.5). A signal arriving during an idle visit, or an idle visit running out while a signal or its linger holds,
+(5.4). A signal arriving during an idle visit, or an idle visit running out while a signal or its linger holds,
 carries on the same visit.
 
 ### 3.3 Idle visits
@@ -247,7 +259,7 @@ A guest may also come, with no signal at all, while the cat sleeps by real idle 
   a drawn number of `rounds`. One roll per sleep; after a miss, wait for the next sleep.
 - **Only when free.** A roll happens only while the signal presence is `absent`, no guest is on stage or leaving, a
   perch fits (5.1), reduce motion is off, and no cooldown runs. Otherwise it waits.
-- **Rounds.** Each round that ends (5.3) uses one up. When `asleep` turns false, the visit ends after the current
+- **Rounds.** Each round the choreography finishes uses one up. When `asleep` turns false, the visit ends after the current
   round; sleeping again doesn't bring rounds back.
 - **Cooldown.** Every time a guest has fully left, whatever brought it, a cooldown of a drawn `cooldownSeconds`
   starts. It counts down only while no guest is on stage. If the cat has already slept `asleepSeconds` when it ends,
@@ -256,7 +268,7 @@ A guest may also come, with no signal at all, while the cat sleeps by real idle 
   again counts again; starting the app with the switch already on does not. The sure hit waits through anything
   that prevents a roll.
 - **Reduce motion**: no rolls, and an idle visit under way ends, since a still guest finishes no rounds.
-- **Screen sleep or session lock** pause the sleep count, the visit and the cooldown (5.4).
+- **Screen sleep or session lock** pause the sleep count, the visit and the cooldown (5.2).
 
 Replays in `replays/idle/` drive this with the inputs above and injected roll results (2.6).
 
@@ -318,100 +330,38 @@ Sampled every frame:
 
 The choreography reacts to these, never to the global hunt level.
 
-## 5. Choreography `sneak`
+## 5. The stage
 
-The only `choreography.kind` in v0.3, a game of grandmother's footsteps: the cat dozes, the guest creeps closer
-only while the cat's eyes are shut, the cat peeks now and then, and once the guest is right beside it the cat stares,
-springs up, and the guest bolts home. All fields are required. Distances are cat units, speeds cat units per second,
-times seconds; a pair is a range drawn uniformly each time it is used.
+What every guest shares, whatever its choreography.
 
-| Field | Fixture | Meaning |
-| --- | --- | --- |
-| `farDistance` | 180 | Home: where the guest appears, waits, and runs back to |
-| `nearDistance` | -11 | How close it creeps. At least −30: it may come into the empty left part of the cat's box |
-| `waitSeconds` | [0.2, 0.8] | Extra wait at home before creeping, once the cat is asleep |
-| `approachSpeed` | 12 | A careful step |
-| `stepSeconds` | [0.5, 1.2] | How long a careful step lasts |
-| `pauseSeconds` | [0.3, 1.0] | The hesitation after each step or dash |
-| `dashChance` | 0.25 | Chance that a step is a bold dash instead |
-| `dashSpeed` | 36 | A dash |
-| `dashSeconds` | [0.4, 0.8] | How long a dash lasts |
-| `peekEverySeconds` | [3, 8] | Time between peeks, counted only while the guest is at ease |
-| `peekSeconds` | [2, 10] | How long a peek lasts |
-| `stareSeconds` | 1.2 | Beside the cat, how long it stares at level 1 before springing up |
-| `reactSeconds` | 0.1 | How long the guest freezes once the brace is shown, before it bolts |
-| `retreatSpeed` | 165 | Full speed on the run home |
-| `settleSeconds` | 4.5 | How long the braced cat watches the guest at home |
-| `resumeSeconds` | 2.0 | How long the cat's eyes must stay shut, or its attention back, before the guest acts |
-
-Fixed for every Scene in v0.3: walking in or out goes at `2 × approachSpeed`; a new guest holds still 1 s after it
-appears; the run home reaches full speed within 0.12 s and brakes evenly over its last 40 units, never slower than
-3, to stop right at home; after the watch at home the cat spends 0.8 s at level 1 and 1 s at level 0 before it
-dozes.
-
-### 5.1 Geometry
+### 5.1 Perch
 
 The guest stands on the cat's perch line, the top edge of the window (cat-local `y = 72`, the corner the cat lies
 on), to the left of the cat. Its distance is the horizontal gap from the guest's right edge to the left edge of the
-cat's box (cat-local `x = 0`). The crab's footprint is 30 × 18 cat units. Each build extends its overlay to the left
-far enough to draw it; it reuses the cat's window and frame loop. The guest never stands past the left edge of the
-window it is on, or of the screen's work area: when there is less room than `farDistance`, home moves in. If even
-`nearDistance` doesn't fit, the guest is hidden and the choreography paused until a perch fits. Home is placed only
-once the perch is known.
+cat's box (cat-local `x = 0`). Each build extends its overlay to the left far enough to draw the guest; it reuses the
+cat's window and frame loop. The guest never stands past the left edge of the window it is on, or of the screen's
+work area.
 
-### 5.2 At ease
+A perch **fits** when there is room for the closest position the choreography needs. While none fits (the cat is
+hidden, for example by a full-screen window, or the window is too narrow), the guest is hidden, nothing is asked of
+the cat, and the choreography pauses. When the perch changes, the guest keeps its distance, clamped to the new room.
 
-The guest is **at ease** when `catLooking` has been false for `resumeSeconds`, and for at least 1 s after it first
-appears. Only an at-ease guest creeps, dashes, counts down to a peek or to the end of its wait, and blinks (5.6).
-`attentionLeft` is the same idea for the cat's attention: it restarts at `resumeSeconds` whenever
-`attentionOnGuest` turns false.
+### 5.2 Pauses
 
-### 5.3 Loop
+Screen sleep or session lock: pause. On wake, read the signals first. Timers count only active time, so missed loops
+are never replayed.
 
-Movement advances with elapsed time, so the rhythm is the same at any frame rate.
+### 5.3 Reduce motion
 
-| Phase | Asks | What happens |
-| --- | --- | --- |
-| **Enter** | `doze` | The guest appears at home (5.1); one called back while leaving walks back home at `2 × approachSpeed` while at ease |
-| **Wait** | `doze` | Once at ease, waits a drawn `waitSeconds` |
-| **Sneak** | `doze`, `peek` | Steps and hesitations: each step is a dash with `dashChance`, else a careful step; a pause follows each. While at ease, `peekEverySeconds` counts down to a peek of `peekSeconds`, asked as `peek`. A peek once begun runs its `peekSeconds` on every active frame: neither its own open eyes nor the player taking the cat pause it. The guest moves only while at ease and not peeking, so a peek freezes it mid-step or mid-dash |
-| **Near** | `attend(1)`, then `attend(2)` | At `nearDistance`: `attend(1)` while `stareSeconds` count down (only while the request has the cat), then `attend(2)`. Once `bracedAtGuest` has been seen and has held for `reactSeconds`, go on; with `reactSeconds` 0 the guest still waits for the brace. No timeout |
-| **Run home** | `attend(2)` | From standing, full speed, then braking to a stop at home |
-| **Watch** | `attend(2)`, `attend(1)`, `attend(0)` | At home, the guest holds still: `settleSeconds` braced, 0.8 s at level 1, 1 s at level 0 |
-| back to **Wait** | `doze` | The cat dozes off; the guest waits until at ease again |
+With the system's reduce-motion setting on, the guest is shown still, nothing is asked of the cat, and it leaves at
+once. No idle rolls (3.3).
 
-A **round** ends each time the loop goes from Watch back to Wait.
+### 5.4 Ending
 
-### 5.4 Interruptions
-
-- **The player takes the cat** (petting, or the hunt shake): the cat's eyes are open, so the guest freezes wherever it
-  is, the wait and the countdown to the next peek included; a peek already under way runs out as usual. Once the cat
-  dozes again and its eyes stay shut for `resumeSeconds`, the game carries on. While **near**, a cat taken away gets
-  `attend(1)` instead of 2 and its stare and brace don't count; once its attention has been back for `resumeSeconds`,
-  the stare or `attend(2)` carries on. The **run home** carries on regardless.
-- **Perch change**: the guest keeps its distance on the new perch, clamped as in 5.1, and the game continues.
-- **No perch** (the cat is hidden, for example by a full-screen window): the guest is hidden, nothing is asked, and
-  the game is paused.
-- **Screen sleep or session lock**: pause. On wake, read the signals first. Timers count only active time, so missed
-  loops are never replayed.
-- **Reduce motion** (system setting): the guest stands still at home, nothing is asked, and it leaves at once.
-
-### 5.5 Ending
-
-When the trigger becomes `absent`, or Encounters is disabled: cancel whatever phase is running, `release()`, and
-the guest walks out to the left at `2 × approachSpeed`, fading over the 40 units past home (or vanishes, under
-reduce motion or when Encounters is disabled). The cat picks up its life from real input. A match while the guest
-is leaving brings it back home.
-
-### 5.6 The crab
-
-Its look is in `crab/LOOK.md`. It blinks every 2.5–6 s (a 0.18 s blink), but only while at ease: never while the
-cat is looking at it, nor in the `resumeSeconds` after. Its legs step with the distance it travels, so they are
-still whenever it is.
-
-**Held breath.** In Sneak, a `peek` starts a watch. Once `catLooking` has held for 4.0 s in a row, the crab holds
-its breath: a bubble shows and grows. When `catLooking` turns false the bubble pops over 0.16 s, frozen at its
-size. Leaving Sneak clears it at once. The bubble is drawing only; it changes nothing in the loop.
+When the trigger becomes `absent`, or Encounters is disabled: cancel whatever the choreography is doing and
+`release()`; the cat picks up its life from real input. The guest leaves the way its choreography says; when
+Encounters is disabled, or under reduce motion, it vanishes at once. A match while it is leaving brings it back
+(3.2).
 
 ## 6. Settings and window
 
@@ -422,8 +372,9 @@ size. Leaving Sneak clears it at once. The bubble is drawing only; it changes no
 **Menu.** "Encounters…" has a section of its own, right after the skins and "Change Skin…", before the language and
 poof settings. It opens the window; it carries no check mark.
 
-**Window.** One row: a still frame of the crab drawn by the build's renderer, standing on a ledge; its name and a
-short description; the switch. Below it, the status. Each build uses its native controls.
+**Window.** One row: a still frame of the guest drawn by the build's renderer, standing on a ledge; the
+Encounter's name and a short description, whose text its contract gives; the switch. Below it, the status. Each
+build uses its native controls.
 
 **Status**, refreshed every reader interval (2 s):
 
@@ -440,8 +391,6 @@ With the switch off, nothing reads the signal directory, the window open or not.
 | Key | English | 简体中文 |
 | --- | --- | --- |
 | `menuTitle` | Encounters… | 际遇… |
-| `name` | Crab | 螃蟹 |
-| `description` | A crab sometimes sneaks over while your cat sleeps. Connect Claude Code or Codex and it may also visit while you work with them. | 小猫睡着时，螃蟹偶尔会悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。 |
 | `off` | Off | 已关闭 |
 | `on` | On: the crab may come once the cat falls asleep | 已开启：小猫睡着后，螃蟹可能会来 |
 | `asleep` | The cat is asleep, and the crab is here | 小猫睡着了，螃蟹来了 |
@@ -495,8 +444,6 @@ To be settled by measurement, mostly in Step 1, and written back here:
   long a force-quit file may linger.
 - **`waiting`**: which waits each adapter can really tell apart. v0.3 treats `waiting` like `working`.
 - **Reader interval** (2 s) and **`lingerSeconds`** (4 s): confirmed with real adapters in Step 4.
-- **Rhythm**: the fixture values and the fixed timings in section 5 were tuned by play-testing on macOS. Windows
-  checks the same rhythm on its machine in Gate 2; any change goes through a shared PR.
 - **Overlay growth**: how far left each build can extend its window, and behaviour near screen edges and on
   narrow windows.
 - **Performance budget**: CPU, memory, wake-ups and entrance latency, old build vs Encounters off vs idle vs guest

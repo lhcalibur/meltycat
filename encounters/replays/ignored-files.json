@@ -4,7 +4,10 @@
  "name": "ignored-files",
  "description": "Temporary, truncated, mismatched, future-version, unknown-state, future-dated, out-of-range, incomplete, misnamed, non-object and oversized files are all ignored.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,

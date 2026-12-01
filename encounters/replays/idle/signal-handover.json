@@ -3,6 +3,7 @@
   "formatVersion": 1,
   "name": "signal-handover",
   "description": "No roll while a signal holds; a signal visit's exit cools down too; the sure first hit waits through both. A signal arriving mid-visit keeps the guest after its rounds run out.",
+  "trigger": { "idle": { "asleepSeconds": 10, "chance": 0.5, "rounds": [1, 2], "cooldownSeconds": [180, 300] } },
   "firstVisitCertain": true,
   "rolls": [{ "hit": false, "rounds": 1 }],
   "cooldowns": [180, 200],

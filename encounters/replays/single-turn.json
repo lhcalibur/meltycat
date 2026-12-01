@@ -4,7 +4,10 @@
  "name": "single-turn",
  "description": "One Claude Code turn starts, refreshes during the turn, and ends; the guest lingers, then leaves.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,
