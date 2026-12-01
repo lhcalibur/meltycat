@@ -427,8 +427,7 @@ To be settled by measurement, mostly in Step 1, and written back here:
   | Event | Adapter writes |
   | --- | --- |
   | `UserPromptSubmit` | `working`, `turn` = `prompt_id` |
-  | `PreToolUse`, `PostToolUse` | refresh (`working`), at most every 5 s; at once after `waiting` |
-  | `PermissionRequest` | `waiting` |
+  | `PreToolUse` | refresh, at most every 5 s. Hooked with `async`, so tools never wait for it |
   | `Stop` | delete if `turn` matches. Fires at the end of every turn, also while the session stays open |
   | `SessionEnd` | delete. Also fires when a `-p` run is interrupted with SIGINT, which sends no `Stop` |
 
@@ -442,8 +441,13 @@ To be settled by measurement, mostly in Step 1, and written back here:
   `SubagentStop` with an empty `agent_type`, which is not a turn end and is not mapped. Decided: the adapter
   refreshes on every activity event and writes `ttlSeconds` 300, rather than watching the transcript. A cancelled
   turn therefore keeps the guest until the next prompt or 5 minutes, and a single tool run longer than 5 minutes
-  drops it until the next event. Approving and resuming are covered by the adapter's tests and checked live in
-  Gate 4 scenario 22.
+  drops it until the next event. Approving and resuming are checked live in Gate 4 scenario 22.
+
+  *Claude Code 2.1.333, measured 2026-12-01.* Unchanged: Esc while streaming sent nothing, not even an idle
+  `Notification`, in the 3 minutes after. A synchronous hook holds the tool until it returns; one marked
+  `"async": true` doesn't. Only the four events above are hooked, and only `PreToolUse` runs once per tool, so a
+  turn waits on the adapter twice (about 0.1 s each, at its start and end). `PostToolUse` would repeat
+  `PreToolUse`, and `PermissionRequest` would only write `waiting`, which v0.3 shows like `working`.
 
   *Codex, local threads in the ChatGPT App on Windows, measured 2026-11-28.* `SessionStart` (`startup`) carries
   only `session_id`. `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop` carry `session_id` and

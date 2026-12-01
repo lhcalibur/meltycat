@@ -16,29 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/usr/bin/python3 -I -S \"$HOME/Library/Application Support/meltycat/adapters/claude-code.py\""
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/usr/bin/python3 -I -S \"$HOME/Library/Application Support/meltycat/adapters/claude-code.py\""
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/usr/bin/python3 -I -S \"$HOME/Library/Application Support/meltycat/adapters/claude-code.py\""
+            "command": "/usr/bin/python3 -I -S \"$HOME/Library/Application Support/meltycat/adapters/claude-code.py\"",
+            "async": true
           }
         ]
       }

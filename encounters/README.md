@@ -10,7 +10,8 @@ asleep. It is off until you turn it on.
 
 ## Let it come while you work with Claude Code or Codex
 
-Connect Claude Code (macOS) or Codex (Windows), and the crab also visits while it works on your request.
+Connect your AI, and the crab also visits while it works on your request. Two setups are ready: Claude Code on
+macOS, and Codex on Windows.
 
 1. In the Encounters window, click **Copy Install Guide**.
 2. Paste it to Claude Code or Codex and ask it to set things up. It shows you the change before making it.

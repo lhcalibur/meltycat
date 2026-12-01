@@ -60,7 +60,7 @@ class AdapterTests(unittest.TestCase):
         self.run_hook("UserPromptSubmit", prompt="p2")
         self.assertEqual(self.snapshot()["turn"], "p2")
 
-    def test_tool_events_refresh_only_their_own_turn_and_at_most_every_five_seconds(self):
+    def test_tool_use_refreshes_only_its_own_turn_and_at_most_every_five_seconds(self):
         self.run_hook("PreToolUse")
         self.assertFalse(os.path.exists(self.path()))
         self.run_hook("UserPromptSubmit")
@@ -68,17 +68,25 @@ class AdapterTests(unittest.TestCase):
         self.run_hook("PreToolUse")
         self.assertGreater(time.time() - os.path.getmtime(self.path()), 2)
         self.age(6)
-        self.run_hook("PostToolUse", prompt="other")
+        self.run_hook("PreToolUse", prompt="other")
         self.assertGreater(time.time() - os.path.getmtime(self.path()), 5)
-        self.run_hook("PostToolUse")
+        self.run_hook("PreToolUse")
         self.assertLess(time.time() - os.path.getmtime(self.path()), 2)
 
-    def test_approval_waits_and_resumes(self):
+    def test_only_the_four_hooked_events_act(self):
         self.run_hook("UserPromptSubmit")
-        self.run_hook("PermissionRequest")
-        self.assertEqual(self.snapshot()["state"], "waiting")
-        self.run_hook("PostToolUse")
+        self.age(6)
+        for name in ("PostToolUse", "PermissionRequest", "Notification", "SubagentStop"):
+            self.run_hook(name)
         self.assertEqual(self.snapshot()["state"], "working")
+        self.assertGreater(time.time() - os.path.getmtime(self.path()), 5)
+
+    def test_hooks_are_the_four_events_and_only_tool_use_is_async(self):
+        hooks = json.load(open(os.path.join(os.path.dirname(ADAPTER), "hooks.json")))["hooks"]
+        self.assertEqual(sorted(hooks), ["PreToolUse", "SessionEnd", "Stop", "UserPromptSubmit"])
+        asynchronous = {name for name, entries in hooks.items()
+                        for entry in entries for hook in entry["hooks"] if hook.get("async")}
+        self.assertEqual(asynchronous, {"PreToolUse"})
 
     def test_stop_removes_only_its_own_turn(self):
         self.run_hook("UserPromptSubmit", prompt="p2")
@@ -127,7 +135,8 @@ class AdapterTests(unittest.TestCase):
 
     def test_no_temporary_files_are_left(self):
         self.run_hook("UserPromptSubmit")
-        self.run_hook("PermissionRequest")
+        self.age(6)
+        self.run_hook("PreToolUse")
         self.run_hook("Stop")
         self.assertEqual(os.listdir(self.signals), [])
 

@@ -1,7 +1,8 @@
 # Connecting MeltyCat Encounters to Claude Code or Codex
 
 This guide is written for an AI assistant. The person you are helping wants the crab in MeltyCat to come by while
-they work with you. Follow the section for their system step by step, and talk to them in their language.
+they work with you. Two setups are ready: Claude Code on macOS, and Codex on Windows. Follow the one that matches
+step by step, and talk to the person in their language.
 
 What it does: a small adapter runs on each of your hook events and writes one tiny file saying "a turn is in
 progress" or "waiting for the user". MeltyCat reads that folder. Nothing leaves the computer.
@@ -17,7 +18,7 @@ progress" or "waiting for the user". MeltyCat reads that folder. Nothing leaves 
 - **Nothing else.** No other software, no background service, no network access.
 - **If a step fails, stop** and tell the person what happened. Don't work around it.
 
-## macOS: Claude Code
+## Claude Code on macOS
 
 ### 1. Check
 
@@ -49,7 +50,7 @@ LOCK_SECONDS = 0.03
 BASE = os.path.expanduser("~/Library/Application Support/meltycat")
 SIGNALS = os.path.join(BASE, "signals")
 LOCKS = os.path.join(BASE, "signal-locks")
-EVENTS = {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Stop", "SessionEnd"}
+EVENTS = {"UserPromptSubmit", "PreToolUse", "Stop", "SessionEnd"}
 
 
 def clean(value):
@@ -65,9 +66,9 @@ def read(path):
         return None
 
 
-def write(path, instance, state, turn):
+def write(path, instance, turn):
     snap = {"protocol": "meltycat-signal", "protocolVersion": 1, "source": SOURCE, "instance": instance,
-            "state": state, "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "state": "working", "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "ttlSeconds": TTL_SECONDS}
     if turn:
         snap["turn"] = turn
@@ -114,13 +115,10 @@ def main():
         # A snapshot belongs to this event only when their turns match, both absent included.
         ours = snap is not None and snap.get("turn") == turn
         if name == "UserPromptSubmit":
-            write(path, instance, "working", turn)
-        elif name == "PermissionRequest":
-            if ours:
-                write(path, instance, "waiting", turn)
-        elif name in ("PreToolUse", "PostToolUse"):
-            if ours and (snap.get("state") == "waiting" or time.time() - os.path.getmtime(path) >= REFRESH_SECONDS):
-                write(path, instance, "working", turn)
+            write(path, instance, turn)
+        elif name == "PreToolUse":
+            if ours and time.time() - os.path.getmtime(path) >= REFRESH_SECONDS:
+                write(path, instance, turn)
         elif ours:
             try:
                 os.unlink(path)
@@ -159,29 +157,8 @@ keeping the entries already there. If the file doesn't exist, create it with exa
         "hooks": [
           {
             "type": "command",
-            "command": "/usr/bin/python3 -I -S \"$HOME/Library/Application Support/meltycat/adapters/claude-code.py\""
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/usr/bin/python3 -I -S \"$HOME/Library/Application Support/meltycat/adapters/claude-code.py\""
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/usr/bin/python3 -I -S \"$HOME/Library/Application Support/meltycat/adapters/claude-code.py\""
+            "command": "/usr/bin/python3 -I -S \"$HOME/Library/Application Support/meltycat/adapters/claude-code.py\"",
+            "async": true
           }
         ]
       }
@@ -210,8 +187,9 @@ keeping the entries already there. If the file doesn't exist, create it with exa
 }
 ```
 
-Check that the file is still valid JSON. Claude Code loads hooks when a session starts, so the change applies to
-new sessions.
+Only the start and end of each request and of each session wait for the adapter. Before each tool use it runs in
+the background, so tools never wait for it. Check that the file is still valid JSON. Claude Code loads hooks when
+a session starts, so the change applies to new sessions.
 
 ### 4. Test
 
@@ -242,6 +220,6 @@ new sessions.
    `~/Library/Application Support/meltycat/signal-locks/claude-code.lock`. Remove those three folders only if they
    are then empty.
 
-## Windows: Codex
+## Codex on Windows
 
 Written with the Windows adapter.
