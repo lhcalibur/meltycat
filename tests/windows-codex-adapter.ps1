@@ -1,0 +1,137 @@
+param([Parameter(Mandatory)][string]$Adapter)
+
+$ErrorActionPreference = 'Stop'
+$adapterPath = (Resolve-Path -LiteralPath $Adapter).Path
+$root = Join-Path (Split-Path -Parent $adapterPath) ('adapter-test-' + [guid]::NewGuid().ToString('N'))
+$signals = Join-Path $root 'signals'
+$lockPath = Join-Path $root 'signal-locks/codex.lock'
+$alpha = Join-Path $signals 'codex.alpha.json'
+$beta = Join-Path $signals 'codex.beta.json'
+$elapsed = [Collections.Generic.List[double]]::new()
+
+function Assert($condition, [string]$message) {
+    if (-not $condition) { throw $message }
+}
+
+function Send-Json([string]$payload) {
+    $start = [Diagnostics.ProcessStartInfo]::new($adapterPath)
+    $start.UseShellExecute = $false
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.EnvironmentVariables['MELTYCAT_ADAPTER_TEST_ROOT'] = $root
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($payload)
+        $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+        $process.StandardInput.Close()
+        if (-not $process.WaitForExit(1000)) {
+            $process.Kill()
+            throw 'Adapter exceeded one second'
+        }
+        $watch.Stop()
+        $elapsed.Add($watch.Elapsed.TotalMilliseconds)
+        Assert ($process.ExitCode -eq 0 -and -not $process.StandardOutput.ReadToEnd() -and
+                -not $process.StandardError.ReadToEnd()) 'Adapter must exit successfully and silently'
+    } finally {
+        $process.Dispose()
+    }
+}
+
+function Send-Hook([string]$name, [string]$session, [string]$turn = '') {
+    $payload = @{ hook_event_name = $name; session_id = $session; prompt = 'not for the signal';
+                  cwd = 'C:/private'; tool_name = 'private tool' }
+    if ($turn) { $payload.turn_id = $turn }
+    Send-Json ($payload | ConvertTo-Json -Compress)
+}
+
+function Read-Snapshot([string]$path) {
+    Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+}
+
+try {
+    New-Item -ItemType Directory -Path $root | Out-Null
+    Send-Json 'invalid JSON'
+    Send-Json '{"hook_event_name":"UserPromptSubmit","session_id":"alpha","turn_id":null}'
+    Send-Hook SessionStart alpha
+    Send-Hook PostToolUse alpha orphan
+    Assert (-not (Test-Path -LiteralPath $signals)) 'Unowned or malformed events must not create signals'
+
+    Send-Hook UserPromptSubmit alpha first
+    $snapshot = Read-Snapshot $alpha
+    $fields = $snapshot.PSObject.Properties.Name -join ','
+    Assert ($fields -eq 'protocol,protocolVersion,source,instance,state,turn,updatedAt,ttlSeconds') 'Unexpected data in snapshot'
+    Assert ($snapshot.protocol -eq 'meltycat-signal' -and $snapshot.protocolVersion -eq 1 -and
+            $snapshot.source -eq 'codex' -and $snapshot.instance -eq 'alpha' -and $snapshot.state -eq 'working' -and
+            $snapshot.turn -eq 'first' -and $snapshot.updatedAt -match '^\d{4}-.+Z$' -and $snapshot.ttlSeconds -eq 900) 'Invalid start snapshot'
+
+    $before = Get-Content -LiteralPath $alpha -Raw
+    Send-Hook PostToolUse alpha first
+    Assert ($before -ceq (Get-Content -LiteralPath $alpha -Raw)) 'Working refresh was not throttled'
+    [IO.File]::SetLastWriteTimeUtc($alpha, [DateTime]::UtcNow.AddSeconds(-6))
+    Send-Hook PostToolUse alpha first
+    Assert ($before -cne (Get-Content -LiteralPath $alpha -Raw)) 'Working did not refresh after five seconds'
+
+    Send-Hook PermissionRequest alpha first
+    Assert ((Read-Snapshot $alpha).state -eq 'waiting') 'Approval did not publish waiting'
+    Send-Hook PostToolUse alpha first
+    Assert ((Read-Snapshot $alpha).state -eq 'working') 'Tool completion did not resume immediately'
+
+    Send-Hook UserPromptSubmit beta second
+    Send-Hook UserPromptSubmit alpha newer
+    Send-Hook Stop alpha first
+    Send-Hook PermissionRequest alpha first
+    Send-Hook PostToolUse alpha first
+    Send-Hook Stop alpha
+    Assert ((Read-Snapshot $alpha).turn -eq 'newer' -and (Read-Snapshot $alpha).state -eq 'working') 'An old event changed the new turn'
+    Send-Hook Interrupt alpha newer
+    Assert (-not (Test-Path -LiteralPath $alpha) -and (Test-Path -LiteralPath $beta)) 'Interrupt removed the wrong session'
+    Send-Hook Stop beta second
+    Assert (-not (Test-Path -LiteralPath $beta)) 'Stop failed to remove its session'
+
+    Send-Hook UserPromptSubmit alpha
+    Assert (-not (Read-Snapshot $alpha).PSObject.Properties['turn']) 'Missing turn was published'
+    Send-Hook Stop alpha
+    Assert (-not (Test-Path -LiteralPath $alpha)) 'Turnless Stop did not clean up its snapshot'
+
+    $normalizedId = 'invalid--' + ('a' * 55)
+    Send-Hook UserPromptSubmit ('invalid/' + [char]0x2603 + ('a' * 80)) 'part/one'
+    $normalized = Read-Snapshot (Join-Path $signals "codex.$normalizedId.json")
+    Assert ($normalized.instance -ceq $normalizedId -and $normalized.turn -ceq 'part-one') 'IDs were not normalized'
+
+    $held = [IO.File]::Open($lockPath, 'Open', 'ReadWrite', 'ReadWrite')
+    try {
+        $held.Lock(0, 1)
+        Send-Hook UserPromptSubmit alpha locked
+        Assert (-not (Test-Path -LiteralPath $alpha)) 'Adapter wrote without the source lock'
+    } finally {
+        $held.Dispose()
+    }
+
+    Send-Hook UserPromptSubmit alpha first
+    $held = [IO.File]::Open($alpha, 'Open', 'Read', 'Read')
+    try {
+        Send-Hook UserPromptSubmit alpha blocked
+        Send-Hook Stop alpha first
+        Assert ((Read-Snapshot $alpha).turn -eq 'first') 'A failed replace or delete lost the previous signal'
+        Assert (@(Get-ChildItem -LiteralPath $signals -Force -Filter '.codex.*').Count -eq 0) 'Failed publish left a temporary file'
+    } finally {
+        $held.Dispose()
+    }
+    Send-Hook Stop alpha first
+    Assert (-not (Test-Path -LiteralPath $alpha)) 'Snapshot could not be removed after reader closed'
+
+    $elapsed.Sort()
+    $median = $elapsed[[int][Math]::Floor($elapsed.Count / 2)]
+    Write-Host ('Windows Codex adapter passed ({0} hook processes; median {1:N0} ms, maximum {2:N0} ms)' -f
+                $elapsed.Count, $median, $elapsed[$elapsed.Count - 1])
+} finally {
+    # This GUID-named fixture sits beside the test executable in the build directory.
+    if (Test-Path -LiteralPath $root) {
+        $resolvedRoot = (Resolve-Path -LiteralPath $root).Path
+        if ($resolvedRoot -ceq $root -and (Split-Path -Parent $resolvedRoot) -ceq (Split-Path -Parent $adapterPath)) {
+            Remove-Item -LiteralPath $resolvedRoot -Recurse -Force
+        }
+    }
+}
