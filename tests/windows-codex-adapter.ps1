@@ -51,11 +51,24 @@ function Read-Snapshot([string]$path) {
 }
 
 try {
+    $adapterSources = Join-Path $PSScriptRoot '../encounters/adapters/codex'
+    $template = Get-Content -Raw (Join-Path $adapterSources 'codex-hooks.windows.json') | ConvertFrom-Json
+    $events = $template.hooks.PSObject.Properties
+    Assert (-not (Compare-Object @($events.Name) @('UserPromptSubmit', 'PreToolUse', 'Stop', 'Interrupt'))) 'Unexpected hook set'
+    $background = @($events | Where-Object { $_.Value.hooks.async })
+    Assert ($background.Count -eq 1 -and $background[0].Name -eq 'PreToolUse') 'Only PreToolUse may run in the background'
+    $guide = (Get-Content -Raw (Join-Path $PSScriptRoot '../encounters/GUIDE.md')).Replace("`r`n", "`n")
+    $fence = ([string][char]96) * 3
+    foreach ($copy in @(@{ Language = 'cpp'; File = 'windows.cpp' }, @{ Language = 'json'; File = 'codex-hooks.windows.json' })) {
+        $source = (Get-Content -Raw (Join-Path $adapterSources $copy.File)).Replace("`r`n", "`n")
+        Assert ($guide.Contains($fence + $copy.Language + "`n" + $source + $fence)) "Guide and $($copy.File) differ"
+    }
+
     New-Item -ItemType Directory -Path $root | Out-Null
     Send-Json 'invalid JSON'
     Send-Json '{"hook_event_name":"UserPromptSubmit","session_id":"alpha","turn_id":null}'
     Send-Hook SessionStart alpha
-    Send-Hook PostToolUse alpha orphan
+    Send-Hook PreToolUse alpha orphan
     Assert (-not (Test-Path -LiteralPath $signals)) 'Unowned or malformed events must not create signals'
 
     Send-Hook UserPromptSubmit alpha first
@@ -67,27 +80,30 @@ try {
             $snapshot.turn -eq 'first' -and $snapshot.updatedAt -match '^\d{4}-.+Z$' -and $snapshot.ttlSeconds -eq 900) 'Invalid start snapshot'
 
     $before = Get-Content -LiteralPath $alpha -Raw
-    Send-Hook PostToolUse alpha first
+    Send-Hook PreToolUse alpha first
     Assert ($before -ceq (Get-Content -LiteralPath $alpha -Raw)) 'Working refresh was not throttled'
     [IO.File]::SetLastWriteTimeUtc($alpha, [DateTime]::UtcNow.AddSeconds(-6))
-    Send-Hook PostToolUse alpha first
+    Send-Hook PreToolUse alpha first
     Assert ($before -cne (Get-Content -LiteralPath $alpha -Raw)) 'Working did not refresh after five seconds'
 
+    $before = Get-Content -LiteralPath $alpha -Raw
+    [IO.File]::SetLastWriteTimeUtc($alpha, [DateTime]::UtcNow.AddSeconds(-6))
     Send-Hook PermissionRequest alpha first
-    Assert ((Read-Snapshot $alpha).state -eq 'waiting') 'Approval did not publish waiting'
     Send-Hook PostToolUse alpha first
-    Assert ((Read-Snapshot $alpha).state -eq 'working') 'Tool completion did not resume immediately'
+    Assert ($before -ceq (Get-Content -LiteralPath $alpha -Raw)) 'Unregistered events changed the snapshot'
 
     Send-Hook UserPromptSubmit beta second
     Send-Hook UserPromptSubmit alpha newer
+    $newer = Get-Content -LiteralPath $alpha -Raw
+    [IO.File]::SetLastWriteTimeUtc($alpha, [DateTime]::UtcNow.AddSeconds(-6))
     Send-Hook Stop alpha first
-    Send-Hook PermissionRequest alpha first
-    Send-Hook PostToolUse alpha first
+    Send-Hook PreToolUse alpha first
     Send-Hook Stop alpha
-    Assert ((Read-Snapshot $alpha).turn -eq 'newer' -and (Read-Snapshot $alpha).state -eq 'working') 'An old event changed the new turn'
+    Assert ($newer -ceq (Get-Content -LiteralPath $alpha -Raw)) 'An old event changed the new turn'
     Send-Hook Interrupt alpha newer
     Assert (-not (Test-Path -LiteralPath $alpha) -and (Test-Path -LiteralPath $beta)) 'Interrupt removed the wrong session'
     Send-Hook Stop beta second
+    Send-Hook PreToolUse beta second
     Assert (-not (Test-Path -LiteralPath $beta)) 'Stop failed to remove its session'
 
     Send-Hook UserPromptSubmit alpha

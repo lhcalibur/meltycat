@@ -25,12 +25,11 @@ constexpr size_t maxEventBytes = 256 * 1024;
 constexpr size_t maxSnapshotBytes = 4096;
 constexpr ULONGLONG refreshInterval = 5 * 10'000'000ULL;
 
-enum class Event { Start, Wait, CompleteTool, End };
+enum class Event { Start, Refresh, End };
 
 std::optional<Event> GetEvent(std::wstring_view name) {
     if (name == L"UserPromptSubmit") return Event::Start;
-    if (name == L"PermissionRequest") return Event::Wait;
-    if (name == L"PostToolUse") return Event::CompleteTool;
+    if (name == L"PreToolUse") return Event::Refresh;
     if (name == L"Stop" || name == L"Interrupt") return Event::End;
     return {};
 }
@@ -111,11 +110,6 @@ bool EnsureDirectory(const Path& path) {
     return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-struct Snapshot {
-    bool waiting = false;
-    ULONGLONG modified = 0;
-};
-
 ULONGLONG FileTicks(FILETIME time) {
     ULARGE_INTEGER value{};
     value.LowPart = time.dwLowDateTime;
@@ -123,7 +117,7 @@ ULONGLONG FileTicks(FILETIME time) {
     return value.QuadPart;
 }
 
-std::optional<Snapshot> ReadOwned(const Path& file, const std::string& instance, const std::string& turn) {
+std::optional<ULONGLONG> ReadOwnedLastWrite(const Path& file, const std::string& instance, const std::string& turn) {
     HANDLE raw = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                              nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (raw == INVALID_HANDLE_VALUE) return {};
@@ -145,10 +139,10 @@ std::optional<Snapshot> ReadOwned(const Path& file, const std::string& instance,
                            : !turn.empty()) return {};
     const auto state = json.GetNamedString(L"state");
     if (state != L"waiting" && state != L"working") return {};
-    return Snapshot{state == L"waiting", FileTicks(info.ftLastWriteTime)};
+    return FileTicks(info.ftLastWriteTime);
 }
 
-std::string Encode(const std::string& instance, const std::string& turn, bool waiting, FILETIME utc) {
+std::string Encode(const std::string& instance, const std::string& turn, FILETIME utc) {
     SYSTEMTIME time{};
     if (!FileTimeToSystemTime(&utc, &time)) return {};
     char stamp[32]{};
@@ -156,7 +150,7 @@ std::string Encode(const std::string& instance, const std::string& turn, bool wa
                   time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond, time.wMilliseconds);
     std::string json = "{\"protocol\":\"meltycat-signal\",\"protocolVersion\":1,\"source\":\"codex\",\"instance\":\"";
     json += instance;
-    json += waiting ? "\",\"state\":\"waiting\"" : "\",\"state\":\"working\"";
+    json += "\",\"state\":\"working\"";
     if (!turn.empty()) json += ",\"turn\":\"" + turn + '"';
     json += ",\"updatedAt\":\"";
     json += stamp;
@@ -216,24 +210,22 @@ void Apply(const JsonObject& json, Clock::time_point deadline) {
 
     const auto final = signals / ("codex." + instance + ".json");
     if (*event == Event::Start && !EnsureDirectory(signals)) return;
-    const bool waiting = *event == Event::Wait;
     if (*event != Event::Start) {
-        const auto current = ReadOwned(final, instance, turn);
-        if (!current) return;
+        // A delayed background refresh must not recreate a stopped turn or overwrite a newer one.
+        const auto modified = ReadOwnedLastWrite(final, instance, turn);
+        if (!modified) return;
         if (*event == Event::End) {
             Retry(deadline, [&] { return DeleteFileW(final.c_str()); });
             return;
         }
-        if (waiting == current->waiting) {
-            FILETIME now{};
-            GetSystemTimeAsFileTime(&now);
-            const auto ticks = FileTicks(now);
-            if (ticks >= current->modified && ticks - current->modified < refreshInterval) return;
-        }
+        FILETIME now{};
+        GetSystemTimeAsFileTime(&now);
+        const auto ticks = FileTicks(now);
+        if (ticks >= *modified && ticks - *modified < refreshInterval) return;
     }
     FILETIME now{};
     GetSystemTimePreciseAsFileTime(&now);
-    Publish(final, Encode(instance, turn, waiting, now), deadline);
+    Publish(final, Encode(instance, turn, now), deadline);
 }
 }  // namespace
 

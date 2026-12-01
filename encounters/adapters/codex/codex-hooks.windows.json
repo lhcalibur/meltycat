@@ -11,23 +11,13 @@
         ]
       }
     ],
-    "PermissionRequest": [
+    "PreToolUse": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
-            "timeout": 1
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "async": true,
             "timeout": 1
           }
         ]

@@ -16,6 +16,7 @@ scenarios in its folder. Removing an Encounter's folder leaves these rules and t
 | `replays/*.json` | Signal sequences with the expected reader result, for unit tests and for replaying by hand |
 | `replays/idle/*.json` | Idle trigger sequences with injected rolls and the expected presence (3.3) |
 | `adapters/claude-code/` | The reference Signal Adapter for Claude Code on macOS, its hook entries and its tests |
+| `adapters/codex/` | The reference Signal Adapter for the Codex desktop app on Windows and its hook entries |
 | `crab/` | The Crab Encounter: its Scene, its `CONTRACT.md` (choreography `sneak`, look, text) and its `ACCEPTANCE.md` |
 
 Status: Gate 0 passed at `a897b78`. The cat's requests (section 4) and the choreography were reworked after
@@ -109,8 +110,9 @@ names or anything else from the session.
   lock, the adapter does nothing. Under the lock:
   - **Start of a turn**: write `working` with this `turn`, replacing whatever is there.
   - **Refresh, `waiting`, resume**: only when the current file exists and has this `turn`; otherwise do nothing.
-    Refresh on activity events at most once every 5 seconds. Write `waiting` only for waits the adapter has
-    observed in Step 1, and `working` again when the turn resumes.
+    Refresh on activity events at most once every 5 seconds. The reference adapters publish `working` for
+    the entire turn. An adapter may publish `waiting` for waits it has observed in Step 1 and must publish
+    `working` again when the turn resumes.
   - **End of a turn, cancel, session end**: delete the file only when it has this `turn`.
   - **Events without a turn id** may only start a snapshot without `turn`, or refresh or remove one without
     `turn`. They never remove a snapshot that has a `turn`; that is left to its TTL.
@@ -455,11 +457,25 @@ To be settled by measurement, mostly in Step 1, and written back here:
   open, with the same ids as its start, and no `SessionEnd` came with it. One `SessionEnd` carrying only
   `session_id` arrived about 60 seconds after a `Stop`; what triggered it is not known yet. Two overlapping
   chats kept separate ids. An automatically reviewed tool use runs `PermissionRequest` → `PostToolUse` → `Stop`;
-  pressing stop sends `Interrupt`. Back in the same chat, the next turn reuses the `session_id` with a new
-  `turn_id`. Still to measure: a manual approval, a force quit and reopening, and the late `SessionEnd`.
-- **`ttlSeconds` default**: from the longest silent gaps seen during long thinking and long approval waits, and how
-  long a force-quit file may linger. Claude Code: 300 (above). Codex: to be set with its adapter.
-- **`waiting`**: which waits each adapter can really tell apart. v0.3 treats `waiting` like `working`.
+  pressing stop sends `Interrupt` with the same turn ID. Back in the same chat, the next turn reuses the
+  `session_id` with a new `turn_id`. The reference adapter (`adapters/codex/`) uses these four events:
+
+  | Event | Adapter writes |
+  | --- | --- |
+  | `UserPromptSubmit` | `working`, `turn` = `turn_id` |
+  | `PreToolUse` | Background refresh for the owned turn, at most every 5 s |
+  | `Stop` | Delete the owned turn on normal completion, even if the chat stays open |
+  | `Interrupt` | Delete the owned turn when it is cancelled |
+
+  *Codex desktop runtime 0.171.0-alpha.13.2, measured 2026-12-01.* Two concurrent chats kept separate signals.
+  Interrupting one removed only its signal. A separately launched Codex process kept its signal after a forced
+  exit. MeltyCat picked it up after a restart and its reader ignored it once the 15-minute TTL elapsed. The
+  adapter took about 14 ms directly and the host took about 0.3–0.4 s per measured synchronous command hook.
+  The reference config keeps that wait to the beginning and end of a turn, about 0.6–0.8 s total on the test
+  machine. A manual approval card was not observed.
+- **`ttlSeconds` defaults**: 300 for Claude Code and 900 for Codex. A turn with no refresh for its full TTL
+  expires, including a long single tool call or approval wait. The values remain provisional.
+- **`waiting`**: v0.3 treats it like `working`. Both shipped adapters keep `working` while approval is pending.
 - **Reader interval** (2 s) and **`lingerSeconds`** (4 s): confirmed with real adapters in Step 4.
 - **Overlay growth**: how far left each build can extend its window, and behaviour near screen edges and on
   narrow windows.

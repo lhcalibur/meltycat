@@ -14,17 +14,17 @@ Connect your AI, and the crab also visits while it works on your request. Two se
 macOS, and Codex on Windows. For Claude Code on Windows or Codex on macOS, the guide shows your AI how to build one
 from these.
 
-1. In the Encounters window, click **Copy Install Guide**.
-2. Paste it to Claude Code or Codex and ask it to set things up. It shows you the change before making it.
+1. Open the [installation guide](GUIDE.md).
+2. Give it to Claude Code or Codex and ask it to set things up. It shows you the change before making it.
 3. Send it any request in a new session. The window shows when MeltyCat last heard from it.
 
-The guide is also here: [GUIDE.md](GUIDE.md). You can follow it by hand.
+You can also follow the guide by hand.
 
 ## Privacy
 
 The connection is a tiny program run by Claude Code or Codex. It writes one small file per session saying only
-that it is working on a request. It never writes your prompts, files, paths or tool names. MeltyCat only reads that
-folder, and only while the switch is on. Nothing leaves your computer.
+that it is working on a request. It never writes your prompts, files, paths or tool names. MeltyCat reads that
+folder while the switch is on. The adapter keeps its signals on your computer.
 
 ## Remove
 
