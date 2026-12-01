@@ -9,10 +9,14 @@ scenarios in its folder. Removing an Encounter's folder leaves these rules and t
 
 | File | What it is |
 | --- | --- |
+| `README.md` | For people using MeltyCat: what Encounters is, turning it on, connecting a tool, privacy |
+| `GUIDE.md` | For the person's AI: installing, testing and removing an adapter, with the adapter inline |
 | `CONTRACT.md` | This file: signals, Scene format and trigger, what a guest may ask of the cat, the stage, the window |
 | `ACCEPTANCE.md` | Platform scenarios both builds must pass, by gate |
 | `replays/*.json` | Signal sequences with the expected reader result, for unit tests and for replaying by hand |
 | `replays/idle/*.json` | Idle trigger sequences with injected rolls and the expected presence (3.3) |
+| `adapters/claude-code/` | The reference Signal Adapter for Claude Code on macOS, its hook entries and its tests |
+| `adapters/codex/` | The reference Signal Adapter for the Codex desktop app on Windows and its hook entries |
 | `crab/` | The Crab Encounter: its Scene, its `CONTRACT.md` (choreography `sneak`, look, text) and its `ACCEPTANCE.md` |
 
 Status: Gate 0 passed at `a897b78`. The cat's requests (section 4) and the choreography were reworked after
@@ -106,8 +110,9 @@ names or anything else from the session.
   lock, the adapter does nothing. Under the lock:
   - **Start of a turn**: write `working` with this `turn`, replacing whatever is there.
   - **Refresh, `waiting`, resume**: only when the current file exists and has this `turn`; otherwise do nothing.
-    Refresh on activity events at most once every 5 seconds. Write `waiting` only for waits the adapter has
-    observed in Step 1, and `working` again when the turn resumes.
+    Refresh on activity events at most once every 5 seconds. The reference adapters publish `working` for
+    the entire turn. An adapter may publish `waiting` for waits it has observed in Step 1 and must publish
+    `working` again when the turn resumes.
   - **End of a turn, cancel, session end**: delete the file only when it has this `turn`.
   - **Events without a turn id** may only start a snapshot without `turn`, or refresh or remove one without
     `turn`. They never remove a snapshot that has a `turn`; that is left to its TTL.
@@ -374,8 +379,11 @@ Encounters is disabled, or under reduce motion, it vanishes at once. A match whi
 poof settings. It opens the window; it carries no check mark.
 
 **Window.** One row: a still frame of the guest drawn by the build's renderer, standing on a ledge; the
-Encounter's name and a short description, whose text its contract gives; the switch. Below it, the status. Each
-build uses its native controls.
+Encounter's name and a short description, whose text its contract gives; the switch. Below it, the status, then a
+`copyGuide` button. Each build uses its native controls.
+
+**Copy Install Guide.** The button puts `GUIDE.md`, bundled with the build, on the clipboard as plain text,
+unchanged, and reads `copied` for 2 s. It works with the switch on or off.
 
 **Status**, refreshed every reader interval (2 s):
 
@@ -395,6 +403,8 @@ in `cameWith`. The following strings are shared.
 | Key | English | 简体中文 |
 | --- | --- | --- |
 | `menuTitle` | Encounters… | 际遇… |
+| `copyGuide` | Copy Install Guide | 复制安装指南 |
+| `copied` | Copied | 已复制 |
 | `off` | Off | 已关闭 |
 | `notHeard` | No signal from Claude Code or Codex yet | 还没收到 Claude Code 或 Codex 的信号 |
 | `heard` | Last signal from {tool}: {when} | 上次收到 {tool} 的信号：{when} |
@@ -419,19 +429,32 @@ To be settled by measurement, mostly in Step 1, and written back here:
 
   *Claude Code 2.1.332, measured 2026-11-28.* Every hook input carries `session_id`. `UserPromptSubmit`,
   `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop` and `SessionEnd` also carry `prompt_id`, one per
-  turn, which serves as `turn`. Proposed mapping:
+  turn, which serves as `turn`. The reference adapter (`adapters/claude-code/`) maps them:
 
   | Event | Adapter writes |
   | --- | --- |
   | `UserPromptSubmit` | `working`, `turn` = `prompt_id` |
-  | `PreToolUse`, `PostToolUse` | refresh (`working`) |
-  | `PermissionRequest` | `waiting` |
+  | `PreToolUse` | refresh, at most every 5 s. Hooked with `async`, so tools never wait for it |
   | `Stop` | delete if `turn` matches. Fires at the end of every turn, also while the session stays open |
   | `SessionEnd` | delete. Also fires when a `-p` run is interrupted with SIGINT, which sends no `Stop` |
 
   SIGKILL sends nothing, so the file stays until its TTL. No event arrives while the model thinks without using
-  tools, or while an approval prompt is open, so `ttlSeconds` has to cover those gaps. Still to measure in an
-  interactive session: Esc cancelling a turn, approving and resuming, and subagents.
+  tools, or while an approval prompt is open, so `ttlSeconds` has to cover those gaps.
+
+  *Interactive, measured 2026-11-29.* Esc during a tool or while streaming fires no hook (no `Stop`,
+  `StopFailure` or `PostToolUseFailure`); the next `UserPromptSubmit` is the first event, and it replaces the
+  snapshot. `Interrupt` is not a Claude Code hook event. A background subagent's main turn sends its `Stop` while
+  the subagent runs; its hand-back opens a new turn with its own `Stop`. Every `Stop` is followed by an internal
+  `SubagentStop` with an empty `agent_type`, which is not a turn end and is not mapped. Decided: the adapter
+  refreshes on every activity event and writes `ttlSeconds` 300, rather than watching the transcript. A cancelled
+  turn therefore keeps the guest until the next prompt or 5 minutes, and a single tool run longer than 5 minutes
+  drops it until the next event. Approving and resuming are checked live in Gate 4 scenario 22.
+
+  *Claude Code 2.1.333, measured 2026-12-01.* Unchanged: Esc while streaming sent nothing, not even an idle
+  `Notification`, in the 3 minutes after. A synchronous hook holds the tool until it returns; one marked
+  `"async": true` doesn't. Only the four events above are hooked, and only `PreToolUse` runs once per tool, so a
+  turn waits on the adapter twice (about 0.1 s each, at its start and end). `PostToolUse` would repeat
+  `PreToolUse`, and `PermissionRequest` would only write `waiting`, which v0.3 shows like `working`.
 
   *Codex, local threads in the ChatGPT App on Windows, measured 2026-11-28.* `SessionStart` (`startup`) carries
   only `session_id`. `UserPromptSubmit`, `PreToolUse`, `PostToolUse` and `Stop` carry `session_id` and
@@ -439,11 +462,25 @@ To be settled by measurement, mostly in Step 1, and written back here:
   open, with the same ids as its start, and no `SessionEnd` came with it. One `SessionEnd` carrying only
   `session_id` arrived about 60 seconds after a `Stop`; what triggered it is not known yet. Two overlapping
   chats kept separate ids. An automatically reviewed tool use runs `PermissionRequest` → `PostToolUse` → `Stop`;
-  pressing stop sends `Interrupt`. Back in the same chat, the next turn reuses the `session_id` with a new
-  `turn_id`. Still to measure: a manual approval, a force quit and reopening, and the late `SessionEnd`.
-- **`ttlSeconds` default**: from the longest silent gaps seen during long thinking and long approval waits, and how
-  long a force-quit file may linger.
-- **`waiting`**: which waits each adapter can really tell apart. v0.3 treats `waiting` like `working`.
+  pressing stop sends `Interrupt` with the same turn ID. Back in the same chat, the next turn reuses the
+  `session_id` with a new `turn_id`. The reference adapter (`adapters/codex/`) uses these four events:
+
+  | Event | Adapter writes |
+  | --- | --- |
+  | `UserPromptSubmit` | `working`, `turn` = `turn_id` |
+  | `PreToolUse` | Background refresh for the owned turn, at most every 5 s |
+  | `Stop` | Delete the owned turn on normal completion, even if the chat stays open |
+  | `Interrupt` | Delete the owned turn when it is cancelled |
+
+  *Codex desktop runtime 0.171.0-alpha.13.2, measured 2026-12-01.* Two concurrent chats kept separate signals.
+  Interrupting one removed only its signal. A separately launched Codex process kept its signal after a forced
+  exit. MeltyCat picked it up after a restart and its reader ignored it once the 15-minute TTL elapsed. The
+  adapter took about 14 ms directly and the host took about 0.3–0.4 s per measured synchronous command hook.
+  The reference config keeps that wait to the beginning and end of a turn, about 0.6–0.8 s total on the test
+  machine. A manual approval card was not observed.
+- **`ttlSeconds` defaults**: 300 for Claude Code and 900 for Codex. A turn with no refresh for its full TTL
+  expires, including a long single tool call or approval wait. The values remain provisional.
+- **`waiting`**: v0.3 treats it like `working`. Both shipped adapters keep `working` while approval is pending.
 - **Reader interval** (2 s) and **`lingerSeconds`** (4 s): confirmed with real adapters in Step 4.
 - **Overlay growth**: how far left each build can extend its window, and behaviour near screen edges and on
   narrow windows.

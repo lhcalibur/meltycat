@@ -13,3 +13,4 @@ for name in CatRenderer Animation Placement Cadence Localization MenuIcon SkinSp
 done
 swiftc -swift-version 5 -framework CoreGraphics -framework ImageIO "${FILES[@]}" "$ROOT"/Tests/*.swift -o "$TMP/tests"
 "$TMP/tests" "$ROOT/../skins" "$ROOT/Tests/golden" "$ROOT/../encounters"
+/usr/bin/python3 -I "$ROOT/../encounters/adapters/claude-code/test_adapter.py" 2>&1 | tail -n 1

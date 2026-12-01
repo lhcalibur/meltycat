@@ -1,0 +1,49 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "timeout": 1
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "async": true,
+            "timeout": 1
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "timeout": 1
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "timeout": 1
+          }
+        ]
+      }
+    ]
+  }
+}

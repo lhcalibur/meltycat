@@ -1,4 +1,5 @@
 #include "skin_window.h"
+#include "clipboard.h"
 
 #include "cat.h"
 #include "skin_resources.h"
@@ -9,7 +10,6 @@
 
 #include <algorithm>
 #include <cwchar>
-#include <cstring>
 
 namespace {
 
@@ -231,24 +231,7 @@ void SkinWindow::Paste() {
 }
 
 void SkinWindow::CopyGuide() {
-    const auto text = SkinLibrary::Guide();
-    const auto size = (text.size() + 1) * sizeof(wchar_t);
-    const auto data = GlobalAlloc(GMEM_MOVEABLE, size);
-    if (!data) return;
-    const auto memory = GlobalLock(data);
-    if (!memory) {
-        GlobalFree(data);
-        return;
-    }
-    std::memcpy(memory, text.c_str(), size);
-    GlobalUnlock(data);
-    bool copied = false;
-    if (OpenClipboard(window_)) {
-        copied = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, data);
-        CloseClipboard();
-    }
-    if (copied) Status(menu_.Text().guideCopied);
-    else GlobalFree(data);
+    if (CopyPlainText(window_, SkinLibrary::Guide())) Status(menu_.Text().guideCopied);
 }
 
 const SkinEntry* SkinWindow::Selected() const {

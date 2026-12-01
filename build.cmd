@@ -39,6 +39,10 @@ cl %MELTYCAT_CXXFLAGS% ^
    user32.lib gdi32.lib gdiplus.lib dwmapi.lib shell32.lib shcore.lib ole32.lib comdlg32.lib comctl32.lib advapi32.lib windowsapp.lib winhttp.lib wtsapi32.lib uuid.lib
 if errorlevel 1 goto failed
 echo Built "%CD%\build\meltycat.exe"
+cl %MELTYCAT_CXXFLAGS% /Fo:build\codex-adapter.obj /Fe:build\meltycat-codex-adapter.exe ^
+   encounters\adapters\codex\windows.cpp /link /MACHINE:X64 /SUBSYSTEM:WINDOWS shell32.lib ole32.lib windowsapp.lib
+if errorlevel 1 goto failed
+echo Built "%CD%\build\meltycat-codex-adapter.exe"
 if /i "%~1"=="--test" (
     cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-tripod-paws.exe tests\windows-tripod-paws.cpp ^
        build\cat.obj build\skin_spec.obj build\skin_library.obj build\meltycat.res ^
@@ -66,6 +70,11 @@ if /i "%~1"=="--test" (
        /link /MACHINE:X64 /SUBSYSTEM:CONSOLE shell32.lib ole32.lib windowsapp.lib gdiplus.lib
     if errorlevel 1 goto failed
     build\windows-encounters-step2.exe
+    if errorlevel 1 goto failed
+    cl %MELTYCAT_CXXFLAGS% /DMELTYCAT_ADAPTER_TEST /Fo:build\codex-adapter-test.obj /Fe:build\codex-adapter-test.exe ^
+       encounters\adapters\codex\windows.cpp /link /MACHINE:X64 /SUBSYSTEM:WINDOWS shell32.lib ole32.lib windowsapp.lib
+    if errorlevel 1 goto failed
+    powershell.exe -NoProfile -NonInteractive -File tests\windows-codex-adapter.ps1 build\codex-adapter-test.exe
     if errorlevel 1 goto failed
 )
 popd
