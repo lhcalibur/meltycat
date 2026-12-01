@@ -441,7 +441,7 @@ With the switch off, nothing reads the signal directory, the window open or not.
 | --- | --- | --- |
 | `menuTitle` | Encounters… | 际遇… |
 | `name` | Crab | 螃蟹 |
-| `description` | While the cat sleeps, a crab sometimes sneaks over. Connect Claude Code or Codex and it also comes while they work for you. | 小猫睡着时，螃蟹偶尔会悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。 |
+| `description` | A crab sometimes sneaks over while your cat sleeps. Connect Claude Code or Codex and it may also visit while you work with them. | 小猫睡着时，螃蟹偶尔会悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。 |
 | `off` | Off | 已关闭 |
 | `on` | On: the crab may come once the cat falls asleep | 已开启：小猫睡着后，螃蟹可能会来 |
 | `asleep` | The cat is asleep, and the crab is here | 小猫睡着了，螃蟹来了 |
