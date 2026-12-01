@@ -643,6 +643,14 @@ struct EncounterRuntime {
 
     static let pollInterval: TimeInterval = 2
 
+    // The install guide as bundled with the app (CONTRACT section 6), for the window's copy button.
+
+    static func guide(in encounters: URL) -> String? {
+
+        try? String(contentsOf: encounters.appendingPathComponent("GUIDE.md"), encoding: .utf8)
+
+    }
+
     // The window's status: whether a guest is here and why, then when a tool was last heard from.
     static func statusLines(_ text: EncountersText, enabled: Bool, visit: Visit, heard: HeardSignals.Last?,
                             now: TimeInterval) -> [String] {

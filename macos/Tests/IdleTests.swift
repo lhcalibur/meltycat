@@ -231,7 +231,11 @@ func encounterStatusLineTests() {
         let t = language.encountersText
         check(t.cameWithFormat.contains("{tool}") && t.heardFormat.contains("{tool}") && t.heardFormat.contains("{when}")
               && t.minutesAgoFormat.contains("{n}") && t.menuTitle.hasSuffix("…"), "status line: \(language.setting) placeholders")
+        check(!t.copyGuide.isEmpty && !t.copied.isEmpty, "copy guide: \(language.setting) text")
     }
+    let en = Language(setting: "en")!.encountersText, zh = Language(setting: "zh-CN")!.encountersText
+    check((en.copyGuide, en.copied, zh.copyGuide, zh.copied) == ("Copy Install Guide", "Copied", "复制安装指南", "已复制"),
+          "copy guide: the contract's English and Chinese")
 }
 
 // Rolls and cooldowns taken in order from a replay (CONTRACT 2.6).
