@@ -4,7 +4,10 @@
  "name": "unmatched-source",
  "description": "A valid snapshot from a source the Scene doesn't list is read but doesn't bring the guest.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,

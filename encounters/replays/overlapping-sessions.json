@@ -4,7 +4,10 @@
  "name": "overlapping-sessions",
  "description": "A Claude Code session and a Codex thread overlap; the guest stays until the last one ends.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,

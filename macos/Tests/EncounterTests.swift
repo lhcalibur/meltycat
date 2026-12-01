@@ -3,9 +3,10 @@ import Foundation
 
 // The shared signal replays, the Crab Scene fixture, and the approach-retreat loop (encounters/CONTRACT.md).
 func encounterTests(_ encounters: URL) {
-    let sceneData = try? Data(contentsOf: encounters.appendingPathComponent("crab.scene.json"))
+    replayTests(encounters.appendingPathComponent("replays"))
+    let sceneData = try? Data(contentsOf: encounters.appendingPathComponent("crab/crab.scene.json"))
     guard let sceneData, let scene = try? Scene.parse(sceneData) else {
-        check(false, "encounters: crab.scene.json parses")
+        check(false, "encounters: crab/crab.scene.json parses")
         return
     }
     check(scene.look == "crab" && scene.trigger.lingerSeconds == 4, "encounters: fixture trigger and look")
@@ -21,14 +22,13 @@ func encounterTests(_ encounters: URL) {
         check(missing.flatMap { try? Scene.parse($0) } == nil, "encounters: every choreography field is required")
     }
 
-    replayTests(encounters.appendingPathComponent("replays"), scene: scene)
     readerLogTests()
     crabTests()
     blinkTests()
     choreographyTests(scene.choreography)
 }
 
-private func replayTests(_ directory: URL, scene: Scene) {
+private func replayTests(_ directory: URL) {
     let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil))?
         .filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent } ?? []
     check(files.count >= 10, "replays: found \(files.count)")
@@ -38,14 +38,17 @@ private func replayTests(_ directory: URL, scene: Scene) {
         guard let data = try? Data(contentsOf: url),
               let replay = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let start = (replay["start"] as? String).flatMap(stamp.date(from:))?.timeIntervalSince1970,
-              let linger = replay["lingerSeconds"] as? Double,
+              let config = replay["trigger"] as? [String: Any],
+              let signal = config["signal"] as? [String: Any],
+              let sources = signal["sources"] as? [String], let states = signal["states"] as? [String],
+              let linger = config["lingerSeconds"] as? Double,
               let steps = replay["steps"] as? [[String: Any]] else {
             check(false, "replay \(name) loads")
             continue
         }
-        check(linger == scene.trigger.lingerSeconds, "replay \(name) uses the fixture linger")
+        let sceneTrigger = Scene.Trigger(sources: Set(sources), states: Set(states), lingerSeconds: linger)
         var files: [String: (data: Data, modified: TimeInterval)] = [:]
-        var trigger = EncounterTrigger(scene.trigger)
+        var trigger = EncounterTrigger(sceneTrigger)
         var log = SignalLog { _ in }
         for (index, step) in steps.enumerated() {
             let now = start + (step["at"] as? Double ?? 0)
@@ -60,7 +63,7 @@ private func replayTests(_ directory: URL, scene: Scene) {
             } else if let file = step["remove"] as? String {
                 files[file] = nil
             } else if step["restartReader"] as? Bool == true {
-                trigger = EncounterTrigger(scene.trigger)
+                trigger = EncounterTrigger(sceneTrigger)
             }
             let entries = files.map { file in
                 SignalReader.Entry(name: file.key, modified: file.value.modified, size: file.value.data.count) {

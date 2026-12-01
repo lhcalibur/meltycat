@@ -4,7 +4,10 @@
  "name": "next-turn-within-linger",
  "description": "A turn ends and the next one starts two seconds later: one visit, no exit and re-entry.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,

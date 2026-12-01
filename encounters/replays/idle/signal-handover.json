@@ -1,0 +1,29 @@
+{
+  "format": "meltycat-idle-replay",
+  "formatVersion": 1,
+  "name": "signal-handover",
+  "description": "No roll while a signal holds; a signal visit's exit cools down too; the sure first hit waits through both. A signal arriving mid-visit keeps the guest after its rounds run out.",
+  "trigger": { "idle": { "asleepSeconds": 10, "chance": 0.5, "rounds": [1, 2], "cooldownSeconds": [180, 300] } },
+  "firstVisitCertain": true,
+  "rolls": [{ "hit": false, "rounds": 1 }],
+  "cooldowns": [180, 200],
+  "steps": [
+    { "at": 0, "set": { "asleep": true, "signal": "present" } },
+    { "at": 15, "expect": { "guest": "present", "roundsLeft": 0 } },
+    { "at": 20, "set": { "signal": "lingering" } },
+    { "at": 20.5, "expect": { "guest": "lingering" } },
+    { "at": 24, "set": { "signal": "absent" } },
+    { "at": 24.5, "expect": { "guest": "absent" } },
+    { "at": 30, "event": "left" },
+    { "at": 209, "expect": { "guest": "absent" } },
+    { "at": 211, "expect": { "guest": "present", "roundsLeft": 1 } },
+    { "at": 220, "set": { "signal": "present" } },
+    { "at": 230, "event": "roundEnded" },
+    { "at": 230.5, "expect": { "guest": "present", "roundsLeft": 0 } },
+    { "at": 240, "set": { "signal": "lingering" } },
+    { "at": 240.5, "expect": { "guest": "lingering" } },
+    { "at": 244, "set": { "signal": "absent" } },
+    { "at": 244.5, "expect": { "guest": "absent" } },
+    { "at": 250, "event": "left" }
+  ]
+}

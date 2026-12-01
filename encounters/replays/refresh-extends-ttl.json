@@ -4,7 +4,10 @@
  "name": "refresh-extends-ttl",
  "description": "Refreshing the snapshot before it expires keeps the guest present past the first TTL.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,

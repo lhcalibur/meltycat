@@ -1,0 +1,24 @@
+{
+  "format": "meltycat-idle-replay",
+  "formatVersion": 1,
+  "name": "reduce-motion-and-pause",
+  "description": "Reduce motion holds the sure first hit back and ends a visit under way. A pause freezes the cooldown.",
+  "trigger": { "idle": { "asleepSeconds": 10, "chance": 0.5, "rounds": [1, 2], "cooldownSeconds": [180, 300] } },
+  "firstVisitCertain": true,
+  "rolls": [{ "hit": true, "rounds": 2 }, { "hit": true, "rounds": 1 }],
+  "cooldowns": [180],
+  "steps": [
+    { "at": 0, "set": { "asleep": true, "reduceMotion": true } },
+    { "at": 19.5, "expect": { "guest": "absent" } },
+    { "at": 20, "set": { "reduceMotion": false } },
+    { "at": 20.5, "expect": { "guest": "present", "roundsLeft": 2 } },
+    { "at": 30, "set": { "reduceMotion": true } },
+    { "at": 30.5, "expect": { "guest": "absent", "roundsLeft": 0 } },
+    { "at": 35, "event": "left" },
+    { "at": 36, "set": { "reduceMotion": false, "paused": true } },
+    { "at": 300, "set": { "paused": false } },
+    { "at": 300.5, "expect": { "guest": "absent" } },
+    { "at": 478, "expect": { "guest": "absent" } },
+    { "at": 479.5, "expect": { "guest": "present", "roundsLeft": 1 } }
+  ]
+}

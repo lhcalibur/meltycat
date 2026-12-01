@@ -4,7 +4,10 @@
  "name": "waiting-counts-as-present",
  "description": "A turn blocks on an approval and resumes; the guest stays the whole time.",
  "start": "2026-11-28T23:00:00Z",
- "lingerSeconds": 4,
+ "trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "lingerSeconds": 4
+ },
  "steps": [
   {
    "at": 0,

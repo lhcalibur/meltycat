@@ -105,7 +105,7 @@ std::wstring_view PresenceName(Presence presence) {
     return {};
 }
 
-int RunReplay(const fs::path& file, Scene scene) {
+int RunReplay(const fs::path& file) {
     std::ifstream stream(file, std::ios::binary);
     if (!stream) throw std::runtime_error("could not open shared replay");
     const std::string data(std::istreambuf_iterator<char>{stream}, {});
@@ -113,7 +113,21 @@ int RunReplay(const fs::path& file, Scene scene) {
     const auto start = ParseUtc(replay.GetNamedString(L"start"));
     if (!start || replay.GetNamedString(L"format") != L"meltycat-signal-replay" ||
         replay.GetNamedNumber(L"formatVersion") != 1) throw std::runtime_error("invalid shared replay header");
-    scene.linger = std::chrono::duration<double>(replay.GetNamedNumber(L"lingerSeconds"));
+    const auto config = replay.GetNamedObject(L"trigger");
+    const auto signal = config.GetNamedObject(L"signal");
+    Scene scene;
+    for (const auto& source : signal.GetNamedArray(L"sources")) scene.sources.emplace_back(source.GetString());
+    for (const auto& state : signal.GetNamedArray(L"states")) {
+        const auto value = state.GetString();
+        if (value == L"working") scene.states.push_back(WorkState::Working);
+        else if (value == L"waiting") scene.states.push_back(WorkState::Waiting);
+        else throw std::runtime_error("unknown state in replay trigger");
+    }
+    const auto linger = config.GetNamedNumber(L"lingerSeconds");
+    if (scene.sources.empty() || scene.states.empty() || !std::isfinite(linger) || linger < 0) {
+        throw std::runtime_error("invalid signal replay trigger");
+    }
+    scene.linger = std::chrono::duration<double>(linger);
     const ReplayDirectory directory;
     SignalReader reader(directory.Path());
     Trigger trigger;
@@ -153,14 +167,14 @@ int RunReplay(const fs::path& file, Scene scene) {
     return assertions;
 }
 
-void CheckReplays(const fs::path& source, const Scene& scene, int& failures) {
+void CheckReplays(const fs::path& source, int& failures) {
     int count = 0;
     int assertions = 0;
     for (const auto& entry : fs::directory_iterator(source)) {
         if (entry.path().extension() != L".json") continue;
         ++count;
         try {
-            const int passed = RunReplay(entry.path(), scene);
+            const int passed = RunReplay(entry.path());
             assertions += passed;
             std::cout << "PASS " << entry.path().filename().string() << " (" << passed << " assertions)\n";
         } catch (const std::exception& error) {
@@ -471,11 +485,11 @@ int main() {
     winrt::init_apartment(winrt::apartment_type::single_threaded);
     int failures = 0;
     try {
+        CheckReplays(L"encounters/replays", failures);
+        CheckConcurrentPublication(failures);
         const auto scene = LoadCrabScene();
         Check(scene.has_value(), "the executable resource contains a valid shared Crab Scene", failures);
         if (scene) {
-            CheckReplays(L"encounters/replays", *scene, failures);
-            CheckConcurrentPublication(failures);
             CheckPeeking(*scene, failures);
             CheckNearAndReturn(*scene, failures);
             CheckGeometryAndCancellation(*scene, failures);
