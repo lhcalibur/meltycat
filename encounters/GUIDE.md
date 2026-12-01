@@ -1,22 +1,48 @@
 # Connecting MeltyCat Encounters to Claude Code or Codex
 
 This guide is written for an AI assistant. The person you are helping wants the crab in MeltyCat to come by while
-they work with you. Two setups are ready: Claude Code on macOS, and Codex on Windows. Follow the one that matches
-step by step, and talk to the person in their language.
-
-What it does: a small adapter runs on each of your hook events and writes one tiny file saying "a turn is in
-progress" or "waiting for the user". MeltyCat reads that folder. Nothing leaves the computer.
+they work with you. Two setups are ready: Claude Code on macOS, and Codex on Windows. For Claude Code or Codex on
+the other system, build one from the same tool's reference (see "Another system"). Talk to the person in their
+language.
 
 ## Rules
 
 - **Ask first.** Before changing any settings file, show the person the exact change and wait for their OK.
 - **Touch only what this guide names**: the adapter file, the hook entries you add, and the files the adapter
   creates itself. Keep every other hook and setting as it is.
-- **Copy the adapter exactly.** It must print nothing, always exit successfully, read only the hook's own input,
-  and write only the state. Never make it write prompt text, file paths, tool names or anything else from the
-  session.
+- **Keep the adapter's behaviour.** Copy a reference adapter exactly; one you build for another system must behave
+  the same. It prints nothing, always exits successfully, reads only the hook's own input, and writes only the
+  state. Never make it write prompt text, file paths, tool names or anything else from the session.
 - **Nothing else.** No other software, no background service, no network access.
 - **If a step fails, stop** and tell the person what happened. Don't work around it.
+
+## How it works
+
+While its Encounters switch is on, MeltyCat reads one folder:
+
+- macOS: `~/Library/Application Support/meltycat/signals/`
+- Windows: `%LOCALAPPDATA%\meltycat\signals\`
+
+While the tool works on a request, its adapter keeps one file there for that session, named
+`<source>.<session id>.json`, and removes it when the request ends. The crab comes while such a file exists with
+the source `claude-code` or `codex`. A file says only this:
+
+```json
+{"protocol": "meltycat-signal", "protocolVersion": 1, "source": "claude-code", "instance": "<session id>", "state": "working", "turn": "<request id>", "updatedAt": "2026-12-01T18:00:00Z", "ttlSeconds": 300}
+```
+
+A reference adapter runs on four hook events:
+
+- **A request starts**: write the file, replacing whatever is there.
+- **Before each tool use**: write it again, at most every 5 seconds, and only if the file has this request's id.
+  This keeps a long request alive: MeltyCat ignores a file that hasn't been written for `ttlSeconds`.
+- **The request ends, or the session ends**: delete the file, only if it has this request's id.
+- Each write goes to a temporary file starting with `.` in the same folder, then is renamed over the final name.
+  Every decision and write happens under an exclusive lock on `signal-locks/<source>.lock`, next to `signals/`.
+
+The start and end hooks are quick, so the tool may wait for them. The hook before each tool use runs in the
+background where the tool allows it, so tools never wait. The full rules are in section 2 of
+[the Encounters contract](https://github.com/viztopia/meltycat/blob/main/encounters/CONTRACT.md).
 
 ## Claude Code on macOS
 
@@ -223,3 +249,17 @@ a session starts, so the change applies to new sessions.
 ## Codex on Windows
 
 Written with the Windows adapter.
+
+## Another system
+
+There is no ready setup for Claude Code on Windows or Codex on macOS. You can build one:
+
+1. Start from the same tool's reference adapter and hooks above.
+2. Change the folders to the other system's ("How it works"), and the lock to that system's own: `fcntl.flock` on
+   macOS, `msvcrt.locking` or `LockFileEx` on Windows. On Windows a rename over a file MeltyCat has open can fail
+   for a moment: retry briefly, then give up quietly.
+3. Keep everything in "Rules" and the events and timing in "How it works".
+4. Install, test and remove it the way the reference does.
+5. Tell the person this setup was built here and isn't one MeltyCat has tested.
+
+The crab comes only for Claude Code and Codex. For any other AI tool, tell the person this isn't available.
