@@ -8,6 +8,12 @@
    "sources": ["claude-code", "codex"],
    "states": ["working", "waiting"]
   },
+  "idle": {
+   "asleepSeconds": 10,
+   "chance": 0.5,
+   "rounds": [1, 2],
+   "cooldownSeconds": [180, 300]
+  },
   "lingerSeconds": 4
  },
  "guest": {

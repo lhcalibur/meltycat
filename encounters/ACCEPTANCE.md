@@ -59,19 +59,35 @@ platform's PR: what was run, on which machine, and the result. Rhythm must match
     beside it. Then change only the peek, pause and dash values to make a timid crab (long hesitations, no dashes) and
     a bold one (short hesitations, frequent dashes). Both platforms show the same rhythm from the same file. Needing
     to touch Swift or C++ timing to get there means the boundary is wrong.
+17. **Idle replays.** A unit test feeds every file in `replays/idle/` to the idle trigger and checks each `expect`.
+18. **An idle visit.** Turn the switch on in the window, close the window, and leave the computer alone: about 16 s
+    later (6 s to fall asleep, 10 s asleep) the crab comes, plays one or two rounds and leaves. Wake the cat with
+    real input during a visit: the crab finishes the round under way and leaves. A nudge of the mouse or a single
+    key doesn't count.
+19. **Hand-overs.** Write a `working` snapshot during an idle visit: the crab carries on without re-entering, and
+    stays once its rounds are used up. Remove it: the crab lingers and leaves, and with the cat still asleep it
+    doesn't come back before the cooldown ends. A signal arriving as the last round ends, one returning while
+    lingering, and one returning while the crab leaves each carry on a single visit.
+20. **The first visit.** Turn the switch off and on: the next time the cat has slept `asleepSeconds` the crab comes
+    for sure, also if a signal, a cooldown or a missing perch held it back first. Restart the app with the switch
+    on: the usual chance.
+21. **Window and pauses.** The status lines of section 6: off, on with nothing heard, an idle visit, a signal visit
+    for each tool, minutes since the last signal. With the switch off and the window open, nothing lists the signal
+    directory. Reduce motion: no idle visits. Session lock with the screen still lit, and screen sleep: no rolls,
+    and the visit and the cooldown hold still.
 
 ## Gate 4: real adapters and release
 
-17. **Real turns.** With the adapter installed: start, wait for approval, resume, finish (chat still open), cancel,
+22. **Real turns.** With the adapter installed: start, wait for approval, resume, finish (chat still open), cancel,
     two sessions at once, force quit then let the TTL expire, restart MeltyCat mid-turn. The crab is present exactly
     while a turn runs (plus linger, plus TTL after a crash). An adapter failure never delays or breaks the tool.
-18. **Desktop.** Switching windows (the crab follows the perch), a window too narrow for `farDistance`, a window
+23. **Desktop.** Switching windows (the crab follows the perch), a window too narrow for `farDistance`, a window
     too narrow for the crab, multiple displays, display scaling, click-through on the crab, full-screen windows,
     screen sleep and session lock (no catch-up loops on wake), reduce motion (crab static, the cat left alone),
     redraw at rest.
-19. **Performance.** Same machine, same skin, 20 minutes each: v0.2.1, Encounters off, Encounters on with no guest,
+24. **Performance.** Same machine, same skin, 20 minutes each: v0.2.1, Encounters off, Encounters on with no guest,
     guest waiting far, guest moving. Record CPU, memory, wake-ups and entrance latency, and note whether the
     moving guest is distracting after 20 minutes.
-20. **Release.** v0.3 ships when both platforms pass Gates 1–4. If local Codex hooks prove unworkable on Windows,
-    Windows still passes scenarios 1–16 with hand-written signals, the failure is reported to the maintainer, who
+25. **Release.** v0.3 ships when both platforms pass Gates 1–4. If local Codex hooks prove unworkable on Windows,
+    Windows still passes scenarios 1–21 with hand-written signals, the failure is reported to the maintainer, who
     decides whether to ship. A simulation is never presented as real support.

@@ -1,0 +1,22 @@
+{
+  "format": "meltycat-idle-replay",
+  "formatVersion": 1,
+  "name": "wake-ends-visit",
+  "description": "Waking for real leaves only the current round; sleeping again doesn't bring rounds back. After the cooldown the next roll misses, and there is no second roll in the same sleep.",
+  "firstVisitCertain": false,
+  "rolls": [{ "hit": true, "rounds": 2 }, { "hit": false, "rounds": 1 }],
+  "cooldowns": [200],
+  "steps": [
+    { "at": 0, "set": { "asleep": true } },
+    { "at": 10.5, "expect": { "guest": "present", "roundsLeft": 2 } },
+    { "at": 30, "set": { "asleep": false } },
+    { "at": 30.5, "expect": { "guest": "present", "roundsLeft": 1 } },
+    { "at": 40, "set": { "asleep": true } },
+    { "at": 55, "expect": { "guest": "present", "roundsLeft": 1 } },
+    { "at": 60, "event": "roundEnded" },
+    { "at": 60.5, "expect": { "guest": "absent" } },
+    { "at": 65, "event": "left" },
+    { "at": 266, "expect": { "guest": "absent" } },
+    { "at": 400, "expect": { "guest": "absent" } }
+  ]
+}

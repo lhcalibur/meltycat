@@ -1,0 +1,21 @@
+{
+  "format": "meltycat-idle-replay",
+  "formatVersion": 1,
+  "name": "idle-only",
+  "description": "The cat sleeps, a hit brings two rounds, the guest leaves, and the cooldown ends with the cat still asleep, so it rolls at once.",
+  "firstVisitCertain": false,
+  "rolls": [{ "hit": true, "rounds": 2 }, { "hit": true, "rounds": 1 }],
+  "cooldowns": [200],
+  "steps": [
+    { "at": 0, "set": { "asleep": true } },
+    { "at": 9.5, "expect": { "guest": "absent" } },
+    { "at": 10.5, "expect": { "guest": "present", "roundsLeft": 2 } },
+    { "at": 70, "event": "roundEnded" },
+    { "at": 70.5, "expect": { "guest": "present", "roundsLeft": 1 } },
+    { "at": 130, "event": "roundEnded" },
+    { "at": 130.5, "expect": { "guest": "absent", "roundsLeft": 0 } },
+    { "at": 140, "event": "left" },
+    { "at": 339, "expect": { "guest": "absent" } },
+    { "at": 341, "expect": { "guest": "present", "roundsLeft": 1 } }
+  ]
+}

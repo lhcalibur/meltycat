@@ -10,15 +10,18 @@ Changing them takes a PR that both sides review. A platform PR never edits them 
 | `CONTRACT.md` | This file: signals, Scene format, attention and hunt requests, the v0.3 choreography, open items |
 | `crab.scene.json` | The Crab Scene fixture both builds load from the first integration on |
 | `replays/*.json` | Signal sequences with the expected reader result, for unit tests and for replaying by hand |
+| `replays/idle/*.json` | Idle trigger sequences with injected rolls and the expected presence (3.3) |
 | `ACCEPTANCE.md` | Behaviour scenarios both builds must pass, by gate |
 
 Status: Gate 0 passed at `a897b78`. The cat's requests (section 4) and the choreography (section 5) were reworked
-after play-testing on macOS on 2026-11-29. Values marked *provisional* may still change with measurements; they are
-listed again under [Open items](#8-open-items).
+after play-testing on macOS on 2026-11-29. The idle trigger (3.3), the crab's held breath (5.6) and the window
+(section 6) were added after play-testing on macOS on 2026-12-01. Values marked *provisional* may still change with
+measurements; they are listed again under [Open items](#8-open-items).
 
 ## 1. Terms
 
-- **Encounters**: the feature as a whole. The menu toggle is "Enable Encounters", off by default.
+- **Encounters**: the feature as a whole. The menu item "Encounters…" opens its window (section 6), whose switch is
+  off by default.
 - **Encounter**: one complete play that can be shared and installed. v0.3 ships exactly one, built in.
 - **Scene**: the pure data MeltyCat reads: Trigger + Assets + Choreography + Metadata.
 - **Signal Adapter**: a separate program, run by another tool (Claude Code, Codex), that writes signal snapshots.
@@ -161,6 +164,39 @@ Each file in `replays/` is a timed sequence of directory changes with the expect
 - To replay by hand, copy each `snapshot` into the signal directory at its `at` time with `updatedAt` shifted to
   the real clock, and watch the guest.
 
+Each file in `replays/idle/` drives the idle trigger (3.3) on its own, with the fixture's `idle` values:
+
+```json
+{
+  "format": "meltycat-idle-replay",
+  "formatVersion": 1,
+  "name": "idle-only",
+  "description": "The cat sleeps, a hit brings two rounds, the guest leaves, the cooldown runs.",
+  "firstVisitCertain": false,
+  "rolls": [{ "hit": true, "rounds": 2 }],
+  "cooldowns": [200],
+  "steps": [
+    { "at": 0, "set": { "asleep": true } },
+    { "at": 10.5, "expect": { "guest": "present", "roundsLeft": 2 } },
+    { "at": 70, "event": "roundEnded" },
+    { "at": 130, "event": "roundEnded" },
+    { "at": 130.5, "expect": { "guest": "absent" } },
+    { "at": 140, "event": "left" }
+  ]
+}
+```
+
+- The inputs start as `asleep` false, `signal` `"absent"`, `fits` true, `reduceMotion` false, `paused` false.
+  `set` changes any of them. The guest counts as on stage from the first tick its presence isn't `absent` until a
+  `left` event.
+- The runner ticks every 0.1 s from 0 up to the last step's `at`. At each tick it applies that tick's `set` and
+  `event` steps, updates the trigger, then checks that tick's `expect`. Expectations stay clear of the exact tick a
+  threshold is reached.
+- `event` is `roundEnded` (5.3) or `left` (the guest has fully left).
+- Each roll takes the next entry of `rolls`, hit or miss; the first-visit roll hits whatever its entry says. Each
+  cooldown takes the next entry of `cooldowns`. Running out of either fails the replay.
+- `expect.guest` is the guest's presence (3.2); `expect.roundsLeft`, when given, the idle visit's rounds left.
+
 ## 3. Scene format v1
 
 ### 3.1 Fields
@@ -181,16 +217,48 @@ import Scenes yet.
 ### 3.2 Trigger
 
 ```json
-"trigger": { "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] }, "lingerSeconds": 4 }
+"trigger": {
+  "signal": { "sources": ["claude-code", "codex"], "states": ["working", "waiting"] },
+  "idle": { "asleepSeconds": 10, "chance": 0.5, "rounds": [1, 2], "cooldownSeconds": [180, 300] },
+  "lingerSeconds": 4
+}
 ```
 
-A valid snapshot **matches** when its `source` and `state` are listed. The guest is:
+`signal` and `idle` are each optional; a Scene needs at least one. `chance` is 0–1. `rounds` are whole numbers, at
+least 1. Pairs are ranges, drawn uniformly each time.
+
+A valid snapshot **matches** when its `source` and `state` are listed. The **signal presence** is:
 
 - `present` while at least one snapshot matches;
 - `lingering` from the first reader pass that finds no match, for `lingerSeconds`. A match during lingering makes
   it `present` again without restarting the choreography; this covers the gap between two turns;
-- `absent` otherwise. Going from `absent` to `present` starts the choreography; going from `lingering` to `absent`
-  ends it (5.4).
+- `absent` otherwise.
+
+The guest is `present` while the signal presence is `present` or an idle visit (3.3) has rounds left; otherwise it
+follows the signal presence. Going from `absent` to `present` starts the choreography; going to `absent` ends it
+(5.5). A signal arriving during an idle visit, or an idle visit running out while a signal or its linger holds,
+carries on the same visit.
+
+### 3.3 Idle visits
+
+A guest may also come, with no signal at all, while the cat sleeps by real idle (`asleep`, 4.4).
+
+- **Roll.** Once `asleep` has held for `asleepSeconds` in a row, roll once: a hit, with `chance`, starts a visit of
+  a drawn number of `rounds`. One roll per sleep; after a miss, wait for the next sleep.
+- **Only when free.** A roll happens only while the signal presence is `absent`, no guest is on stage or leaving, a
+  perch fits (5.1), reduce motion is off, and no cooldown runs. Otherwise it waits.
+- **Rounds.** Each round that ends (5.3) uses one up. When `asleep` turns false, the visit ends after the current
+  round; sleeping again doesn't bring rounds back.
+- **Cooldown.** Every time a guest has fully left, whatever brought it, a cooldown of a drawn `cooldownSeconds`
+  starts. It counts down only while no guest is on stage. If the cat has already slept `asleepSeconds` when it ends,
+  roll at once.
+- **First visit.** The first roll after the switch is turned on in the window always hits. Turning it off and on
+  again counts again; starting the app with the switch already on does not. The sure hit waits through anything
+  that prevents a roll.
+- **Reduce motion**: no rolls, and an idle visit under way ends, since a still guest finishes no rounds.
+- **Screen sleep or session lock** pause the sleep count, the visit and the cooldown (5.4).
+
+Replays in `replays/idle/` drive this with the inputs above and injected roll results (2.6).
 
 ## 4. What a guest may ask of the cat
 
@@ -244,6 +312,9 @@ Sampled every frame:
   shut only once they are within 5 % of fully shut, so a closing peek ends near the end of its 0.7 s.
 - `attentionOnGuest`: an `attend` request has the cat (rule 4 won).
 - `bracedAtGuest`: `attentionOnGuest`, the request is level 2, and the level-2 brace is fully shown.
+- `asleep`: the cat sleeps by real idle: no real input for the idle time (6 s), and not woken since by petting, a
+  mouse burst or an input burst. A `doze` doesn't make it true; ordinary input that doesn't wake a sleeping cat
+  doesn't make it false. It reads the real idle history of 4.3 and never changes it.
 
 The choreography reacts to these, never to the global hunt level.
 
@@ -309,6 +380,8 @@ Movement advances with elapsed time, so the rhythm is the same at any frame rate
 | **Watch** | `attend(2)`, `attend(1)`, `attend(0)` | At home, the guest holds still: `settleSeconds` braced, 0.8 s at level 1, 1 s at level 0 |
 | back to **Wait** | `doze` | The cat dozes off; the guest waits until at ease again |
 
+A **round** ends each time the loop goes from Watch back to Wait.
+
 ### 5.4 Interruptions
 
 - **The player takes the cat** (petting, or the hunt shake): the cat's eyes are open, so the guest freezes wherever it
@@ -332,15 +405,53 @@ is leaving brings it back home.
 
 ### 5.6 The crab
 
-The fixture's crab is a placeholder until Step 3. It blinks every 2.5–6 s (a 0.18 s blink), but only while at ease:
-never while the cat is looking at it, nor in the `resumeSeconds` after. Its legs step with the distance it travels,
-so they are still whenever it is.
+Its look is in `crab/LOOK.md`. It blinks every 2.5–6 s (a 0.18 s blink), but only while at ease: never while the
+cat is looking at it, nor in the `resumeSeconds` after. Its legs step with the distance it travels, so they are
+still whenever it is.
 
-## 6. Settings
+**Held breath.** In Sneak, a `peek` starts a watch. Once `catLooking` has held for 4.0 s in a row, the crab holds
+its breath: a bubble shows and grows. When `catLooking` turns false the bubble pops over 0.16 s, frozen at its
+size. Leaving Sneak clears it at once. The bubble is drawing only; it changes nothing in the loop.
+
+## 6. Settings and window
 
 | | macOS | Windows |
 | --- | --- | --- |
-| Enable Encounters | `UserDefaults` key `encounters`, Bool, default `false` | `meltycat-encounters.txt` next to the exe, `on` / `off`, missing means `off` |
+| Encounters switch | `UserDefaults` key `encounters`, Bool, default `false` | `meltycat-encounters.txt` next to the exe, `on` / `off`, missing means `off` |
+
+**Menu.** "Encounters…" has a section of its own, right after the skins and "Change Skin…", before the language and
+poof settings. It opens the window; it carries no check mark.
+
+**Window.** One row: a still frame of the crab drawn by the build's renderer, standing on a ledge; its name and a
+short description; the switch. Below it, the status. Each build uses its native controls.
+
+**Status**, refreshed every reader interval (2 s):
+
+| Line | Shows |
+| --- | --- |
+| Off | `off` only |
+| 1 | `asleep` while a guest is on screen with an idle visit and no signal; `cameWith(tool)` while one is on screen with a signal; `on` otherwise, the guest leaving included |
+| 2 | `notHeard` until a valid snapshot has been read; then `heard(tool, when)` for the latest pass that found one, a matching one named first |
+
+Tools show as `Claude Code` (`claude-code`) and `Codex` (`codex`); any other source shows its id. `when` is
+`justNow` under a minute, else whole minutes. The time is this computer's, at the reader pass, kept in memory only.
+With the switch off, nothing reads the signal directory, the window open or not.
+
+| Key | English | 简体中文 |
+| --- | --- | --- |
+| `menuTitle` | Encounters… | 际遇… |
+| `name` | Crab | 螃蟹 |
+| `description` | While the cat sleeps, a crab sometimes sneaks over. Connect Claude Code or Codex and it also comes while they work for you. | 小猫睡着时，螃蟹偶尔会悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。 |
+| `off` | Off | 已关闭 |
+| `on` | On: the crab may come once the cat falls asleep | 已开启：小猫睡着后，螃蟹可能会来 |
+| `asleep` | The cat is asleep, and the crab is here | 小猫睡着了，螃蟹来了 |
+| `cameWith` | The crab came with {tool} | 螃蟹跟着 {tool} 来了 |
+| `notHeard` | No signal from Claude Code or Codex yet | 还没收到 Claude Code 或 Codex 的信号 |
+| `heard` | Last signal from {tool}: {when} | 上次收到 {tool} 的信号：{when} |
+| `justNow` | just now | 刚刚 |
+| `minutesAgo` | {n} min ago | {n} 分钟前 |
+
+Both builds carry the same translations for the app's other languages.
 
 ## 7. Out of scope for v0.3
 
