@@ -51,6 +51,8 @@ struct EncountersText {
     const wchar_t* lastSignal;
     const wchar_t* justNow;
     const wchar_t* minutesAgo;
+    const wchar_t* copyGuide;
+    const wchar_t* copied;
 };
 
 class TrayMenu {

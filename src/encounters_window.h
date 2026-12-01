@@ -18,10 +18,13 @@ public:
 private:
     static INT_PTR CALLBACK DialogProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     void RefreshStatus();
+    void RefreshCopyLabel();
+    void CopyGuide();
 
     TrayMenu& menu_;
     const encounters::Runtime& runtime_;
     std::function<void(bool)> changed_;
     HWND window_ = nullptr;
     HWND returnTo_ = nullptr;
+    ULONGLONG copiedUntil_ = 0;
 };

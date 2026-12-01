@@ -522,13 +522,15 @@ struct App {
             opacity = static_cast<BYTE>(std::lround(255 * PoofCatOpacity(true, arrival->reduceMotion, progress)));
             if (progress >= 1) arrival.reset();
         }
-        const auto nextFrame = (presence.Settling() || arrival || !poofs.empty() || guest.visible) ? frameInterval
+        const bool guestChanged = !displayed || !guest.SameDrawing(displayed->guest);
+        const bool guestAnimating = guest.visible && (guestChanged || pose.eyeOpen != displayed->pose.eyeOpen);
+        const auto nextFrame = (presence.Settling() || arrival || !poofs.empty() || guestAnimating) ? frameInterval
             : PerchFrameInterval(pose, inputTick && GetTickCount() - *inputTick < 800);
         const bool resting = pose.alert == 0 && pose.eyeOpen == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 &&
                              pose.earTwitch == 0 && pose.squint == 0 && pose.petSymbolCount == 0;
         const auto& skin = trayMenu.ActiveSkin();
         if (!arriving && resting && samePlacement && displayed->resting && displayed->skin == skin &&
-            guest.SameDrawing(displayed->guest) &&
+            !guestChanged &&
             pose.pawTuckLeft == displayed->pose.pawTuckLeft && pose.pawTuckRight == displayed->pose.pawTuckRight) {
             return nextFrame;
         }
