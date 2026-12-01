@@ -11,7 +11,7 @@ this folder takes a PR that both sides review, as for the root.
 | `crab.scene.json` | The Crab Scene both builds load |
 | `CONTRACT.md` | This file: the trigger it uses, choreography `sneak`, the look, the window text |
 | `ACCEPTANCE.md` | The crab's scenarios both builds must pass, numbered in the root's sequence |
-| Reference images | The look (3), added with the Windows crab PR |
+| `moon.png`, `moon-pop.png` | Native references for the standing crab and bubble burst (3) |
 
 ## 1. Scene
 
@@ -100,7 +100,8 @@ called back while leaving walks back home (2.3, Enter).
 
 ## 3. Look
 
-The Terracotta Moon crab of the reference images in this folder. It blinks every 2.5–6 s (a 0.18 s blink), but
+The Terracotta Moon crab in [the standing reference](moon.png) and [the bubble burst reference](moon-pop.png).
+It blinks every 2.5–6 s (a 0.18 s blink), but
 only while at ease: never while the cat is looking at it, nor in the `resumeSeconds` after. Its legs step with the
 distance it travels, so they are still whenever it is.
 

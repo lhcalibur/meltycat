@@ -6,7 +6,6 @@
 namespace encounters {
 namespace {
 
-constexpr float crabHeight = 18.0f;
 constexpr float firstHold = 1.0f;
 constexpr float watchWithoutHunting = 1.0f;
 constexpr float calmDown = 0.8f + watchWithoutHunting;
@@ -19,7 +18,8 @@ constexpr float pi = 3.14159265f;
 
 bool GuestFrame::SameDrawing(const GuestFrame& other) const {
     return visible == other.visible && (!visible || (distance == other.distance && leftExtent == other.leftExtent &&
-                                                     gait == other.gait && opacity == other.opacity && blink == other.blink));
+                                                     gait == other.gait && opacity == other.opacity && blink == other.blink &&
+                                                     bubbleAge == other.bubbleAge && bubblePop == other.bubblePop));
 }
 
 Gdiplus::PointF GuestFrame::Target() const {
@@ -171,6 +171,31 @@ float Choreography::Blink(bool canBlink, float elapsed) {
     return 0;
 }
 
+void Choreography::UpdateBreathBubble(bool watching, float elapsed) {
+    if (phase_ != Phase::Sneak) {
+        bubbleWatchTime_.reset();
+        bubbleAge_ = bubblePop_ = 0;
+        return;
+    }
+    constexpr float minimumLookSeconds = 4.0f;
+    constexpr float popDuration = 0.16f;
+    if (bubblePop_ > 0 || (!watching && bubbleAge_ > 0)) {
+        bubblePop_ += elapsed / popDuration;
+        if (bubblePop_ >= 1.0f) bubbleAge_ = bubblePop_ = 0;
+    } else if (bubbleAge_ > 0) {
+        bubbleAge_ += elapsed;
+    } else if (!watching) {
+        bubbleWatchTime_.reset();
+    } else if (bubbleWatchTime_) {
+        *bubbleWatchTime_ += elapsed;
+        bubbleAge_ = std::max(0.0f, *bubbleWatchTime_ - minimumLookSeconds);
+        if (bubbleAge_ > 0) bubbleWatchTime_.reset();
+    } else if (peekRemaining_ > 0) {
+        // A peek starts the timer, and the eyes may stay open as it winds down.
+        bubbleWatchTime_ = 0.0f;
+    }
+}
+
 GuestFrame Choreography::Advance(const Scene& scene, Presence presence, std::optional<float> room, bool reduceMotion,
                                 CatResponse cat, float elapsed) {
     const bool wanted = presence != Presence::Absent;
@@ -260,58 +285,9 @@ GuestFrame Choreography::Advance(const Scene& scene, Presence presence, std::opt
     const float opacity = std::clamp(1.0f - (distance_ - farPoint) / entranceReach, 0.0f, 1.0f);
     const auto request = Request();
     const bool canBlink = atEase && request == GuestRequest::Doze;
-    return {true, distance_, outside + crabWidth, gait_, opacity, Blink(canBlink, elapsed), request};
-}
-
-void DrawCrab(Gdiplus::Graphics& graphics, const GuestFrame& guest) {
-    if (!guest.visible || guest.opacity <= 0) return;
-    using namespace Gdiplus;
-    const auto saved = graphics.Save();
-    graphics.SetSmoothingMode(SmoothingModeAntiAlias);
-    graphics.TranslateTransform(-guest.distance - crabWidth, cat::cornerY - crabHeight);
-    const auto opacity = static_cast<BYTE>(std::lround(255.0f * guest.opacity));
-    const Color shellColor(opacity, 0xE3, 0x57, 0x30);
-    const Color lineColor(opacity, 0x9E, 0x33, 0x1A);
-    const SolidBrush shell(shellColor);
-    const SolidBrush whites(Color(opacity, 0xFA, 0xF7, 0xF0));
-    const SolidBrush pupils(Color(opacity, 0x1A, 0x14, 0x17));
-    Pen legs(lineColor, 1.2f);
-    legs.SetStartCap(LineCapRound);
-    legs.SetEndCap(LineCapRound);
-    for (int i = 0; i < 3; ++i) {
-        const float x = 7.0f + 3.0f * i;
-        const float foot = x - 4.0f + 0.9f * std::sin(guest.gait + 2.1f * i);
-        graphics.DrawLine(&legs, x, 13.0f, foot, 17.2f);
-        graphics.DrawLine(&legs, crabWidth - x, 13.0f, crabWidth - foot, 17.2f);
-    }
-    Pen arms(lineColor, 1.6f);
-    graphics.DrawLine(&arms, 7.0f, 11.0f, 4.5f, 9.0f);
-    graphics.DrawLine(&arms, 23.0f, 11.0f, 25.5f, 9.0f);
-    const auto claw = [&](float x, float sign) {
-        GraphicsPath round;
-        round.AddEllipse(x, 5.0f, 6.0f, 6.0f);
-        const float cut = x + 3.0f;
-        const PointF points[]{{cut - 3.2f * sign, 7.2f}, {cut + 0.6f * sign, 8.0f},
-                              {cut - 3.2f * sign, 8.8f}};
-        GraphicsPath notch;
-        notch.AddPolygon(points, 3);
-        Region shape(&round);
-        shape.Exclude(&notch);
-        graphics.FillRegion(&shell, &shape);
-    };
-    claw(0.6f, 1.0f);
-    claw(23.4f, -1.0f);
-    graphics.FillEllipse(&shell, 5.0f, 7.0f, 20.0f, 9.0f);
-    Pen outline(lineColor, 0.75f);
-    graphics.DrawEllipse(&outline, 5.0f, 7.0f, 20.0f, 9.0f);
-    const float open = 1.0f - 0.85f * guest.blink;
-    const SolidBrush closedEyes(lineColor);
-    for (const float x : {12.0f, 18.0f}) {
-        graphics.DrawLine(&outline, x, 8.0f, x, 3.5f);
-        graphics.FillEllipse(open < 0.5f ? &closedEyes : &whites, x - 1.8f, 2.6f - 1.8f * open, 3.6f, 3.6f * open);
-        if (open >= 0.5f) graphics.FillEllipse(&pupils, x - 0.3f, 2.6f - 0.9f * open, 1.8f, 1.8f * open);
-    }
-    graphics.Restore(saved);
+    UpdateBreathBubble(cat.looking, elapsed);
+    return {true, distance_, outside + crabWidth, gait_, opacity, Blink(canBlink, elapsed), request,
+            bubbleAge_, bubblePop_};
 }
 
 } // namespace encounters
