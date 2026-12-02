@@ -87,7 +87,7 @@ h2{font-size:clamp(40px,5vw,72px);max-width:10em}
 .term{font:500 13px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
 .term .p{color:var(--eye)}
 .term .d{opacity:.6}
-.install{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
+.install{display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:8px}
 .heads{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:4px 0 6px}
 .heads button{width:36px;height:36px;padding:0;border:0;border-radius:50%;background:url(img/heads.webp) no-repeat 0 0/900% 100%;background-color:rgba(29,27,46,.06);cursor:pointer}
 .heads button[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--ink)}
@@ -122,7 +122,17 @@ footer nav a:hover{text-decoration:underline}
   .act p{font-size:17px}
   .faq{grid-template-columns:minmax(0,1fr)}
   .nav .lnk{display:none}
+  /* The phone's window is short: keep the picker on one row and everything above the fold of the pane. */
+  .install{gap:5px;padding:4px 14px 14px}
+  .install h3{font-size:19px}
+  .install p{font-size:13px}
+  .heads{gap:3px;margin:2px 0;flex-wrap:nowrap}
+  .heads button{width:24px;height:24px}
+  .own{margin:0 0 4px;font-size:13px}
+  .install .row{margin-top:4px}
+  .install .pill{min-height:34px;font-size:14px;padding:0 18px}
 }
+@media(max-width:820px) and (max-height:680px){.install p{display:none}}
 </style>
 </head>
 <body>
@@ -184,7 +194,7 @@ footer nav a:hover{text-decoration:underline}
           </div><div class="wait"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="3"/><circle id="ring" cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="56.5" stroke-dashoffset="56.5"/></svg><span id="waitText">Hold still…</span></div></div>
           <div class="pane sketch"><canvas id="pad"></canvas><span>Scribble here, fast</span></div>
           <div class="pane term" id="term"></div>
-          <div class="pane install"><h3>Install MeltyCat?</h3><p>Pick a cat. You can change it anytime.</p><div class="heads" id="heads"></div><a class="own" href="https://github.com/viztopia/meltycat#make-your-own-cat">Or turn a photo of your own cat into one →</a><div class="row"><a class="pill" id="dl3" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a class="pill ghost" id="dl4" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a></div></div>
+          <div class="pane install"><h3>Install MeltyCat?</h3><p>Pick a cat. You can change it anytime.</p><div class="heads" id="heads"></div><a class="own" href="https://github.com/viztopia/meltycat#make-your-own-cat">Or make one from a photo of your cat →</a><div class="row"><a class="pill" id="dl3" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a class="pill ghost" id="dl4" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a></div></div>
         </div>
         <div id="crab"></div><div id="bubble"></div>
         <canvas id="cat" role="img" aria-label="Uni, a tuxedo cat, on the corner of the window"></canvas>
