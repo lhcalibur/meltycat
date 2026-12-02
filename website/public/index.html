@@ -219,7 +219,10 @@ const IMG = {};
 function bitmap(src) {
   const slot = {bm: null}, im = new Image();
   im.src = src;
-  im.decode().then(() => createImageBitmap(im)).then(bm => { slot.bm = bm; shown = ''; }).catch(() => {});
+  im.decode().then(() => createImageBitmap(im)).then(bm => {
+    ctx.drawImage(bm, 0, 0, 1, 1, 0, 0, 1, 1); // upload it to the GPU now rather than on its first real frame
+    slot.bm = bm; shown = '';
+  }).catch(() => {});
   return slot;
 }
 function sheetImg(id, name) {
