@@ -370,10 +370,14 @@ function drawRing(now) {
 // Scribbling on the pad is the shake; strokes fade on their own.
 const pad = $('pad'), pen = pad.getContext('2d');
 let last = null;
-function sizePad() { const r = pad.getBoundingClientRect(); if (r.width) { pad.width = r.width * devicePixelRatio; pad.height = r.height * devicePixelRatio; } }
+// The pad's pane is hidden when the page loads, so it is measured again whenever its size or the pixel ratio changes.
+function sizePad() {
+  const r = pad.getBoundingClientRect(), w = Math.round(r.width * devicePixelRatio), h = Math.round(r.height * devicePixelRatio);
+  if (w && (pad.width !== w || pad.height !== h)) { pad.width = w; pad.height = h; }
+}
 pad.addEventListener('pointermove', e => {
   const r = pad.getBoundingClientRect(), p = {x: (e.clientX - r.left) * devicePixelRatio, y: (e.clientY - r.top) * devicePixelRatio};
-  if (!pad.width) sizePad();
+  sizePad();
   if (last) {
     pen.strokeStyle = '#1d1b2e'; pen.lineWidth = 3 * devicePixelRatio; pen.lineCap = 'round';
     pen.beginPath(); pen.moveTo(last.x, last.y); pen.lineTo(p.x, p.y); pen.stroke();
