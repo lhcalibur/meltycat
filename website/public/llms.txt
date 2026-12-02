@@ -1,0 +1,31 @@
+# MeltyCat
+
+> MeltyCat is a free, open-source (MIT) desktop pet for macOS 11+ and Windows 10/11: a soft little cat that melts onto the top-right corner of your active window and moves over when you switch windows.
+
+What it does:
+
+- Lounges on the top-right corner of the window you're using, and follows you when you switch windows.
+- Watches your pointer, naps when nothing's going on, and hunts when you shake the pointer; the longer you shake, the more seriously it takes the job. It likes being petted.
+- Nine built-in cats (tuxedo, orange tabby, black, li hua, ragdoll, Maine Coon, Siberian and more). You can make your own: paste the built-in guide into an AI that can read images, add photos of your cat, and import the .meltycat file it writes.
+- Encounters (optional, off by default): a little crab sometimes sneaks over while the cat naps. Connect Claude Code or Codex and it also visits while your AI is working on a request. The connection only signals that the AI is busy; it never shares prompts, files, paths or tool names.
+- No account, no analytics. The only network request is a check for a newer GitHub release.
+- 15 interface languages. Native apps: Swift on macOS, C++ on Windows. Not code-signed or notarized yet, so the first launch needs one extra confirmation.
+
+## Download
+
+- [macOS (universal zip)](https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip)
+- [Windows x64 (zip, no installer)](https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip)
+- [All releases and SHA-256 checksums](https://github.com/viztopia/meltycat/releases)
+
+## Docs
+
+- [README: features, install, uninstall, build from source](https://github.com/viztopia/meltycat#readme)
+- [Make your own cat: the AI skin guide and .meltycat format](https://github.com/viztopia/meltycat/blob/main/skins/AI-GUIDE.md)
+- [Encounters: how it plays and privacy](https://github.com/viztopia/meltycat/blob/main/encounters/README.md)
+- [Connect Claude Code or Codex](https://github.com/viztopia/meltycat/blob/main/encounters/GUIDE.md)
+- [简体中文 README](https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md)
+
+## Optional
+
+- [Source code on GitHub](https://github.com/viztopia/meltycat)
+- [MIT License](https://github.com/viztopia/meltycat/blob/main/LICENSE)
