@@ -45,10 +45,17 @@ cd ../..
 uv run --no-project --with pillow python -I website/sprites/towebp.py website/public/img
 ```
 
-The skin order in `sprites/main.swift` and the `SKINS` list in `index.html` must match: the page finds each head by
+The skin order in `sprites/main.swift` and the `SKINS` list in `site.js` must match: the page finds each head by
 its position.
 
 ## On a release
 
-Update the version in `index.html` (the line under the download buttons and the JSON-LD block) and in `llms.txt` if
-the facts there changed.
+Update the version in `index.html` and `zh/index.html` (the line under the download buttons and the JSON-LD block)
+and in `llms.txt` if the facts there changed.
+
+## Languages
+
+`index.html` (English) and `zh/index.html` (简体中文) hold the words; both load the shared `site.css` and `site.js`.
+The few words the script writes itself (hints, terminal lines, cat names) are in the `TEXT` table at the top of
+`site.js`, keyed by the page's `lang`. A change to the page's wording goes into both files; a new language is a
+new folder, a `TEXT` entry, a menu item in every page, and a `sitemap.xml` entry with its `hreflang` links.
