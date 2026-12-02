@@ -1,8 +1,8 @@
 <div align="center">
   <img src="assets/meltycat-icon.png" width="96" alt="MeltyCat">
   <h1>MeltyCat</h1>
-  <p>MeltyCat 是一只软软地趴在当前窗口右上角的小猫。</p>
-  <p><strong>简体中文</strong> · <a href="README.md">English</a></p>
+  <p>MeltyCat 是一款免费开源的桌宠，支持 macOS 和 Windows：一只软软地趴在当前窗口右上角的小猫。</p>
+  <p><a href="README.md">English</a> · <strong>简体中文</strong></p>
   <p>
     <a href="../../releases/latest"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC-d9783a?style=flat-square" alt="下载最新版本"></a>
     <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-7b6fcf?style=flat-square" alt="Windows 10 | 11">

@@ -1,8 +1,8 @@
 <div align="center">
   <img src="assets/meltycat-icon.png" width="96" alt="MeltyCat">
   <h1>MeltyCat</h1>
-  <p>MeltyCat is a soft little cat that melts onto the top-right corner of your active window.</p>
-  <p><a href="README.zh-CN.md">简体中文</a> · <strong>English</strong></p>
+  <p>MeltyCat is a free, open-source desktop pet for macOS and Windows: a soft little cat that melts onto the top-right corner of your active window.</p>
+  <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
   <p>
     <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-latest%20release-d9783a?style=flat-square" alt="Download the latest release"></a>
     <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-7b6fcf?style=flat-square" alt="Windows 10 | 11">
