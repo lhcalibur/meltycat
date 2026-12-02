@@ -507,18 +507,42 @@ private func crabTests() {
     check(shell.a == 255 && abs(shell.r - 0xD6) <= 3 && abs(shell.g - 0x81) <= 3 && abs(shell.b - 0x64) <= 3,
           "crab: terracotta shell, got \(shell)")
 
-    // A breath bubble shows inside the footprint; only its pop may reach 3 units above it.
+    // A held breath grows a bubble 2.5 times the reference size that rises over the crab's head. Bubble and burst
+    // stay within 9 units above the footprint and 1 unit right of it.
     let bubble = render(bubbleAge: 2.5)
     var changed = 0
-    for y in top..<CatGeometry.cornerY { for x in -50 ..< -20 where bubble(x, y) != plain(x, y) { changed += 1 } }
-    check(changed > 8, "crab: draws a breath bubble, \(changed) pixels changed")
-    check(spread(bubble).outside == 0, "crab: the bubble stays inside the footprint")
-    let pop = spread(render(bubbleAge: 4, bubblePop: 0.3))
-    check(pop.outside == pop.above, "crab: the pop only reaches above the footprint, \(pop)")
-    var beyond = 0
-    let popping = render(bubbleAge: 4, bubblePop: 0.3)
-    for y in 44..<(top - 3) { for x in -80..<0 where popping(x, y).a > 0 { beyond += 1 } }
-    check(beyond == 0, "crab: the pop stays within 3 units of headroom, \(beyond) pixels beyond")
+    for y in 44..<CatGeometry.cornerY { for x in -50 ..< -19 where bubble(x, y) != plain(x, y) { changed += 1 } }
+    check(changed > 30, "crab: draws a big breath bubble, \(changed) pixels changed")
+    let held = render(bubbleAge: 4.5)
+    check(spread(held).above > 10, "crab: the held bubble rises over the crab's head, \(spread(held))")
+    var stray = 0
+    for age: CGFloat in [0.3, 2, 4.5, 9] {
+        for pop: CGFloat in [0, 0.1, 0.3, 0.6, 0.9] {
+            let pixel = render(bubbleAge: age, bubblePop: pop)
+            for y in 44..<84 { for x in -80..<0 where pixel(x, y).a > 0 {
+                if y < top - 9 || x >= -19 || x < -50 { stray += 1 }
+            } }
+        }
+    }
+    check(stray == 0, "crab: bubble and burst stay within 9 units above and 1 unit right, \(stray) stray pixels")
+
+    // The burst happens where the bubble is: its skin and rim vanish, leaving rays all the way round.
+    func box(_ pixel: (Int, Int) -> (r: Int, g: Int, b: Int, a: Int), _ base: (Int, Int) -> (r: Int, g: Int, b: Int, a: Int))
+        -> (x: Int, y: Int, left: Int, right: Int, up: Int, down: Int) {
+        var xs: [Int] = [], ys: [Int] = []
+        for y in 44..<84 { for x in -80..<0 where pixel(x, y) != base(x, y) { xs.append(x); ys.append(y) } }
+        let cx = (xs.min()! + xs.max()!) / 2, cy = (ys.min()! + ys.max()!) / 2
+        return (cx, cy, xs.filter { $0 < cx - 3 }.count, xs.filter { $0 > cx + 3 }.count,
+                ys.filter { $0 < cy - 3 }.count, ys.filter { $0 > cy + 3 }.count)
+    }
+    let ball = box(held, plain)
+    let rays = render(bubbleAge: 4.5, bubblePop: 0.6)
+    let burst = box(rays, plain)
+    check(abs(burst.x - ball.x) <= 1 && abs(burst.y - ball.y) <= 1, "crab: bursts in place, \(ball) -> \(burst)")
+    check(burst.left > 0 && burst.right > 0 && burst.up > 0 && burst.down > 0, "crab: rays all the way round, \(burst)")
+    var rim = 0
+    for x in (burst.x + 3)...(burst.x + 8) where rays(x, burst.y) != plain(x, burst.y) { rim += 1 }
+    check(rim == 0, "crab: the burst leaves no rim, \(rim) pixels on its equator")
 
     // A blink squeezes the eyes shut: far less eye white shows.
     func eyeWhite(_ blink: CGFloat) -> Int {

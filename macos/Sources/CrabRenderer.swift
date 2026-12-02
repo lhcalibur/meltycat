@@ -4,8 +4,7 @@ import CoreGraphics
 // of the cat's box and its feet stand on the perch line. Geometry matches the Windows reference stroke for stroke.
 enum CrabRenderer {
     static let footprint = CGSize(width: 30, height: 18)
-    // Only a popping bubble may reach this far above the footprint.
-    static let popHeadroom: CGFloat = 3
+    static let bubbleScale: CGFloat = 2.5
 
     private static func color(_ rgb: UInt32, _ alpha: CGFloat = 1) -> CGColor {
         CGColor(srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
@@ -27,18 +26,19 @@ enum CrabRenderer {
         g.saveGState()
         defer { g.restoreGState() }
         g.translateBy(x: -distance - footprint.width, y: CGFloat(CatGeometry.cornerY) - footprint.height)
-        let headroom = bubblePop > 0 ? popHeadroom : 0
-        g.clip(to: CGRect(x: 0, y: -headroom, width: footprint.width, height: footprint.height + headroom))
         g.setAlpha(alpha)
         g.beginTransparencyLayer(auxiliaryInfo: nil)
         defer { g.endTransparencyLayer() }
         g.setLineJoin(.round)
 
+        g.saveGState()
+        g.clip(to: CGRect(origin: .zero, size: footprint))
         drawFeet(g, walk: walk)
         drawClaw(g, right: false)
         drawClaw(g, right: true)
         drawEyes(g, blink: blink)
         drawShell(g)
+        g.restoreGState()
         drawBubble(g, age: bubbleAge, pop: bubblePop)
     }
 
@@ -166,18 +166,21 @@ enum CrabRenderer {
         let strain = tanh(strainTime / 2)
         let trembleX = strain * sin(2 * .pi * 3.6 * strainTime)
         let trembleY = strain * sin(2 * .pi * 4.5 * strainTime)
-        let radius = 0.58 + 0.97 * tanh(age / 5.8) + 0.34 * strain * strain
-        let radiusX = radius * (1 + 0.06 * trembleX)
-        let radiusY = radius * (1 - 0.06 * trembleX)
+        let radius = 0.58 + 0.97 * tanh(age / 2.9) + 0.34 * strain * strain
+        let scale = bubbleScale, line = 1 + 0.2 * (scale - 1)
         let x = mouthX + 0.36 + drift + sway + 0.10 * bob * sin(bobAngle) + 0.26 * trembleX
         let floatY = mouthY - 8.68 * lift + 0.12 * bob * cos(bobAngle) + 0.18 * trembleY
-        let y = max(radiusY + 0.35, floatY)
+        // The bubble grows upwards from where the unscaled one would sit, so it rises over the crab's head.
+        let restY = max(radius * (1 - 0.06 * trembleX) + 0.35, floatY)
+        let radiusX = scale * radius * (1 + 0.06 * trembleX)
+        let radiusY = scale * radius * (1 - 0.06 * trembleX)
+        let y = restY - radiusY + radiusY / scale
         let opacity = min(1, age / 0.18)
         g.setLineCap(.round)
 
         if rise < 0.28 && pop == 0 {
             g.setStrokeColor(color(0x683D38, 215.0 / 255 * opacity * (1 - rise / 0.28)))
-            g.setLineWidth(0.52)
+            g.setLineWidth(line * 0.52)
             g.move(to: CGPoint(x: mouthX - 1.3, y: mouthY + 0.08))
             g.addCurve(to: CGPoint(x: mouthX, y: mouthY), control1: CGPoint(x: mouthX - 0.86, y: mouthY + 0.48),
                        control2: CGPoint(x: mouthX - 0.39, y: mouthY + 0.47))
@@ -187,27 +190,26 @@ enum CrabRenderer {
         if pop > 0 {
             let remaining = 1 - pop
             let snap = 1 - remaining * remaining * remaining
-            let burstRadius = radius * (1 + 0.45 * snap)
-            let burstY = y - 0.74 * lift * snap
-            let burstX = x + lift * max(0, 20.94 + burstRadius - x)
+            let burstRadius = scale * radius * (1 + 0.25 * snap)
             let fade = opacity * (1 - pop * pop)
-            let pulse = CGRect(x: burstX - burstRadius, y: burstY - burstRadius, width: 2 * burstRadius,
-                               height: 2 * burstRadius)
-            g.setFillColor(color(0xF1FFF9, 248.0 / 255 * opacity * remaining * remaining))
+            let pulse = CGRect(x: x - burstRadius, y: y - burstRadius, width: 2 * burstRadius, height: 2 * burstRadius)
+            // It bursts where it is: the skin and its rim vanish first, leaving a ring of rays that flies apart.
+            let skin = max(0, 1 - pop / 0.2), rim = max(0, 1 - pop / 0.35)
+            g.setFillColor(color(0xF1FFF9, 248.0 / 255 * opacity * skin * skin))
             g.fillEllipse(in: pulse)
-            g.setStrokeColor(color(0x387780, fade))
-            g.setLineWidth(0.76 - 0.31 * pop)
+            g.setStrokeColor(color(0x387780, opacity * rim * rim))
+            g.setLineWidth(line * 0.76)
             g.strokeEllipse(in: pulse)
 
-            let directions = [CGPoint(x: -0.86, y: -0.51), CGPoint(x: -0.38, y: -0.92), CGPoint(x: 0.50, y: -0.87),
-                              CGPoint(x: 0.94, y: -0.34), CGPoint(x: 0.99, y: 0.13)]
             let inner = burstRadius + 0.16 + 0.30 * pop
             let outer = inner + 0.92 + 0.38 * snap
-            g.setStrokeColor(color(0x387780, 250.0 / 255 * fade * min(1, 1.30 * lift)))
-            g.setLineWidth(0.55)
-            for d in directions {
-                g.move(to: CGPoint(x: burstX + d.x * inner, y: burstY + d.y * inner))
-                g.addLine(to: CGPoint(x: burstX + d.x * outer, y: burstY + d.y * outer))
+            g.setStrokeColor(color(0x387780, 250.0 / 255 * fade))
+            g.setLineWidth(line * 0.55)
+            for i in 0..<8 {
+                let angle = (CGFloat(i) + 0.5) * .pi / 4
+                let d = CGPoint(x: cos(angle), y: sin(angle))
+                g.move(to: CGPoint(x: x + d.x * inner, y: y + d.y * inner))
+                g.addLine(to: CGPoint(x: x + d.x * outer, y: y + d.y * outer))
             }
             g.strokePath()
             return
@@ -216,7 +218,7 @@ enum CrabRenderer {
         g.setFillColor(color(0xDDF5EF, 190.0 / 255 * opacity))
         g.fillEllipse(in: ball)
         g.setStrokeColor(color(0x4B797E, 234.0 / 255 * opacity))
-        g.setLineWidth(0.42)
+        g.setLineWidth(line * 0.42)
         g.strokeEllipse(in: ball)
         g.setFillColor(color(0xFFFDF3, 248.0 / 255 * opacity))
         g.fillEllipse(in: CGRect(x: x - 0.59 * radiusX, y: y - 0.62 * radiusY, width: 0.70 * radiusX,
