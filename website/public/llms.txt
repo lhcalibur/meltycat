@@ -23,6 +23,7 @@ What it does:
 - [Make your own cat: the AI skin guide and .meltycat format](https://github.com/viztopia/meltycat/blob/main/skins/AI-GUIDE.md)
 - [Encounters: how it plays and privacy](https://github.com/viztopia/meltycat/blob/main/encounters/README.md)
 - [Connect Claude Code or Codex](https://github.com/viztopia/meltycat/blob/main/encounters/GUIDE.md)
+- [简体中文网页](https://meltycat.app/zh/)
 - [简体中文 README](https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md)
 
 ## Optional

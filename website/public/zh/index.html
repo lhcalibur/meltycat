@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MeltyCat：免费开源的桌宠小猫，支持 macOS 和 Windows</title>
+<meta name="description" content="MeltyCat 是一只软软地趴在窗口右上角的小猫桌宠。免费开源，支持 macOS 和 Windows。">
+<link rel="canonical" href="https://meltycat.app/zh/">
+<link rel="alternate" hreflang="en" href="https://meltycat.app/">
+<link rel="alternate" hreflang="zh-CN" href="https://meltycat.app/zh/">
+<link rel="alternate" hreflang="x-default" href="https://meltycat.app/">
+<link rel="icon" type="image/png" href="/img/meltycat-icon.png">
+<link rel="apple-touch-icon" href="/img/meltycat-icon.png">
+<meta name="theme-color" content="#FFD3A1">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MeltyCat">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:url" content="https://meltycat.app/zh/">
+<meta property="og:title" content="MeltyCat：一只摊在你窗口上的猫">
+<meta property="og:description" content="免费开源的桌宠，支持 macOS 和 Windows。它会盯着你的鼠标、打盹、捕猎，偶尔还有一只螃蟹来串门。">
+<meta property="og:image" content="https://meltycat.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="奶牛猫海胆趴在桃色天空下的一个窗口角上，旁边写着 A cat that melts onto your window.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"MeltyCat","url":"https://meltycat.app/zh/","inLanguage":"zh-CN","description":"MeltyCat 是一只软软地趴在窗口右上角的小猫桌宠。免费开源，支持 macOS 和 Windows。","applicationCategory":"DesktopEnhancementApplication","operatingSystem":"macOS 11 or later, Windows 10, Windows 11","softwareVersion":"0.3.0","license":"https://opensource.org/licenses/MIT","downloadUrl":"https://github.com/viztopia/meltycat/releases/latest","image":"https://meltycat.app/og.png","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"sameAs":["https://github.com/viztopia/meltycat"]}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,600..900,100,1&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+
+<div class="sky" id="sky">
+  <i style="background:linear-gradient(160deg,#FFD3A1,#F7A3B5)"></i>
+  <i style="background:linear-gradient(160deg,#8FC8FF,#B9A6FF)"></i>
+  <i style="background:linear-gradient(160deg,#FF9F6E,#C266C9)"></i>
+  <i style="background:linear-gradient(170deg,#1F2460,#3E2B6E)"></i>
+  <i style="background:linear-gradient(160deg,#FFE3A6,#FFC2B4)"></i>
+</div>
+<div class="grain"></div>
+
+<nav class="nav" id="nav">
+  <a class="brand" href="#top"><img src="/img/meltycat-icon.png" alt="">MeltyCat</a>
+  <a class="lnk" href="https://github.com/viztopia/meltycat">GitHub</a>
+  <div class="lang" id="lang"><button type="button" aria-haspopup="true" aria-expanded="false" aria-label="语言：简体中文"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.4 5.5 12 3z"/></svg><span class="lcode">中文</span><svg class="lchev" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button><div class="lmenu"><a href="/" hreflang="en" lang="en">English<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.3l2.6 2.6L11 4.5"/></svg></a><a href="/zh/" hreflang="zh-CN" lang="zh-CN" aria-current="page">简体中文<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.3l2.6 2.6L11 4.5"/></svg></a></div></div>
+  <a class="pill eye" href="#install">领一只猫</a>
+</nav>
+
+<main class="story" id="top">
+  <div class="acts">
+    <section class="act" data-title="今天.md">
+      <h1>一只摊在你<br>窗口上的猫。</h1>
+      <p>MeltyCat 是一只免费开源的桌宠，支持 macOS 和 Windows。它趴在你正在用的窗口右上角，你换个窗口，它也跟着挪过去。</p>
+      <div class="row"><a class="pill" href="#install">领一只猫</a><a class="pill ghost" href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md">去 GitHub 看看</a></div>
+    </section>
+    <section class="act" data-title="照片">
+      <h2>它有自己的<br>小日子。</h2>
+      <p>有动静时，它会盯着你的鼠标看；没什么事，它就打个盹。</p>
+      <p class="fine">停下鼠标几秒钟，看看会怎样。</p>
+    </section>
+    <section class="act" data-title="涂鸦">
+      <h2>好奇心上来了。</h2>
+      <p>晃一晃鼠标，它就开始捕猎。晃得越久，它越当真。</p>
+      <p class="fine">在窗口里乱画几笔试试。</p>
+    </section>
+    <section class="act n" data-title="终端">
+      <h2>有什么在动……</h2>
+      <p>打开「际遇」，小猫打盹时，会有一只小螃蟹悄悄爬过来。接上 Claude Code 或 Codex，你的 AI 干活时它也会来串门。</p>
+      <p class="fine">它只知道你的 AI 在忙，看不到你的提示词、文件和工具。</p>
+    </section>
+    <section class="act" data-title="安装 MeltyCat" id="install">
+      <h2>给猫腾个地方。</h2>
+      <p>自带九只猫，在窗口里挑一只就行。也可以把内置的指南贴给能看图的 AI，照着你家猫的照片做一只。</p>
+      <div class="row"><a class="pill" id="dl1" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">下载 macOS 版</a><a class="pill ghost" id="dl2" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a></div>
+      <p class="fine">v0.3.0 · macOS 11+（Apple 芯片和 Intel）· Windows 10 和 11 · MIT 协议</p>
+    </section>
+  </div>
+
+  <div class="dock">
+    <div class="pin">
+      <div class="win" id="win">
+        <div class="bar"><i></i><i></i><i></i><span id="wtitle">今天.md</span></div>
+        <div class="panes">
+          <div class="pane notes on"><h3>今天</h3><ul><li class="done">先喝咖啡</li><li>回那三封邮件</li><li>给植物浇水</li><li>把昨天那件事做完</li></ul></div>
+          <div class="pane photos"><div class="grid6">
+            <b style="background:linear-gradient(160deg,#9fd0ff,#e8f2ff)"></b><b style="background:linear-gradient(160deg,#ffcf9e,#f39a8a)"></b><b style="background:linear-gradient(160deg,#b8e0b0,#5f9e6e)"></b>
+            <b style="background:linear-gradient(160deg,#f4e1c1,#d9b48a)"></b><b style="background:linear-gradient(160deg,#c9b8ff,#7d6bd6)"></b><b style="background:linear-gradient(160deg,#ffe9a6,#ffb95c)"></b>
+          </div><div class="wait"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="3"/><circle id="ring" cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="56.5" stroke-dashoffset="56.5"/></svg><span id="waitText">先别动……</span></div></div>
+          <div class="pane sketch"><canvas id="pad"></canvas><span>在这里飞快地乱画</span></div>
+          <div class="pane term" id="term"></div>
+          <div class="pane install"><h3>安装 MeltyCat？</h3><p>挑一只猫，之后随时可以换。</p><div class="heads" id="heads"></div><a class="own" href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md#把你家的猫做成皮肤">或者用你家猫的照片做一只 →</a><div class="row"><a class="pill" id="dl3" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a class="pill ghost" id="dl4" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a></div></div>
+        </div>
+        <div id="crab"></div><canvas id="bubble"></canvas>
+        <canvas id="cat" role="img" aria-label="海胆（Uni），趴在窗口的角上"></canvas>
+      </div>
+    </div>
+  </div>
+</main>
+
+<section class="end">
+  <div class="faq">
+    <div><h3>免费吗？</h3><p>免费。MeltyCat 以 MIT 协议开源，随便改、随便分享，做成你自己的猫。</p></div>
+    <div><h3>它会往外发什么？</h3><p>不用注册账号，也不做任何统计。它唯一会上网问的，是 GitHub 上有没有新版本。</p></div>
+    <div><h3>电脑弹出了安全提示。</h3><p>这是正常的：MeltyCat 还没有经过 Apple 或 Microsoft 签名，所以第一次打开要多点一下。它的每一行代码都在 GitHub 上公开。<a href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md#macos-11apple-芯片和-intel">Mac 步骤</a> · <a href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md#windows-10--11x64">Windows 步骤</a></p></div>
+  </div>
+  <footer>
+    <div class="fbrand"><b>MeltyCat</b><span>窗口角上的一只软软小猫。</span><div class="flang"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.4 5.5 12 3z"/></svg><a href="/" hreflang="en" lang="en">English</a><span aria-hidden="true" style="opacity:.4">·</span><a href="/zh/" hreflang="zh-CN" lang="zh-CN" aria-current="page">简体中文</a></div></div>
+    <nav aria-label="下载"><h4>下载</h4><a href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a><a href="https://github.com/viztopia/meltycat/releases">所有版本和校验值</a></nav>
+    <nav aria-label="指南"><h4>指南</h4><a href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md#下载与安装">安装和卸载</a><a href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md#把你家的猫做成皮肤">做一只你自己的猫</a><a href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md#际遇">际遇</a><a href="https://github.com/viztopia/meltycat/blob/main/encounters/GUIDE.md">连接 Claude Code 或 Codex（英文）</a></nav>
+    <nav aria-label="开源"><h4>开源</h4><a href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md">GitHub</a><a href="https://github.com/viztopia/meltycat/blob/main/LICENSE">MIT 协议</a><a href="https://github.com/viztopia/meltycat/issues">问题和想法</a><a href="/llms.txt">llms.txt</a></nav>
+  </footer>
+</section>
+
+<script src="/cat.js"></script>
+<script src="/site.js"></script>
+</body>
+</html>
