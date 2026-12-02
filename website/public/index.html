@@ -99,7 +99,7 @@ h2{font-size:clamp(40px,5vw,72px);max-width:10em}
 .install .pill{min-height:40px;font-size:15px}
 #cat{position:absolute;right:calc(-72px*var(--k));top:calc(-112px*var(--k));width:calc(224px*var(--k));height:calc(230px*var(--k));z-index:3}
 #crab{position:absolute;top:calc(-22px*var(--k));width:calc(30px*var(--k));height:calc(22px*var(--k));background:url(img/crab.webp) no-repeat 0 0/calc(270px*var(--k)) auto;opacity:0;z-index:2}
-#bubble{position:absolute;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85),inset -2px -2px 0 rgba(255,255,255,.25);opacity:0;z-index:2}
+#bubble{position:absolute;top:calc(-28px*var(--k));width:calc(34px*var(--k));height:calc(30px*var(--k));pointer-events:none;z-index:2}
 .end{position:relative;z-index:2;padding:40px max(6vw,16px,env(safe-area-inset-right,0px)) 40px max(6vw,16px,env(safe-area-inset-left,0px))}
 .faq{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;max-width:1180px}
 .faq h3{margin:0 0 6px;font:850 22px Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100}
@@ -196,7 +196,7 @@ footer nav a:hover{text-decoration:underline}
           <div class="pane term" id="term"></div>
           <div class="pane install"><h3>Install MeltyCat?</h3><p>Pick a cat. You can change it anytime.</p><div class="heads" id="heads"></div><a class="own" href="https://github.com/viztopia/meltycat#make-your-own-cat">Or make one from a photo of your cat →</a><div class="row"><a class="pill" id="dl3" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a class="pill ghost" id="dl4" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a></div></div>
         </div>
-        <div id="crab"></div><div id="bubble"></div>
+        <div id="crab"></div><canvas id="bubble"></canvas>
         <canvas id="cat" role="img" aria-label="Uni, a tuxedo cat, on the corner of the window"></canvas>
       </div>
     </div>
@@ -256,6 +256,54 @@ function sizeCat() {
   cat.width = Math.round(FW * k * devicePixelRatio);
   cat.height = Math.round(FH * k * devicePixelRatio);
   drawn = '';
+  bubble.width = Math.round(34 * k * devicePixelRatio);
+  bubble.height = Math.round(30 * k * devicePixelRatio);
+}
+// The crab's held breath, a port of CrabRenderer.drawBubble: crab units, origin at the footprint's top left.
+const bctx = bubble.getContext('2d');
+function rgba(hex, a) { return `rgba(${hex >> 16 & 255},${hex >> 8 & 255},${hex & 255},${Math.min(Math.max(a, 0), 1)})`; }
+function drawBubble(g, age, pop) {
+  const mouthX = 20.5, mouthY = 10.95, riseSeconds = 3.2, scale = 2.5, line = 1 + .2 * (scale - 1), PI = Math.PI;
+  const ease = t => t * t * (3 - 2 * t);
+  const rise = Math.min(1, age / riseSeconds), lift = ease(rise);
+  const swayEnvelope = Math.sin(PI * rise), sway = .33 * Math.sin(2.4 * PI * rise) * swayEnvelope * swayEnvelope;
+  const drift = lift * (1.40 + lift * (5.65 - 5.05 * lift));
+  const bob = ease(Math.max(0, (rise - .57) / .43)), bobAngle = 2 * PI * age / 2.7;
+  const strainTime = Math.max(0, age - (riseSeconds - .35)), strain = Math.tanh(strainTime / 2);
+  const trembleX = strain * Math.sin(2 * PI * 3.6 * strainTime), trembleY = strain * Math.sin(2 * PI * 4.5 * strainTime);
+  const radius = .58 + .97 * Math.tanh(age / 2.9) + .34 * strain * strain;
+  const x = mouthX + .36 + drift + sway + .10 * bob * Math.sin(bobAngle) + .26 * trembleX;
+  const floatY = mouthY - 8.68 * lift + .12 * bob * Math.cos(bobAngle) + .18 * trembleY;
+  const restY = Math.max(radius * (1 - .06 * trembleX) + .35, floatY);
+  const radiusX = scale * radius * (1 + .06 * trembleX), radiusY = scale * radius * (1 - .06 * trembleX);
+  const y = restY - radiusY + radiusY / scale, opacity = Math.min(1, age / .18);
+  g.lineCap = 'round';
+  if (rise < .28 && pop === 0) {
+    g.strokeStyle = rgba(0x683D38, 215 / 255 * opacity * (1 - rise / .28)); g.lineWidth = line * .52;
+    g.beginPath(); g.moveTo(mouthX - 1.3, mouthY + .08);
+    g.bezierCurveTo(mouthX - .86, mouthY + .48, mouthX - .39, mouthY + .47, mouthX, mouthY); g.stroke();
+  }
+  if (pop > 0) {
+    const remaining = 1 - pop, snap = 1 - remaining * remaining * remaining;
+    const burst = scale * radius * (1 + .25 * snap), fade = opacity * (1 - pop * pop);
+    const skin = Math.max(0, 1 - pop / .2), rim = Math.max(0, 1 - pop / .35);
+    g.beginPath(); g.arc(x, y, burst, 0, 2 * PI);
+    g.fillStyle = rgba(0xF1FFF9, 248 / 255 * opacity * skin * skin); g.fill();
+    g.strokeStyle = rgba(0x387780, opacity * rim * rim); g.lineWidth = line * .76; g.stroke();
+    const inner = burst + .16 + .30 * pop, outer = inner + .92 + .38 * snap;
+    g.strokeStyle = rgba(0x387780, 250 / 255 * fade); g.lineWidth = line * .55; g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i + .5) * PI / 4, dx = Math.cos(a), dy = Math.sin(a);
+      g.moveTo(x + dx * inner, y + dy * inner); g.lineTo(x + dx * outer, y + dy * outer);
+    }
+    g.stroke();
+    return;
+  }
+  g.beginPath(); g.ellipse(x, y, radiusX, radiusY, 0, 0, 2 * PI);
+  g.fillStyle = rgba(0xDDF5EF, 190 / 255 * opacity); g.fill();
+  g.strokeStyle = rgba(0x4B797E, 234 / 255 * opacity); g.lineWidth = line * .42; g.stroke();
+  g.beginPath(); g.ellipse(x - .59 * radiusX + .35 * radiusX, y - .62 * radiusY + .265 * radiusY, .35 * radiusX, .265 * radiusY, 0, 0, 2 * PI);
+  g.fillStyle = rgba(0xFFFDF3, 248 / 255 * opacity); g.fill();
 }
 // Cat-local units, y down from the top of the app's canvas, as Placement.localCursor gives them.
 function local(p) {
@@ -353,17 +401,17 @@ function drawTerm(now) {
 // The cat takes the same requests the app's Encounters give it.
 function startNight() {
   const startD = win.clientWidth / k - 152 + 4;
-  night = {d: startD, start: startD, walk: 0, phase: 'wait', at: performance.now(), peeks: [startD * .62, startD * .3], bubble: 0, flee: false};
+  night = {d: startD, start: startD, walk: 0, phase: 'wait', at: performance.now(), peeks: [startD * .62, startD * .3], age: 0, pop: 0, flee: false};
 }
 function endNight() {
   night = null;
   anim.releaseGuest();
-  crab.style.opacity = 0; bubble.style.opacity = 0;
+  crab.style.opacity = 0; bctx.clearRect(0, 0, bubble.width, bubble.height);
 }
 function stepNight(now, dt) {
   const n = night, t = (now - n.at) / 1000;
   if (anim.huntStage !== 'ordinary') n.flee = true;
-  if (n.flee && n.phase !== 'flee' && n.phase !== 'rest' && n.phase !== 'wait') { n.phase = 'flee'; n.at = now; n.bubble = 0; }
+  if (n.flee && n.phase !== 'flee' && n.phase !== 'rest' && n.phase !== 'wait') { n.phase = 'flee'; n.at = now; n.age = n.pop = 0; }
   if (n.phase === 'wait' && t > 1.2) { n.phase = 'sneak'; n.at = now; }
   else if (n.phase === 'sneak') {
     const step = 13 * dt;
@@ -371,11 +419,12 @@ function stepNight(now, dt) {
     if (n.peeks.length && n.d <= n.peeks[0]) { n.peeks.shift(); n.phase = 'peek'; n.at = now; }
     else if (n.d <= 24) { n.phase = 'spring'; n.at = now; }
   } else if (n.phase === 'peek') {
-    n.bubble = Math.min(1, t / 2.4);
+    // The page's peek is shorter than a real held breath, so the bubble runs 1.6 times as fast to reach full size.
+    n.age = 1.6 * t;
     if (t > 2.8) { n.phase = 'pop'; n.at = now; }
   } else if (n.phase === 'pop') {
-    n.bubble = 1 + t / .16;
-    if (t > .16) { n.bubble = 0; n.phase = 'sneak'; n.at = now; }
+    n.pop = Math.min(1, t / .16);
+    if (t > .16) { n.age = n.pop = 0; n.phase = 'sneak'; n.at = now; }
   } else if (n.phase === 'spring' && t > .45) { n.phase = 'flee'; n.at = now; }
   else if (n.phase === 'flee') {
     const step = 150 * dt;
@@ -390,13 +439,14 @@ function stepNight(now, dt) {
   const moving = n.phase === 'sneak' || n.phase === 'flee';
   const cf = n.phase === 'spring' ? 8 : moving ? Math.floor((n.walk % (2 * Math.PI)) / (2 * Math.PI) * 8) : 0;
   crab.style.backgroundPosition = `${-cf * 30 * k}px 0`;
-  if (n.bubble > 0 && !reduce) {
-    const grow = Math.min(n.bubble, 1), pop = n.bubble > 1 ? n.bubble - 1 : 0, r = (3 + 7 * grow) * k * (1 + pop * .5);
-    bubble.style.opacity = (1 - pop).toFixed(2);
-    bubble.style.width = bubble.style.height = 2 * r + 'px';
-    bubble.style.left = x + 24.5 * k - r + 'px';
-    bubble.style.top = -15 * k - 2 * r - 10 * k * grow + 'px';
-  } else bubble.style.opacity = 0;
+  bctx.setTransform(1, 0, 0, 1, 0, 0);
+  bctx.clearRect(0, 0, bubble.width, bubble.height);
+  if (n.age > 0 && !reduce) {
+    const u = k * devicePixelRatio;
+    bubble.style.left = x - 2 * k + 'px';
+    bctx.setTransform(u, 0, 0, u, 2 * u, 10 * u);
+    drawBubble(bctx, n.age, n.pop);
+  }
   const r = crab.getBoundingClientRect(), target = local({x: r.left + r.width / 2, y: r.top + r.height / 2});
   if (n.phase === 'peek') anim.dozeForGuest(target);
   else if (n.phase === 'spring' || n.phase === 'flee') anim.attendGuest(target, 2);
