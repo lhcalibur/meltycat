@@ -87,11 +87,12 @@ h2{font-size:clamp(40px,5vw,72px);max-width:10em}
 .term{font:500 13px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
 .term .p{color:var(--eye)}
 .term .d{opacity:.6}
-.install{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
+.install{display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:8px}
 .heads{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:4px 0 6px}
 .heads button{width:36px;height:36px;padding:0;border:0;border-radius:50%;background:url(img/heads.webp) no-repeat 0 0/900% 100%;background-color:rgba(29,27,46,.06);cursor:pointer}
 .heads button[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--ink)}
 .heads button:focus-visible{outline:3px solid var(--eye);outline-offset:2px}
+.own{display:block;margin:0 0 12px;font-size:14px;font-weight:800;text-underline-offset:3px}
 .install h3{margin:0;font:850 24px Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100}
 .install p{margin:0;font-size:14px;opacity:.7}
 .install .row{justify-content:center}
@@ -121,7 +122,17 @@ footer nav a:hover{text-decoration:underline}
   .act p{font-size:17px}
   .faq{grid-template-columns:minmax(0,1fr)}
   .nav .lnk{display:none}
+  /* The phone's window is short: keep the picker on one row and everything above the fold of the pane. */
+  .install{gap:5px;padding:4px 14px 14px}
+  .install h3{font-size:19px}
+  .install p{font-size:13px}
+  .heads{gap:3px;margin:2px 0;flex-wrap:nowrap}
+  .heads button{width:24px;height:24px}
+  .own{margin:0 0 4px;font-size:13px}
+  .install .row{margin-top:4px}
+  .install .pill{min-height:34px;font-size:14px;padding:0 18px}
 }
+@media(max-width:820px) and (max-height:680px){.install p{display:none}}
 </style>
 </head>
 <body>
@@ -183,7 +194,7 @@ footer nav a:hover{text-decoration:underline}
           </div><div class="wait"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="3"/><circle id="ring" cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="56.5" stroke-dashoffset="56.5"/></svg><span id="waitText">Hold still…</span></div></div>
           <div class="pane sketch"><canvas id="pad"></canvas><span>Scribble here, fast</span></div>
           <div class="pane term" id="term"></div>
-          <div class="pane install"><h3>Install MeltyCat?</h3><p>Pick a cat. You can change it anytime.</p><div class="heads" id="heads"></div><div class="row"><a class="pill" id="dl3" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a class="pill ghost" id="dl4" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a></div></div>
+          <div class="pane install"><h3>Install MeltyCat?</h3><p>Pick a cat. You can change it anytime.</p><div class="heads" id="heads"></div><a class="own" href="https://github.com/viztopia/meltycat#make-your-own-cat">Or make one from a photo of your cat →</a><div class="row"><a class="pill" id="dl3" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a class="pill ghost" id="dl4" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a></div></div>
         </div>
         <div id="crab"></div><div id="bubble"></div>
         <canvas id="cat" role="img" aria-label="Uni, a tuxedo cat, on the corner of the window"></canvas>
@@ -206,34 +217,24 @@ footer nav a:hover{text-decoration:underline}
   </footer>
 </section>
 
+<script src="cat.js"></script>
 <script>
 {
-const FW = 224, FH = 230, PAD = 40;
-const GX = [-700, -340, -110, 56, 230, 460, 820], GY = [-360, -110, 53, 230, 480];
-const COLS = {watch: 7, nap: 10, hunt: 8, night: 12};
-const SKINS = [['uni', 'Uni'], ['orange-tabby', 'Orange Tabby'], ['tuxedo', 'Tuxedo'], ['black', 'Black'], ['li-hua', 'Li Hua'], ['ragdoll', 'Ragdoll'], ['ragdoll-mix', 'Ragdoll Mix'], ['maine-coon', 'Maine Coon'], ['siberian', 'Siberian']];
+// The cat is drawn live with the app's own renderer and animation (cat.js), in cat units with 40 units of
+// headroom above the app's canvas so a braced cat keeps its ears.
+const FW = 224, FH = 230, PAD = 40, HEADROOM = 24;
+const SKINS = [['uni', 'Uni', 'tuxedo'], ['orange-tabby', 'Orange Tabby', 'orange-tabby'], ['tuxedo', 'Tuxedo', 'classic-tuxedo'], ['black', 'Black', 'black'], ['li-hua', 'Li Hua', 'li-hua'], ['ragdoll', 'Ragdoll', 'ragdoll'], ['ragdoll-mix', 'Ragdoll Mix', 'ragdoll-mix'], ['maine-coon', 'Maine Coon', 'maine-coon'], ['siberian', 'Siberian', 'siberian']];
 let skin = 'uni';
 try { const saved = localStorage.getItem('meltycat-skin'); if (SKINS.some(([id]) => id === saved)) skin = saved; } catch (e) {}
-// Sheets are drawn from decoded bitmaps: the first draw from a big <img> stalls 75-170 ms, and Chrome may throw the decode away again.
-const IMG = {};
-function bitmap(src) {
-  const slot = {bm: null}, im = new Image();
-  im.src = src;
-  im.decode().then(() => createImageBitmap(im)).then(bm => {
-    ctx.drawImage(bm, 0, 0, 1, 1, 0, 0, 1, 1); // upload it to the GPU now rather than on its first real frame
-    slot.bm = bm; shown = '';
-  }).catch(() => {});
-  return slot;
+const SPECS = {};
+function spec(id) {
+  if (!SPECS[id]) {
+    const slot = SPECS[id] = {spec: null};
+    fetch(`skins/${SKINS.find(s => s[0] === id)[2]}.meltycat`).then(r => r.text()).then(t => { slot.spec = MeltyCat.parseSkin(t); }).catch(() => {});
+  }
+  return SPECS[id].spec;
 }
-function sheetImg(id, name) {
-  const key = id + '/' + name;
-  return IMG[key] || (IMG[key] = bitmap(`img/${key}.webp`));
-}
-function dropSkin(id) {
-  Object.keys(COLS).forEach(n => { const slot = IMG[id + '/' + n]; if (slot && slot.bm) slot.bm.close(); delete IMG[id + '/' + n]; });
-}
-const preload = id => Object.keys(COLS).forEach(n => sheetImg(id, n));
-preload(skin);
+spec(skin);
 const $ = id => document.getElementById(id);
 const cat = $('cat'), crab = $('crab'), bubble = $('bubble'), win = $('win'), nav = $('nav');
 const acts = [...document.querySelectorAll('.act')], panes = [...document.querySelectorAll('.pane')], skies = [...$('sky').children];
@@ -247,40 +248,30 @@ if (/Win/.test(navigator.userAgent)) {
   });
 }
 
-let k = 1, act = 0, shown = '';
-let state = 'watch', frame = 0, frameAt = 0, lastMove = performance.now(), mouse = null;
-let flips = [], lastDir = 0, runX = 0, lastX = null;
-let night = null;
-
-// Draw only the current frame: scaling a whole sheet as a CSS background on every frame is what stutters.
+let k = 1, act = 0, drawn = '';
+let mouse = null, lastInput = null, night = null, pose = null;
+const anim = new MeltyCat.Animation();
 const ctx = cat.getContext('2d');
 function sizeCat() {
   cat.width = Math.round(FW * k * devicePixelRatio);
   cat.height = Math.round(FH * k * devicePixelRatio);
-  ctx.imageSmoothingQuality = 'high';
-  shown = '';
+  drawn = '';
 }
-function show(name, i) {
-  const key = skin + name + i;
-  if (key === shown) return;
-  const im = sheetImg(skin, name).bm;
-  if (!im) return;
-  shown = key;
-  const cols = COLS[name], sw = FW * 2, sh = FH * 2;
-  ctx.clearRect(0, 0, cat.width, cat.height);
-  ctx.drawImage(im, (i % cols) * sw, Math.floor(i / cols) * sh, sw, sh, 0, 0, cat.width, cat.height);
-}
-
-function nearest(list, v) {
-  let b = 0;
-  list.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(list[b] - v)) b = i; });
-  return b;
-}
-
-function gaze() {
-  if (!mouse) return 3 * 7 + 1;
+// Cat-local units, y down from the top of the app's canvas, as Placement.localCursor gives them.
+function local(p) {
   const r = cat.getBoundingClientRect();
-  return nearest(GY, (mouse.y - r.top) / k - PAD) * 7 + nearest(GX, (mouse.x - r.left) / k);
+  return {x: (p.x - r.left) / k, y: (p.y - r.top) / k - PAD};
+}
+function render(p) {
+  const s = spec(skin), key = s && JSON.stringify(p) + skin + cat.width;
+  if (!s || (key === drawn && !poof)) return;
+  drawn = key;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cat.width, cat.height);
+  const u = k * devicePixelRatio;
+  ctx.setTransform(u, 0, 0, u, 0, PAD * u);
+  MeltyCat.draw(ctx, p, s, HEADROOM);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 function onScroll() {
@@ -314,34 +305,17 @@ function setAct(i) {
   else if (was === 3) endNight();
 }
 
-addEventListener('pointermove', e => {
-  const now = performance.now();
-  mouse = {x: e.clientX, y: e.clientY};
-  if (lastX !== null) {
-    const dx = e.clientX - lastX, dir = Math.sign(dx);
-    if (dir && dir === lastDir) runX += Math.abs(dx);
-    else if (dir) { if (runX > 25) flips.push(now); lastDir = dir; runX = Math.abs(dx); }
-  }
-  lastX = e.clientX;
-  flips = flips.filter(t => now - t < 1000);
-  if (act !== 3) {
-    lastMove = now;
-    if (state === 'nap') state = 'watch';
-  }
-  if (state !== 'hunt' && flips.length >= 5) {
-    state = 'hunt'; frame = 12; frameAt = now;
-    if (night) night.flee = true;
-  }
-}, {passive: true});
+// Pointer, buttons, wheel and keys alike count as input, as the session's idle time does in the app.
+addEventListener('pointermove', e => { mouse = {x: e.clientX, y: e.clientY}; lastInput = performance.now() / 1000; }, {passive: true});
+['pointerdown', 'keydown', 'wheel'].forEach(t => addEventListener(t, () => { lastInput = performance.now() / 1000; }, {passive: true}));
 addEventListener('scroll', onScroll, {passive: true});
 addEventListener('resize', () => { k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 1; sizeCat(); onScroll(); sizePad(); });
-cat.addEventListener('pointerdown', () => { lastMove = performance.now(); if (state === 'nap' && act !== 3) state = 'watch'; });
 
 const ring = $('ring'), waitText = $('waitText');
 function drawRing(now) {
-  const p = state === 'nap' ? 1 : Math.min(1, (now - lastMove) / 6000);
+  const p = anim.asleep ? 1 : Math.min(1, (now - anim.lastActivity) / 6);
   ring.setAttribute('stroke-dashoffset', (56.5 * (1 - p)).toFixed(1));
-  const t = state === 'nap' ? 'Napping. Move to wake it.' : state === 'hunt' ? 'Not now, it’s hunting.' : 'Hold still…';
+  const t = anim.asleep ? 'Napping. Move to wake it.' : anim.huntStage !== 'ordinary' ? 'Not now, it’s hunting.' : 'Hold still…';
   if (waitText.textContent !== t) waitText.textContent = t;
 }
 
@@ -376,18 +350,19 @@ function drawTerm(now) {
 }
 
 // The crab sneaks along the window's top edge, freezes while the cat peeks, and flees when it springs up.
+// The cat takes the same requests the app's Encounters give it.
 function startNight() {
-  state = 'nap'; frame = 0;
   const startD = win.clientWidth / k - 152 + 4;
   night = {d: startD, start: startD, walk: 0, phase: 'wait', at: performance.now(), peeks: [startD * .62, startD * .3], bubble: 0, flee: false};
 }
 function endNight() {
   night = null;
+  anim.releaseGuest();
   crab.style.opacity = 0; bubble.style.opacity = 0;
-  state = 'watch'; lastMove = performance.now();
 }
 function stepNight(now, dt) {
   const n = night, t = (now - n.at) / 1000;
+  if (anim.huntStage !== 'ordinary') n.flee = true;
   if (n.flee && n.phase !== 'flee' && n.phase !== 'rest' && n.phase !== 'wait') { n.phase = 'flee'; n.at = now; n.bubble = 0; }
   if (n.phase === 'wait' && t > 1.2) { n.phase = 'sneak'; n.at = now; }
   else if (n.phase === 'sneak') {
@@ -422,17 +397,11 @@ function stepNight(now, dt) {
     bubble.style.left = x + 24.5 * k - r + 'px';
     bubble.style.top = -15 * k - 2 * r - 10 * k * grow + 'px';
   } else bubble.style.opacity = 0;
-  if (state === 'hunt') return;
-  if (n.phase === 'peek') {
-    if (now - frameAt > 160) { frame = (frame + 1) % 6; frameAt = now; }
-    show('night', frame % 6);
-  } else if (n.phase === 'spring' || n.phase === 'flee' || (n.phase === 'rest' && t < 1.6)) {
-    if (now - frameAt > 160) { frame = (frame + 1) % 6; frameAt = now; }
-    show('night', 6 + frame % 6);
-  } else {
-    if (now - frameAt > 100) { frame = (frame + 1) % 60; frameAt = now; }
-    show('nap', frame);
-  }
+  const r = crab.getBoundingClientRect(), target = local({x: r.left + r.width / 2, y: r.top + r.height / 2});
+  if (n.phase === 'peek') anim.dozeForGuest(target);
+  else if (n.phase === 'spring' || n.phase === 'flee') anim.attendGuest(target, 2);
+  else if (n.phase === 'rest' && t < 1.2) anim.attendGuest(target, 1);
+  else anim.dozeForGuest(null);
 }
 
 const heads = $('heads');
@@ -442,8 +411,8 @@ heads.addEventListener('click', e => {
   if (!b) return;
   const to = b.dataset.id;
   if (to === (poof ? poof.to : skin)) return;
-  preload(to);
-  if (reduce) { skin = to; shown = ''; }
+  spec(to);
+  if (reduce) skin = to;
   else poof = {at: performance.now(), to};
   heads.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
   cat.setAttribute('aria-label', `${b.title}, on the corner of the window`);
@@ -451,45 +420,45 @@ heads.addEventListener('click', e => {
 });
 
 // Changing cats goes through the app's own poof: the new cat is swapped in at the cloud's fullest.
-const POOF_MS = 550, POOF_PEAK = .24, POOF_N = 18, poofImg = bitmap('img/poof.webp');
+const POOF_MS = 550, POOF_PEAK = .24, POOF_N = 18, FRAME_W = FW * 2, FRAME_H = FH * 2;
+const poofImg = {bm: null}, poofSrc = new Image();
+poofSrc.src = 'img/poof.webp';
+poofSrc.decode().then(() => createImageBitmap(poofSrc)).then(bm => { poofImg.bm = bm; }).catch(() => {});
 let poof = null;
 function poofStep(now) {
   let p = (now - poof.at) / POOF_MS;
   if (p >= POOF_PEAK && skin !== poof.to) {
-    const ready = ['watch', 'nap'].every(n => sheetImg(poof.to, n).bm);
-    if (ready) { dropSkin(skin); skin = poof.to; }
+    if (spec(poof.to)) skin = poof.to;
     else { poof.at = now - POOF_PEAK * POOF_MS; p = POOF_PEAK; }
   }
   return p;
 }
 function drawPoof(p) {
   if (!poofImg.bm) return;
-  const f = Math.min(POOF_N - 1, Math.round(p * (POOF_N - 1))), sw = FW * 2, sh = FH * 2;
-  ctx.drawImage(poofImg.bm, f * sw, 0, sw, sh, 0, 0, cat.width, cat.height);
+  const f = Math.min(POOF_N - 1, Math.round(p * (POOF_N - 1)));
+  ctx.drawImage(poofImg.bm, f * FRAME_W, 0, FRAME_W, FRAME_H, 0, 0, cat.width, cat.height);
 }
 
-let prev = performance.now();
-function tick(now) {
-  const dt = Math.min(.05, (now - prev) / 1000);
-  prev = now;
-  const pp = poof ? poofStep(now) : 0;
-  if (poof) shown = '';
-  if (state === 'hunt' && !flips.some(t => now - t < 1200)) { state = act === 3 ? 'nap' : 'watch'; lastMove = now; }
-  if (night) stepNight(now, dt);
-  if (state === 'hunt') {
-    if (now - frameAt > 1000 / 12) { frame = frame + 1 >= 78 ? 54 : frame + 1; frameAt = now; }
-    show('hunt', frame);
-  } else if (!night) {
-    if (state === 'watch' && now - lastMove > 6000) { state = 'nap'; frame = 0; frameAt = now; }
-    if (state === 'nap') { if (now - frameAt > 100) { frame = (frame + 1) % 60; frameAt = now; } show('nap', frame); }
-    else show('watch', gaze());
-  }
+let prev = performance.now(), first = true;
+function tick(ms) {
+  const now = ms / 1000, dt = Math.min(.05, (ms - prev) / 1000);
+  prev = ms;
+  const s = spec(skin), screen = mouse || {x: innerWidth * .3, y: innerHeight * .45}, here = local(screen);
+  const over = !!(s && pose) && MeltyCat.hitsPettingArea(here, pose, s, HEADROOM);
+  anim.observe(now, screen, lastInput, k, over);
+  // The page opens on a cat that is already awake, rather than one waiting for the pointer to rouse it.
+  if (first) anim.lastActivity = now;
+  if (night) stepNight(ms, dt);
+  pose = anim.sample(now, here, 1, first);
+  first = false;
+  const pp = poof ? poofStep(ms) : 0;
+  render(pose);
   if (act === 1) drawRing(now);
   if (act === 2) fadePad();
-  if (act === 3) drawTerm(now);
+  if (act === 3) drawTerm(ms);
   if (poof) {
     drawPoof(pp);
-    if (pp >= 1) { poof = null; shown = ''; }
+    if (pp >= 1) { poof = null; drawn = ''; }
   }
   requestAnimationFrame(tick);
 }

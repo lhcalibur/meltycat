@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#888;font:12px monospace">
+<pre id="out">running…</pre><canvas id="viz"></canvas>
+<script src="cat.js"></script>
+<script>
+(async () => {
+const files = ['tuxedo','orange-tabby','classic-tuxedo','black','li-hua','ragdoll','ragdoll-mix','maine-coon','siberian'];
+const specs = await Promise.all(files.map(f => fetch(`skins/${f}.meltycat`).then(r => r.text()).then(MeltyCat.parseSkin)));
+const poses = await fetch('poses.json').then(r => r.json());
+const ref = new Image(); ref.src = 'ref.png'; await ref.decode();
+const FW = 448, FH = 460;
+const a = document.createElement('canvas'); a.width = FW; a.height = FH; const ga = a.getContext('2d', {willReadFrequently: true});
+const b = document.createElement('canvas'); b.width = FW; b.height = FH; const gb = b.getContext('2d', {willReadFrequently: true});
+const cells = [];
+for (let r = 0; r < specs.length; r++) for (let c = 0; c < poses.length; c++) {
+  ga.clearRect(0, 0, FW, FH); ga.drawImage(ref, c * FW, r * FH, FW, FH, 0, 0, FW, FH);
+  gb.setTransform(1, 0, 0, 1, 0, 0); gb.clearRect(0, 0, FW, FH); gb.setTransform(2, 0, 0, 2, 0, 80);
+  MeltyCat.draw(gb, poses[c], specs[r], 24);
+  const da = ga.getImageData(0, 0, FW, FH).data, db = gb.getImageData(0, 0, FW, FH).data;
+  let big = 0, sum = 0;
+  for (let i = 0; i < da.length; i += 4) {
+    const d = Math.max(Math.abs(da[i] - db[i]), Math.abs(da[i+1] - db[i+1]), Math.abs(da[i+2] - db[i+2]), Math.abs(da[i+3] - db[i+3]));
+    sum += d; if (d > 64) big++;
+  }
+  cells.push({r, c, big, mean: sum / (FW * FH)});
+}
+window.cells = cells;
+cells.sort((x, y) => y.big - x.big);
+const tot = cells.reduce((s, x) => s + x.big, 0);
+document.getElementById('out').textContent = `cells ${cells.length}, worst: ` + cells.slice(0, 8).map(x => `${files[x.r]}#${x.c} big=${x.big} mean=${x.mean.toFixed(2)}`).join(' | ') + `\nmedian big=${cells[cells.length >> 1].big}, total big=${tot}`;
+// Worst 4 cells: reference, port, difference.
+const viz = document.getElementById('viz'); viz.width = FW * 3; viz.height = FH * 4; const gv = viz.getContext('2d');
+cells.slice(0, 4).forEach((x, k) => {
+  gv.drawImage(ref, x.c * FW, x.r * FH, FW, FH, 0, k * FH, FW, FH);
+  gb.setTransform(1, 0, 0, 1, 0, 0); gb.clearRect(0, 0, FW, FH); gb.setTransform(2, 0, 0, 2, 0, 80);
+  MeltyCat.draw(gb, poses[x.c], specs[x.r], 24);
+  gv.drawImage(b, FW, k * FH);
+  ga.clearRect(0, 0, FW, FH); ga.drawImage(ref, x.c * FW, x.r * FH, FW, FH, 0, 0, FW, FH);
+  const da = ga.getImageData(0, 0, FW, FH), db = gb.getImageData(0, 0, FW, FH).data;
+  for (let i = 0; i < da.data.length; i += 4) {
+    const d = Math.max(Math.abs(da.data[i] - db[i]), Math.abs(da.data[i+1] - db[i+1]), Math.abs(da.data[i+2] - db[i+2]), Math.abs(da.data[i+3] - db[i+3]));
+    da.data[i] = 255; da.data[i+1] = da.data[i+2] = 255 - Math.min(255, d * 3); da.data[i+3] = 255;
+  }
+  gv.putImageData(da, 2 * FW, k * FH);
+});
+})().catch(e => { document.getElementById('out').textContent = 'ERROR ' + e.stack; });
+</script>
