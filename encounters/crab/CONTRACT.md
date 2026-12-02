@@ -11,7 +11,7 @@ this folder takes a PR that both sides review, as for the root.
 | `crab.scene.json` | The Crab Scene both builds load |
 | `CONTRACT.md` | This file: the trigger it uses, choreography `sneak`, the look, the window text |
 | `ACCEPTANCE.md` | The crab's scenarios both builds must pass, numbered in the root's sequence |
-| `moon.png`, `moon-pop.png` | Native references for the standing crab and bubble burst (3) |
+| `moon.png`, `moon-breath.png`, `moon-pop.png` | Native references for the standing crab, its held breath and the burst (3) |
 
 ## 1. Scene
 
@@ -100,7 +100,8 @@ called back while leaving walks back home (2.3, Enter).
 
 ## 3. Look
 
-The Terracotta Moon crab in [the standing reference](moon.png) and [the bubble burst reference](moon-pop.png).
+The Terracotta Moon crab in [the standing reference](moon.png), [the held breath](moon-breath.png) and
+[the burst](moon-pop.png).
 It blinks every 2.5–6 s (a 0.18 s blink), but
 only while at ease: never while the cat is looking at it, nor in the `resumeSeconds` after. Its legs step with the
 distance it travels, so they are still whenever it is.
@@ -109,6 +110,13 @@ distance it travels, so they are still whenever it is.
 and grows using the time beyond the threshold. Closing the eyes before then resets the watch. When `catLooking`
 turns false after a bubble appears, its size freezes and it pops over 0.16 s. Leaving Sneak clears it at once.
 The bubble affects drawing only.
+
+The bubble is drawn 2.5 times its base radius, which grows as `0.58 + 0.97·tanh(age / 2.9)` plus the strain term.
+It grows upwards from where the base-size bubble would sit, so it rises over the crab's head, and its strokes are
+1.3 times as thick. It bursts where it is: the fill fades out over the first 0.2 of the pop and the rim over the first
+0.35, leaving eight rays spaced evenly all the way round (the first at 22.5°) that fly outwards and fade. Bubble and
+burst stay within 9 units above the footprint and 1 unit right of it; only the crab's body is clipped to the
+footprint.
 
 ## 4. Window text
 
