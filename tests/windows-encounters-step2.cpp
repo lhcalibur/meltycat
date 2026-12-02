@@ -673,6 +673,113 @@ void CheckIdleDeparture(Scene scene, int& failures) {
     }
 }
 
+void CheckBubbleDrawing(int& failures) {
+    using namespace Gdiplus;
+    static constexpr int width = 42;
+    static constexpr int height = 34;
+    static constexpr int footprintLeft = 4;
+    static constexpr int footprintTop = 12;
+    constexpr int bubbleTop = footprintTop - 9;
+    constexpr int bubbleRight = footprintLeft + static_cast<int>(crabWidth) + 1;
+    using Raster = std::array<std::array<ARGB, width>, height>;
+
+    const auto render = [](float age, float pop) {
+        Bitmap bitmap(width, height, PixelFormat32bppARGB);
+        {
+            Graphics graphics(&bitmap);
+            graphics.Clear(Color(0, 0, 0, 0));
+            constexpr float distance = 20.0f;
+            graphics.TranslateTransform(footprintLeft + distance + crabWidth, footprintTop - cat::cornerY + crabHeight);
+            DrawCrab(graphics, {true, distance, distance + crabWidth, 0, 1.0f, 0, std::nullopt, age, pop});
+        }
+        Raster pixels{};
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                Color pixel;
+                if (bitmap.GetPixel(x, y, &pixel) != Ok) throw std::runtime_error("could not read a crab fixture pixel");
+                pixels[y][x] = pixel.GetValue();
+            }
+        }
+        return pixels;
+    };
+    const auto plain = render(0.0f, 0.0f);
+
+    struct ChangedPixels {
+        int count = 0;
+        int left = width;
+        int top = height;
+        int right = -1;
+        int bottom = -1;
+
+        double CenterX() const { return (left + right) / 2.0; }
+        double CenterY() const { return (top + bottom) / 2.0; }
+    };
+    const auto changed = [&](const Raster& pixels) {
+        ChangedPixels bounds;
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                if (pixels[y][x] == plain[y][x]) continue;
+                ++bounds.count;
+                bounds.left = std::min(bounds.left, x);
+                bounds.top = std::min(bounds.top, y);
+                bounds.right = std::max(bounds.right, x);
+                bounds.bottom = std::max(bounds.bottom, y);
+            }
+        }
+        return bounds;
+    };
+
+    Check(changed(render(2.5f, 0.0f)).count > 30, "GDI+ paints the enlarged breath bubble", failures);
+    const auto held = changed(render(4.5f, 0.0f));
+    Check(held.top < footprintTop, "the held bubble rises above the crab footprint", failures);
+
+    bool withinBounds = true;
+    for (float age : {0.3f, 2.0f, 4.5f, 9.0f}) {
+        for (float pop : {0.0f, 0.1f, 0.3f, 0.6f, 0.9f}) {
+            const auto bounds = changed(render(age, pop));
+            const bool fits = bounds.left >= footprintLeft && bounds.top >= bubbleTop && bounds.right < bubbleRight &&
+                              bounds.bottom < footprintTop + static_cast<int>(crabHeight);
+            if (!fits) {
+                std::cerr << "Bubble age " << age << ", pop " << pop << " paints (" << bounds.left << ", "
+                          << bounds.top << ") through (" << bounds.right << ", " << bounds.bottom << ")\n";
+            }
+            withinBounds &= fits;
+        }
+    }
+    Check(withinBounds, "the bubble and burst stay within nine units above and one to the right", failures);
+
+    const auto rays = render(4.5f, 0.6f);
+    const auto burst = changed(rays);
+    Check(burst.count > 0 && held.count > 0 && std::abs(burst.CenterX() - held.CenterX()) <= 1.0 &&
+              std::abs(burst.CenterY() - held.CenterY()) <= 1.0,
+          "the burst stays centered on the held bubble", failures);
+
+    constexpr double pi = 3.141592653589793;
+    std::array<bool, 8> octants{};
+    for (int y = burst.top; y <= burst.bottom; ++y) {
+        for (int x = burst.left; x <= burst.right; ++x) {
+            if (rays[y][x] == plain[y][x]) continue;
+            const double dx = x - burst.CenterX();
+            const double dy = y - burst.CenterY();
+            if (dx * dx + dy * dy < 16.0) continue;
+            const auto angle = std::atan2(dy, dx);
+            const auto sector = static_cast<int>(std::floor(angle / (pi / 4.0)));
+            octants[(sector + 8) % 8] = true;
+        }
+    }
+    Check(std::all_of(octants.begin(), octants.end(), [](bool painted) { return painted; }),
+          "the burst sends rays in all eight directions", failures);
+
+    const auto centerX = static_cast<int>(std::lround(burst.CenterX()));
+    const auto centerY = static_cast<int>(std::lround(burst.CenterY()));
+    bool clearEquator = centerX + 8 < width;
+    for (int x = centerX + 3; clearEquator && x <= centerX + 8; ++x) {
+        clearEquator = rays[centerY][x] == plain[centerY][x];
+    }
+    Check(clearEquator && rays[centerY][centerX] == plain[centerY][centerX],
+          "the fill and rim are gone before the rays fade", failures);
+}
+
 void CheckDrawing(int& failures) {
     using namespace Gdiplus;
     GdiplusStartupInput input;
@@ -692,6 +799,7 @@ void CheckDrawing(int& failures) {
         Check(drawn && shell.GetValue() == Color(255, 0xD6, 0x81, 0x64).GetValue() && empty.GetA() == 0,
               "GDI+ paints Terracotta Moon at the requested gap inside a transparent footprint", failures);
     }
+    CheckBubbleDrawing(failures);
     GdiplusShutdown(token);
 }
 
