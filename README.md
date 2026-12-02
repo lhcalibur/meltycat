@@ -89,4 +89,4 @@ Made something fun with MeltyCat, or want to work together? Tell us in [Issues](
 
 ## Acknowledgments
 
-Inspired by [KuroCat](https://github.com/chanke17/KuroCat) and [kurocat](https://github.com/qianyiai/kurocat).
+Inspired by [BongoCat](https://github.com/ayangweb/BongoCat), [KuroCat](https://github.com/chanke17/KuroCat) and [kurocat](https://github.com/qianyiai/kurocat).

@@ -88,4 +88,4 @@ MeltyCat 是开源软件，采用 [MIT 许可证](LICENSE)。欢迎使用、修�
 
 ## 致谢
 
-灵感来自 [KuroCat](https://github.com/chanke17/KuroCat) 和 [kurocat](https://github.com/qianyiai/kurocat)。
+灵感来自 [BongoCat](https://github.com/ayangweb/BongoCat)、[KuroCat](https://github.com/chanke17/KuroCat) 和 [kurocat](https://github.com/qianyiai/kurocat)。
