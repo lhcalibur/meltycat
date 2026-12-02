@@ -202,7 +202,7 @@ footer nav a:hover{text-decoration:underline}
     <div class="fbrand"><b>MeltyCat</b><span>A soft little cat for the corner of your window.</span></div>
     <nav aria-label="Download"><h4>Download</h4><a href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a><a href="https://github.com/viztopia/meltycat/releases">All releases and checksums</a></nav>
     <nav aria-label="Guides"><h4>Guides</h4><a href="https://github.com/viztopia/meltycat#download-and-install">Install and uninstall</a><a href="https://github.com/viztopia/meltycat/blob/main/skins/AI-GUIDE.md">Make your own cat</a><a href="https://github.com/viztopia/meltycat/blob/main/encounters/README.md">Encounters</a><a href="https://github.com/viztopia/meltycat/blob/main/encounters/GUIDE.md">Connect Claude Code or Codex</a></nav>
-    <nav aria-label="Open source"><h4>Open source</h4><a href="https://github.com/viztopia/meltycat">GitHub</a><a href="https://github.com/viztopia/meltycat/blob/main/LICENSE">MIT License</a><a href="https://github.com/viztopia/meltycat/issues">Issues and ideas</a><a href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md">简体中文</a><a href="/llms.txt">llms.txt</a></nav>
+    <nav aria-label="Open source"><h4>Open source</h4><a href="https://github.com/viztopia/meltycat">GitHub</a><a href="https://github.com/viztopia/meltycat/blob/main/LICENSE">MIT License</a><a href="https://github.com/viztopia/meltycat/issues">Issues and ideas</a><a href="/llms.txt">llms.txt</a></nav>
   </footer>
 </section>
 
@@ -214,16 +214,23 @@ const COLS = {watch: 7, nap: 10, hunt: 8, night: 12};
 const SKINS = [['uni', 'Uni'], ['orange-tabby', 'Orange Tabby'], ['tuxedo', 'Tuxedo'], ['black', 'Black'], ['li-hua', 'Li Hua'], ['ragdoll', 'Ragdoll'], ['ragdoll-mix', 'Ragdoll Mix'], ['maine-coon', 'Maine Coon'], ['siberian', 'Siberian']];
 let skin = 'uni';
 try { const saved = localStorage.getItem('meltycat-skin'); if (SKINS.some(([id]) => id === saved)) skin = saved; } catch (e) {}
+// Sheets are drawn from decoded bitmaps: the first draw from a big <img> stalls 75-170 ms, and Chrome may throw the decode away again.
 const IMG = {};
+function bitmap(src) {
+  const slot = {bm: null}, im = new Image();
+  im.src = src;
+  im.decode().then(() => createImageBitmap(im)).then(bm => {
+    ctx.drawImage(bm, 0, 0, 1, 1, 0, 0, 1, 1); // upload it to the GPU now rather than on its first real frame
+    slot.bm = bm; shown = '';
+  }).catch(() => {});
+  return slot;
+}
 function sheetImg(id, name) {
   const key = id + '/' + name;
-  if (!IMG[key]) {
-    const im = new Image();
-    im.src = `img/${key}.webp`;
-    if (im.decode) im.decode().catch(() => {});
-    IMG[key] = im;
-  }
-  return IMG[key];
+  return IMG[key] || (IMG[key] = bitmap(`img/${key}.webp`));
+}
+function dropSkin(id) {
+  Object.keys(COLS).forEach(n => { const slot = IMG[id + '/' + n]; if (slot && slot.bm) slot.bm.close(); delete IMG[id + '/' + n]; });
 }
 const preload = id => Object.keys(COLS).forEach(n => sheetImg(id, n));
 preload(skin);
@@ -256,8 +263,8 @@ function sizeCat() {
 function show(name, i) {
   const key = skin + name + i;
   if (key === shown) return;
-  const im = sheetImg(skin, name);
-  if (!im.complete || !im.naturalWidth) return;
+  const im = sheetImg(skin, name).bm;
+  if (!im) return;
   shown = key;
   const cols = COLS[name], sw = FW * 2, sh = FH * 2;
   ctx.clearRect(0, 0, cat.width, cat.height);
@@ -444,22 +451,21 @@ heads.addEventListener('click', e => {
 });
 
 // Changing cats goes through the app's own poof: the new cat is swapped in at the cloud's fullest.
-const POOF_MS = 550, POOF_PEAK = .24, POOF_N = 18, poofImg = new Image();
-poofImg.src = 'img/poof.webp';
+const POOF_MS = 550, POOF_PEAK = .24, POOF_N = 18, poofImg = bitmap('img/poof.webp');
 let poof = null;
 function poofStep(now) {
   let p = (now - poof.at) / POOF_MS;
   if (p >= POOF_PEAK && skin !== poof.to) {
-    const ready = ['watch', 'nap'].every(n => { const im = sheetImg(poof.to, n); return im.complete && im.naturalWidth; });
-    if (ready) skin = poof.to;
+    const ready = ['watch', 'nap'].every(n => sheetImg(poof.to, n).bm);
+    if (ready) { dropSkin(skin); skin = poof.to; }
     else { poof.at = now - POOF_PEAK * POOF_MS; p = POOF_PEAK; }
   }
   return p;
 }
 function drawPoof(p) {
-  if (!poofImg.complete || !poofImg.naturalWidth) return;
+  if (!poofImg.bm) return;
   const f = Math.min(POOF_N - 1, Math.round(p * (POOF_N - 1))), sw = FW * 2, sh = FH * 2;
-  ctx.drawImage(poofImg, f * sw, 0, sw, sh, 0, 0, cat.width, cat.height);
+  ctx.drawImage(poofImg.bm, f * sw, 0, sw, sh, 0, 0, cat.width, cat.height);
 }
 
 let prev = performance.now();
