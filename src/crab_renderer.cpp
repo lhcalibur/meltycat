@@ -99,6 +99,8 @@ void DrawBreathBubble(Graphics& graphics, const GuestFrame& guest) {
     constexpr float mouthY = 10.95f;
     constexpr float riseSeconds = 3.2f;
     constexpr float pi = 3.14159265f;
+    constexpr float scale = 2.5f;
+    constexpr float lineScale = 1.0f + 0.2f * (scale - 1.0f);
     const auto ease = [](float t) { return t * t * (3.0f - 2.0f * t); };
     const float rise = std::min(1.0f, age / riseSeconds);
     const float lift = ease(rise);
@@ -112,16 +114,18 @@ void DrawBreathBubble(Graphics& graphics, const GuestFrame& guest) {
     const float strain = std::tanh(strainTime / 2.0f);
     const float trembleX = strain * std::sin(2.0f * pi * 3.6f * strainTime);
     const float trembleY = strain * std::sin(2.0f * pi * 4.5f * strainTime);
-    const float radius = 0.58f + 0.97f * std::tanh(age / 5.8f) + 0.34f * strain * strain;
-    const float radiusX = radius * (1.0f + 0.06f * trembleX);
-    const float radiusY = radius * (1.0f - 0.06f * trembleX);
+    const float radius = 0.58f + 0.97f * std::tanh(age / 2.9f) + 0.34f * strain * strain;
     const float x = mouthX + 0.36f + drift + sway + 0.10f * bob * std::sin(bobAngle) + 0.26f * trembleX;
     const float floatY = mouthY - 8.68f * lift + 0.12f * bob * std::cos(bobAngle) + 0.18f * trembleY;
-    const float y = std::max(radiusY + 0.35f, floatY);
+    // Keep the bottom where the unscaled bubble would sit, so the extra size grows upwards.
+    const float restY = std::max(radius * (1.0f - 0.06f * trembleX) + 0.35f, floatY);
+    const float radiusX = scale * radius * (1.0f + 0.06f * trembleX);
+    const float radiusY = scale * radius * (1.0f - 0.06f * trembleX);
+    const float y = restY - radiusY + radiusY / scale;
     const float opacity = guest.opacity * std::min(1.0f, age / 0.18f);
 
     if (rise < 0.28f && guest.bubblePop == 0) {
-        Pen mouth(Paint(static_cast<BYTE>(215 * opacity * (1.0f - rise / 0.28f)), outlineColor), 0.52f);
+        Pen mouth(Paint(static_cast<BYTE>(215 * opacity * (1.0f - rise / 0.28f)), outlineColor), lineScale * 0.52f);
         mouth.SetStartCap(LineCapRound);
         mouth.SetEndCap(LineCapRound);
         graphics.DrawBezier(&mouth, mouthX - 1.3f, mouthY + 0.08f, mouthX - 0.86f, mouthY + 0.48f,
@@ -132,30 +136,30 @@ void DrawBreathBubble(Graphics& graphics, const GuestFrame& guest) {
         const float pop = guest.bubblePop;
         const float remaining = 1.0f - pop;
         const float snap = 1.0f - remaining * remaining * remaining;
-        const float burstRadius = radius * (1.0f + 0.45f * snap);
-        const float burstY = y - 0.74f * lift * snap;
-        const float burstX = x + lift * std::max(0.0f, 20.94f + burstRadius - x);
+        const float burstRadius = scale * radius * (1.0f + 0.25f * snap);
         const float fade = opacity * (1.0f - pop * pop);
-        const RectF pulse(burstX - burstRadius, burstY - burstRadius, 2 * burstRadius, 2 * burstRadius);
-        const SolidBrush flash(Paint(static_cast<BYTE>(248 * opacity * remaining * remaining), 0xF1FFF9));
-        const Pen ring(Paint(static_cast<BYTE>(255 * fade), 0x387780), 0.76f - 0.31f * pop);
+        const RectF pulse(x - burstRadius, y - burstRadius, 2 * burstRadius, 2 * burstRadius);
+        const float skin = std::max(0.0f, 1.0f - pop / 0.2f);
+        const float rim = std::max(0.0f, 1.0f - pop / 0.35f);
+        const SolidBrush flash(Paint(static_cast<BYTE>(248 * opacity * skin * skin), 0xF1FFF9));
+        const Pen ring(Paint(static_cast<BYTE>(255 * opacity * rim * rim), 0x387780), lineScale * 0.76f);
         graphics.FillEllipse(&flash, pulse);
         graphics.DrawEllipse(&ring, pulse);
 
-        const PointF directions[]{{-0.86f, -0.51f}, {-0.38f, -0.92f}, {0.50f, -0.87f},
-                                  {0.94f, -0.34f}, {0.99f, 0.13f}};
         const float inner = burstRadius + 0.16f + 0.30f * pop;
         const float outer = inner + 0.92f + 0.38f * snap;
-        Pen ray(Paint(static_cast<BYTE>(250 * fade * std::min(1.0f, 1.30f * lift)), 0x387780), 0.55f);
+        Pen ray(Paint(static_cast<BYTE>(250 * fade), 0x387780), lineScale * 0.55f);
         ray.SetStartCap(LineCapRound);
         ray.SetEndCap(LineCapRound);
-        for (const auto& direction : directions) {
-            graphics.DrawLine(&ray, burstX + direction.X * inner, burstY + direction.Y * inner,
-                              burstX + direction.X * outer, burstY + direction.Y * outer);
+        for (int i = 0; i < 8; ++i) {
+            const float angle = (i + 0.5f) * pi / 4.0f;
+            const float dx = std::cos(angle);
+            const float dy = std::sin(angle);
+            graphics.DrawLine(&ray, x + dx * inner, y + dy * inner, x + dx * outer, y + dy * outer);
         }
         return;
     }
-    const Pen rim(Paint(static_cast<BYTE>(234 * opacity), 0x4B797E), 0.42f);
+    const Pen rim(Paint(static_cast<BYTE>(234 * opacity), 0x4B797E), lineScale * 0.42f);
     const SolidBrush film(Paint(static_cast<BYTE>(190 * opacity), 0xDDF5EF));
     const SolidBrush highlight(Paint(static_cast<BYTE>(248 * opacity), 0xFFFDF3));
     graphics.FillEllipse(&film, x - radiusX, y - radiusY, 2 * radiusX, 2 * radiusY);
@@ -170,8 +174,8 @@ void DrawCrab(Graphics& graphics, const GuestFrame& guest) {
     const auto placed = graphics.Save();
     graphics.SetSmoothingMode(SmoothingModeAntiAlias);
     graphics.TranslateTransform(-guest.distance - crabWidth, cat::cornerY - crabHeight);
-    const float burstHeadroom = guest.bubblePop > 0 ? 3.0f : 0.0f;
-    graphics.SetClip(RectF(0.0f, -burstHeadroom, crabWidth, crabHeight + burstHeadroom), CombineModeIntersect);
+    const auto body = graphics.Save();
+    graphics.SetClip(RectF(0.0f, 0.0f, crabWidth, crabHeight), CombineModeIntersect);
 
     const auto alpha = static_cast<BYTE>(std::lround(255.0f * guest.opacity));
     const SolidBrush shell(Paint(alpha, shellColor));
@@ -190,6 +194,8 @@ void DrawCrab(Graphics& graphics, const GuestFrame& guest) {
     DrawClaw(graphics, true, shell, edge, legs);
     DrawEyes(graphics, guest.blink, edge, eye, pupil);
     DrawShell(graphics, shell, edge, detail);
+    graphics.Restore(body);
+    graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
     DrawBreathBubble(graphics, guest);
     graphics.Restore(placed);
 }
