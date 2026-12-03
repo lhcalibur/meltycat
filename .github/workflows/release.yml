@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/meltycat-windows-x64 | Out-Null
-          Copy-Item build/meltycat.exe, build/meltycat-codex-adapter.exe, LICENSE dist/meltycat-windows-x64
+          Copy-Item build/meltycat.exe, build/meltycat-signal.exe, LICENSE dist/meltycat-windows-x64
           Copy-Item encounters/adapters/codex/codex-hooks.windows.json, encounters/GUIDE.md dist/meltycat-windows-x64
           Compress-Archive -Path dist/meltycat-windows-x64/* -DestinationPath dist/meltycat-windows-x64.zip -Force
 

@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "command": "& 'C:/MeltyCat/meltycat-signal.exe' --source codex",
             "timeout": 1
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "command": "& 'C:/MeltyCat/meltycat-signal.exe' --source codex",
             "async": true,
             "timeout": 1
           }
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "command": "& 'C:/MeltyCat/meltycat-signal.exe' --source codex",
             "timeout": 1
           }
         ]
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "command": "& 'C:/MeltyCat/meltycat-signal.exe' --source codex",
             "timeout": 1
           }
         ]

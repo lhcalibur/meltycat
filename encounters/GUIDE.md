@@ -259,11 +259,12 @@ a session starts, so the change applies to new sessions.
 
 ### 2. Install the adapter
 
-Keep the Windows download in a fixed, writable folder. Use its `meltycat-codex-adapter.exe`. From a source checkout, run `build.cmd` with the installed MSVC C++ Build Tools and Windows SDK. Use `build\meltycat-codex-adapter.exe` and keep it at a fixed path. If you are working from this guide, the following is the exact Windows source used by that build:
+Keep the Windows download in a fixed, writable folder. Use its `meltycat-signal.exe`. From a source checkout, run `build.cmd` with the installed MSVC C++ Build Tools and Windows SDK. Use `build\meltycat-signal.exe` and keep it at a fixed path. If you are working from this guide, the following is the exact Windows source used by that build:
 
 ```cpp
 #include <windows.h>
 #include <roapi.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -494,6 +495,14 @@ void Apply(const JsonObject& json, Clock::time_point deadline) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    int argc = 0;
+    auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return 0;
+    const bool isCodex = argc == 3 && std::wstring_view(argv[1]) == L"--source" &&
+                         std::wstring_view(argv[2]) == L"codex";
+    LocalFree(argv);
+    if (!isCodex) return 0;
+
     const auto deadline = Clock::now() + 75ms;
     if (FAILED(RoInitialize(RO_INIT_MULTITHREADED))) return 0;
     try {
@@ -516,7 +525,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
 Choose one scope with the person. For all local chats use `$CODEX_HOME\hooks.json`, or `%USERPROFILE%\.codex\hooks.json` when `CODEX_HOME` is unset. For a single trusted project use `.codex\hooks.json` in that project. Show the exact settings change before applying it. If the file exists, back it up without replacing a previous backup. Under `"hooks"`, append the new entry to each event's list and keep the existing entries.
 
-Use the following template. Replace every `C:/MeltyCat/meltycat-codex-adapter.exe` with the actual absolute path. Keep the single quotes and the PowerShell call operator `&`. Forward slashes work with paths containing spaces. Double an apostrophe inside the path. If the person already set up an earlier MeltyCat adapter, replace its entries in that scope so each event runs it once.
+Use the following template. Replace every `C:/MeltyCat/meltycat-signal.exe` with the actual absolute path. Keep the single quotes and the PowerShell call operator `&`. Forward slashes work with paths containing spaces. Double an apostrophe inside the path. Keep the required `--source codex` arguments after the path. When upgrading from v0.3.1, replace the existing MeltyCat hook entries in that scope instead of appending duplicates. The new Windows ZIP contains the renamed helper, so extracting it over the old folder does not switch existing hooks to it. Once the updated hooks pass the test below, the old `meltycat-codex-adapter.exe` can be removed if no other scope uses it.
 
 ```json
 {
@@ -526,7 +535,7 @@ Use the following template. Replace every `C:/MeltyCat/meltycat-codex-adapter.ex
         "hooks": [
           {
             "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "command": "& 'C:/MeltyCat/meltycat-signal.exe' --source codex",
             "timeout": 1
           }
         ]
@@ -537,7 +546,7 @@ Use the following template. Replace every `C:/MeltyCat/meltycat-codex-adapter.ex
         "hooks": [
           {
             "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "command": "& 'C:/MeltyCat/meltycat-signal.exe' --source codex",
             "async": true,
             "timeout": 1
           }
@@ -549,7 +558,7 @@ Use the following template. Replace every `C:/MeltyCat/meltycat-codex-adapter.ex
         "hooks": [
           {
             "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "command": "& 'C:/MeltyCat/meltycat-signal.exe' --source codex",
             "timeout": 1
           }
         ]
@@ -560,7 +569,7 @@ Use the following template. Replace every `C:/MeltyCat/meltycat-codex-adapter.ex
         "hooks": [
           {
             "type": "command",
-            "command": "& 'C:/MeltyCat/meltycat-codex-adapter.exe'",
+            "command": "& 'C:/MeltyCat/meltycat-signal.exe' --source codex",
             "timeout": 1
           }
         ]
@@ -580,11 +589,11 @@ Open a new local Codex chat. Review and trust the adapter's hook definitions in 
    $signal = Join-Path $env:LOCALAPPDATA "meltycat\signals\codex.$instance.json"
    $event = @{ hook_event_name = 'UserPromptSubmit'; session_id = $instance; turn_id = 't1' }
    try {
-       $event | ConvertTo-Json -Compress | & $adapter | Out-Null
+       $event | ConvertTo-Json -Compress | & $adapter --source codex | Out-Null
        if (-not (Test-Path -LiteralPath $signal)) { throw 'The adapter did not write its test signal.' }
    } finally {
        $event.hook_event_name = 'Stop'
-       $event | ConvertTo-Json -Compress | & $adapter | Out-Null
+       $event | ConvertTo-Json -Compress | & $adapter --source codex | Out-Null
    }
    if (Test-Path -LiteralPath $signal) { throw 'The adapter did not remove its test signal.' }
    ```

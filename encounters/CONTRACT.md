@@ -472,6 +472,9 @@ To be settled by measurement, mostly in Step 1, and written back here:
   | `Stop` | Delete the owned turn on normal completion, even if the chat stays open |
   | `Interrupt` | Delete the owned turn when it is cancelled |
 
+  On Windows v0.3.2, invoke the reference helper as `meltycat-signal.exe --source codex`.
+  Other invocations exit successfully and silently without reading a hook event or writing a signal.
+
   *Codex desktop runtime 0.171.0-alpha.13.2, measured 2026-12-01.* Two concurrent chats kept separate signals.
   Interrupting one removed only its signal. A separately launched Codex process kept its signal after a forced
   exit. MeltyCat picked it up after a restart and its reader ignored it once the 15-minute TTL elapsed. The

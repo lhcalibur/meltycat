@@ -39,10 +39,10 @@ cl %MELTYCAT_CXXFLAGS% ^
    user32.lib gdi32.lib gdiplus.lib dwmapi.lib shell32.lib shcore.lib ole32.lib comdlg32.lib comctl32.lib advapi32.lib windowsapp.lib winhttp.lib wtsapi32.lib uuid.lib
 if errorlevel 1 goto failed
 echo Built "%CD%\build\meltycat.exe"
-cl %MELTYCAT_CXXFLAGS% /Fo:build\codex-adapter.obj /Fe:build\meltycat-codex-adapter.exe ^
+cl %MELTYCAT_CXXFLAGS% /Fo:build\codex-adapter.obj /Fe:build\meltycat-signal.exe ^
    encounters\adapters\codex\windows.cpp /link /MACHINE:X64 /SUBSYSTEM:WINDOWS shell32.lib ole32.lib windowsapp.lib
 if errorlevel 1 goto failed
-echo Built "%CD%\build\meltycat-codex-adapter.exe"
+echo Built "%CD%\build\meltycat-signal.exe"
 if /i "%~1"=="--test" (
     cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-tripod-paws.exe tests\windows-tripod-paws.cpp ^
        build\cat.obj build\skin_spec.obj build\skin_library.obj build\meltycat.res ^

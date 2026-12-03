@@ -14,8 +14,9 @@ function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
 }
 
-function Send-Json([string]$payload) {
+function Send-Json([string]$payload, [string]$arguments = '--source codex') {
     $start = [Diagnostics.ProcessStartInfo]::new($adapterPath)
+    $start.Arguments = $arguments
     $start.UseShellExecute = $false
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
@@ -59,6 +60,9 @@ try {
     $template = Get-Content -Raw (Join-Path $adapterSources 'codex-hooks.windows.json') | ConvertFrom-Json
     $events = $template.hooks.PSObject.Properties
     Assert (-not (Compare-Object @($events.Name) @('UserPromptSubmit', 'PreToolUse', 'Stop', 'Interrupt'))) 'Unexpected hook set'
+    foreach ($event in $events) {
+        Assert ($event.Value.hooks.command -ceq "& 'C:/MeltyCat/meltycat-signal.exe' --source codex") "Invalid command for $($event.Name)"
+    }
     $background = @($events | Where-Object { $_.Value.hooks.async })
     Assert ($background.Count -eq 1 -and $background[0].Name -eq 'PreToolUse') 'Only PreToolUse may run in the background'
     $guide = (Get-Content -Raw (Join-Path $PSScriptRoot '../encounters/GUIDE.md')).Replace("`r`n", "`n")
@@ -69,6 +73,11 @@ try {
     }
 
     New-Item -ItemType Directory -Path $root | Out-Null
+    $validStart = '{"hook_event_name":"UserPromptSubmit","session_id":"alpha","turn_id":"first"}'
+    foreach ($invalidArguments in @('', '--source', '--source claude-code', '--unknown codex', '--source codex extra')) {
+        Send-Json $validStart $invalidArguments
+        Assert (-not (Test-Path -LiteralPath $signals) -and -not (Test-Path -LiteralPath $lockPath)) "Unexpected side effects with arguments '$invalidArguments'"
+    }
     Send-Json 'invalid JSON'
     Send-Json '{"hook_event_name":"UserPromptSubmit","session_id":"alpha","turn_id":null}'
     Send-Hook SessionStart alpha
@@ -147,9 +156,10 @@ try {
     Assert (-not (Test-Path -LiteralPath $alpha)) 'Snapshot could not be removed after reader closed'
 
     $elapsed.Sort()
-    $median = $elapsed[[int][Math]::Floor($elapsed.Count / 2)]
-    Write-Host ('Windows Codex adapter passed ({0} hook processes; median {1:N0} ms, maximum {2:N0} ms)' -f
-                $elapsed.Count, $median, $elapsed[$elapsed.Count - 1])
+    $p50 = $elapsed[[int][Math]::Ceiling($elapsed.Count * 0.50) - 1]
+    $p95 = $elapsed[[int][Math]::Ceiling($elapsed.Count * 0.95) - 1]
+    Write-Host ('Windows Codex adapter passed ({0} hook processes, p50 {1:N0} ms, p95 {2:N0} ms, maximum {3:N0} ms)' -f
+                $elapsed.Count, $p50, $p95, $elapsed[$elapsed.Count - 1])
 } finally {
     [Console]::InputEncoding = $originalInputEncoding
     # This GUID-named fixture sits beside the test executable in the build directory.
