@@ -22,12 +22,15 @@ struct MusicMood {
     private var holdStart = 0.0
     private var offSince: Double?
     private var recent: [(at: Double, certainty: Double)] = []
+    // For the probe's display: how long the current tempo has held.
+    private(set) var heldFor = 0.0
 
     mutating func mode(now: Double, lastSound: Double?, certainty: Double, tempo: Double, lastBeat: Double?) -> GrooveMode {
         guard let sound = lastSound, now - sound <= Self.quietGap, tempo > 0 else {
             steady = false
             anchor = nil
             recent = []
+            heldFor = 0
             return lastSound.map { now - $0 <= Self.quietGap } == true ? .sway : .off
         }
         hold(tempo, now: now)
@@ -36,7 +39,8 @@ struct MusicMood {
         let sorted = recent.map(\.certainty).sorted()
         let median = sorted.count % 2 == 1 ? sorted[sorted.count / 2]
             : (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2
-        let held = now - holdStart >= Self.holdSeconds
+        heldFor = now - holdStart
+        let held = heldFor >= Self.holdSeconds
         let recentBeat = lastBeat.map { now - $0 <= Self.beatGap } ?? false
         if steady {
             steady = recentBeat && (certainty >= Self.exit || (held && median >= Self.heldExit))

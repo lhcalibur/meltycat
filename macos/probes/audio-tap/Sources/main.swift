@@ -269,6 +269,13 @@ func runCapture() -> Never {
     }
     timer.resume()
     keepAlive.append(timer)
+    if let listener = tap.listener {
+        let judge = DispatchSource.makeTimerSource(queue: .main)
+        judge.schedule(deadline: .now() + 0.25, repeating: 0.25)
+        judge.setEventHandler { listener.judge() }
+        judge.resume()
+        keepAlive.append(judge)
+    }
     if let indicator {
         indicator.show()
         NSApplication.shared.run()

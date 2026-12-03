@@ -17,6 +17,10 @@ final class BeatListener {
     private var lock = os_unfair_lock()
     private var tempo = 0.0
     private var certainty = 0.0
+    private var lastSound: Double?
+    private var lastBeat: Double?
+    private var mood = MusicMood()
+    private var shown = GrooveMode.off
     private var energy = 0.0
     private var energyCount = 0
     private var beatsSinceStatus = 0
@@ -61,6 +65,9 @@ final class BeatListener {
         certainty = tracker.certainty
         energy += sum
         energyCount += n
+        if n > 0 && (sum / Double(n)).squareRoot() > 0.001 {
+            lastSound = clock.seconds(atFrame: frames - Double(n)).map { $0 + delay }
+        }
         os_unfair_lock_unlock(&lock)
     }
 
@@ -71,11 +78,27 @@ final class BeatListener {
         os_unfair_lock_lock(&lock)
         leads.append(at - now)
         beatsSinceStatus += 1
+        lastBeat = at + delay
         os_unfair_lock_unlock(&lock)
         let indicator = self.indicator
         DispatchQueue.main.asyncAfter(deadline: .now() + max(0, at + delay - now)) {
             indicator?.pulse(tempo: tempo, certainty: certainty)
         }
+    }
+
+    // The same decision the cat makes, four times a second, shown by the dot's colour and logged when it changes.
+    func judge() {
+        let now = hostSeconds(mach_absolute_time())
+        os_unfair_lock_lock(&lock)
+        let mode = mood.mode(now: now, lastSound: lastSound, certainty: certainty, tempo: tempo, lastBeat: lastBeat)
+        let held = mood.heldFor, tempo = self.tempo, certainty = self.certainty
+        let changed = mode != shown
+        shown = mode
+        os_unfair_lock_unlock(&lock)
+        if changed {
+            log(String(format: "mode -> %@ (tempo %.1f, certainty %.3f, held %.1f s)", "\(mode)", tempo, certainty, held))
+        }
+        indicator?.show(mode: mode, tempo: tempo, certainty: certainty, held: held)
     }
 
     func status() -> String {
@@ -148,42 +171,54 @@ func outputLatencySeconds() -> Double {
     return rate > 0 ? Double(frames) / rate : 0
 }
 
-// A small floating dot that pulses on each beat: orange when tempo certainty is at least 0.5, grey below.
+// A small floating dot that pulses on each beat, coloured by what the cat would do: orange nods, blue-grey sways,
+// light grey is still.
 final class BeatIndicator {
     private var panel: NSPanel?
     private let dot = CALayer()
     private let label = NSTextField(labelWithString: "listening…")
+    private var base = NSColor.systemGray.withAlphaComponent(0.3).cgColor
 
     func show() {
         NSApplication.shared.setActivationPolicy(.accessory)
-        let frame = NSRect(x: 0, y: 0, width: 170, height: 150)
+        let frame = NSRect(x: 0, y: 0, width: 220, height: 150)
         let panel = NSPanel(contentRect: frame, styleMask: [.titled, .nonactivatingPanel, .utilityWindow],
                             backing: .buffered, defer: false)
         panel.title = "Beat"
         panel.level = .floating
         let view = NSView(frame: frame)
         view.wantsLayer = true
-        dot.frame = CGRect(x: 45, y: 45, width: 80, height: 80)
+        dot.frame = CGRect(x: 70, y: 45, width: 80, height: 80)
         dot.cornerRadius = 40
         dot.backgroundColor = NSColor.systemGray.cgColor
         view.layer?.addSublayer(dot)
-        label.frame = NSRect(x: 0, y: 12, width: 170, height: 20)
+        label.frame = NSRect(x: 0, y: 12, width: 220, height: 20)
         label.alignment = .center
         view.addSubview(label)
         panel.contentView = view
         if let screen = NSScreen.main {
-            panel.setFrameTopLeftPoint(NSPoint(x: screen.visibleFrame.maxX - 220, y: screen.visibleFrame.maxY - 40))
+            panel.setFrameTopLeftPoint(NSPoint(x: screen.visibleFrame.maxX - 270, y: screen.visibleFrame.maxY - 40))
         }
         panel.orderFrontRegardless()
         self.panel = panel
     }
 
-    func pulse(tempo: Double, certainty: Double) {
-        let base = (certainty >= 0.5 ? NSColor.systemOrange : NSColor.systemGray).cgColor
+    func show(mode: GrooveMode, tempo: Double, certainty: Double, held: Double) {
+        let (color, word): (NSColor, String) = switch mode {
+        case .nod: (.systemOrange, "nod")
+        case .sway: (.systemTeal.blended(withFraction: 0.5, of: .systemGray) ?? .systemGray, "sway")
+        case .off: (NSColor.systemGray.withAlphaComponent(0.3), "still")
+        }
+        base = color.cgColor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         dot.backgroundColor = base
         CATransaction.commit()
+        label.stringValue = String(format: "%@ · %.0f BPM · %.2f · held %.0f s", word, tempo, certainty, held)
+    }
+
+    func pulse(tempo: Double, certainty: Double) {
+        let base = self.base
         let scale = CABasicAnimation(keyPath: "transform.scale")
         scale.fromValue = 1.3
         scale.toValue = 1.0
@@ -194,6 +229,5 @@ final class BeatIndicator {
         flash.duration = 0.16
         dot.add(scale, forKey: "scale")
         dot.add(flash, forKey: "flash")
-        label.stringValue = String(format: "%.0f BPM · %.2f", tempo, certainty)
     }
 }

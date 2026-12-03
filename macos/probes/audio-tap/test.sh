@@ -10,5 +10,5 @@ arch="$(uname -m)"
 objects=()
 while IFS= read -r o; do objects+=("$o"); done < <(compile_btt "$arch" "$TMP")
 swiftc -O -swift-version 5 -import-objc-header "$ROOT/../../BTTBridge.h" \
-    "$ROOT/Sources/TapStats.swift" "$ROOT/../../Sources/Beat.swift" "$ROOT"/Tests/*.swift "${objects[@]}" -o "$TMP/tests"
+    "$ROOT/Sources/TapStats.swift" "$ROOT/../../Sources/Beat.swift" "$ROOT/../../Sources/Groove.swift" "$ROOT"/Tests/*.swift "${objects[@]}" -o "$TMP/tests"
 "$TMP/tests"

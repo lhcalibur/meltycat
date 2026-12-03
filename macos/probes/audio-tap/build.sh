@@ -15,7 +15,7 @@ for arch in arm64 x86_64; do
     objects=()
     while IFS= read -r o; do objects+=("$o"); done < <(compile_btt "$arch" "$TMP")
     swiftc -O -swift-version 5 -framework CoreAudio -framework AppKit -target "$arch-apple-macos$MIN_MACOS" \
-        -import-objc-header "$ROOT/../../BTTBridge.h" "$ROOT"/Sources/*.swift "$ROOT/../../Sources/Beat.swift" "${objects[@]}" -o "$TMP/probe_$arch"
+        -import-objc-header "$ROOT/../../BTTBridge.h" "$ROOT"/Sources/*.swift "$ROOT/../../Sources/Beat.swift" "$ROOT/../../Sources/Groove.swift" "${objects[@]}" -o "$TMP/probe_$arch"
 done
 lipo -create "$TMP/probe_arm64" "$TMP/probe_x86_64" -output "$APP/Contents/MacOS/audiotap-probe"
 codesign --force --sign - --identifier io.github.viztopia.meltycat.audiotap-probe "$APP"
