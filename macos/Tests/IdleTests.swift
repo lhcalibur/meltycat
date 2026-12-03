@@ -2,37 +2,37 @@ import CoreGraphics
 import Foundation
 
 // The idle trigger: a guest may come while the cat sleeps by real idle, no signal needed.
-func idleTests(_ choreography: Scene.Choreography) {
-    let rule = Scene.Idle(asleepSeconds: 10, chance: 0.5, rounds: 1...2, cooldownSeconds: 180...300)
+func idleTests(_ choreography: SneakSpec.Choreography) {
+    let rule = SneakSpec.Idle(asleepSeconds: 10, chance: 0.5, rounds: 1...2, cooldownSeconds: 180...300)
 
-    // Scene: signal and idle are each optional, but one is required.
+    // The trigger: signal and idle are each optional, but one is required.
     do {
-        func scene(_ trigger: String) -> Scene? {
+        func scene(_ trigger: String) -> SneakSpec? {
             let json = """
-            {"format":"meltycat-scene","formatVersion":1,"name":"Crab","version":"1","guest":{"look":"crab"},
-             "trigger":\(trigger),
-             "choreography":{"kind":"sneak","farDistance":180,"nearDistance":-11,"waitSeconds":[0.2,0.8],
+            {"format":"meltycat-encounter","formatVersion":1,"id":"crab","name":"Crab","version":"1","author":"MeltyCat",
+             "assets":[{"id":"crab","look":"crab"}],"trigger":\(trigger),
+             "choreography":{"style":"back-and-forth","pattern":"sneak","farDistance":180,"nearDistance":-11,"waitSeconds":[0.2,0.8],
               "approachSpeed":12,"stepSeconds":[0.5,1.2],"pauseSeconds":[0.3,1.0],"dashChance":0.25,"dashSpeed":36,
               "dashSeconds":[0.4,0.8],"peekEverySeconds":[3,8],"peekSeconds":[2,10],"stareSeconds":1.2,
               "reactSeconds":0.1,"retreatSpeed":165,"settleSeconds":4.5,"resumeSeconds":2.0}}
             """
-            return try? Scene.parse(Data(json.utf8))
+            return try? SneakSpec.parse(Data(json.utf8))
         }
         let idle = "\"idle\":{\"asleepSeconds\":10,\"chance\":0.5,\"rounds\":[1,2],\"cooldownSeconds\":[180,300]}"
         let signal = "\"signal\":{\"sources\":[\"claude-code\"],\"states\":[\"working\"]}"
         let both = scene("{\(signal),\(idle),\"lingerSeconds\":4}")
-        check(both?.trigger.idle == rule && both?.trigger.sources == ["claude-code"], "idle: Scene reads both triggers")
+        check(both?.trigger.idle == rule && both?.trigger.sources == ["claude-code"], "idle: the crab file reads both triggers")
         let idleOnly = scene("{\(idle),\"lingerSeconds\":4}")
         check(idleOnly?.trigger.idle == rule && idleOnly?.trigger.sources.isEmpty == true, "idle: idle alone is enough")
         check(scene("{\(signal),\"lingerSeconds\":4}")?.trigger.idle == nil, "idle: signal alone has no idle")
-        check(scene("{\"lingerSeconds\":4}") == nil, "idle: a Scene needs at least one trigger")
+        check(scene("{\"lingerSeconds\":4}") == nil, "idle: a state trigger needs at least one source")
         check(scene("{\"idle\":{\"asleepSeconds\":10,\"chance\":1.5,\"rounds\":[1,2],\"cooldownSeconds\":[180,300]},"
                     + "\"lingerSeconds\":4}") == nil, "idle: chance above 1 is refused")
         check(scene("{\"idle\":{\"asleepSeconds\":10,\"chance\":0.5,\"rounds\":[0,2],\"cooldownSeconds\":[180,300]},"
                     + "\"lingerSeconds\":4}") == nil, "idle: at least one round")
     }
 
-    func trigger(_ rule: Scene.Idle, certain: Bool = false, seed: UInt64 = 5) -> IdleTrigger {
+    func trigger(_ rule: SneakSpec.Idle, certain: Bool = false, seed: UInt64 = 5) -> IdleTrigger {
         IdleTrigger(rule, firstVisitCertain: certain, dice: RandomDice(SplitMix64(state: seed)))
     }
     let dt = 1.0 / 60
@@ -190,7 +190,7 @@ func idleTests(_ choreography: Scene.Choreography) {
 
 // What the Encounters window shows: which tool brought the guest, and when a tool was last heard from.
 func encounterStatusTests() {
-    let trigger = Scene.Trigger(sources: ["claude-code", "codex"], states: ["working", "waiting"], lingerSeconds: 4)
+    let trigger = SneakSpec.Trigger(sources: ["claude-code", "codex"], states: ["working", "waiting"], lingerSeconds: 4)
     var t = EncounterTrigger(trigger)
     let working = Signal(file: "codex.a.json", source: "codex", state: "working")
     let idle = Signal(file: "claude-code.b.json", source: "claude-code", state: "idle")
@@ -270,7 +270,7 @@ func idleReplayTests(_ directory: URL) {
               let replay = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               replay["format"] as? String == "meltycat-idle-replay",
               let config = (replay["trigger"] as? [String: Any])?["idle"] as? [String: Any],
-              let rule = try? Scene.Idle.parse(config),
+              let rule = try? SneakSpec.Idle.parse(config),
               let rolls = replay["rolls"] as? [[String: Any]], let cooldowns = replay["cooldowns"] as? [Double],
               let steps = replay["steps"] as? [[String: Any]] else {
             check(false, "idle replay \(name) loads")

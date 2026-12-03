@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 // A small picture of an encounter for its row: the crab by its own renderer, an imported asset by its shapes.
 final class EncounterThumbnail: NSView {
@@ -97,6 +98,8 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
     var canPlay: (() -> Bool)?
     var onTry: ((EncounterSpec) -> Void)?
     var onWorksChanged: (() -> Void)?
+    // Ends the Encounter with this id at once if it is on stage: switched off, removed or updated.
+    var onCancel: ((String) -> Void)?
 
     private let window: NSWindow
     private let intro = NSTextField(wrappingLabelWithString: "")
@@ -227,10 +230,14 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
         crabSwitch.action = #selector(switchedCrab)
         crabStatus = small("", color: .tertiaryLabelColor)
         crabGuide = linkButton(text.copyGuide, #selector(copyInstallGuide))
-        var rows = [row(look: .crab, name: text.name, badge: words.builtIn, details: [
-            small(text.description, color: .secondaryLabelColor), crabStatus, crabGuide,
+        let crab = BuiltInEncounters.crab
+        var rows = [row(look: .crab, name: crab?.name(for: language) ?? "", badge: words.builtIn, details: [
+            small(crab?.description(for: language) ?? "", color: .secondaryLabelColor), crabStatus, crabGuide,
         ], actions: [], toggle: crabSwitch)]
-        for spec in works {
+        let builtIns = BuiltInEncounters.scripted
+        let imported = works.sorted { $0.name(for: language).localizedStandardCompare($1.name(for: language)) == .orderedAscending }
+        for spec in builtIns + imported {
+            let builtIn = builtIns.contains { $0.id == spec.id }
             let toggle = NSSwitch()
             toggle.state = Settings.encounterEnabled(spec.id) ? .on : .off
             toggle.identifier = NSUserInterfaceItemIdentifier(spec.id)
@@ -238,12 +245,13 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
             toggle.action = #selector(switchedWork(_:))
             let tryIt = iconButton("play.circle", words.tryButton, #selector(tryWork(_:)), spec.id)
             tryButtons.append(tryIt)
-            let remove = iconButton("trash", words.removeButton, #selector(removeWork(_:)), spec.id)
+            let remove = builtIn ? nil : iconButton("trash", words.removeButton, #selector(removeWork(_:)), spec.id)
             var details = [small(words.trigger(spec.trigger), color: .tertiaryLabelColor)]
             let about = spec.description(for: language)
             if !about.isEmpty { details.insert(small(about, color: .secondaryLabelColor), at: 0) }
             rows.append(row(look: spec.asset.map(EncounterThumbnail.Look.asset) ?? .none, name: spec.name(for: language),
-                            badge: words.by(spec.author, spec.version), details: details, actions: [tryIt, remove],
+                            badge: builtIn ? words.builtIn : words.by(spec.author, spec.version), details: details,
+                            actions: [tryIt] + (remove.map { [$0] } ?? []),
                             toggle: toggle))
         }
         list.set(rows)
@@ -334,12 +342,13 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
     }
 
     private func spec(_ sender: NSView) -> EncounterSpec? {
-        library?.list().first { $0.id == sender.identifier?.rawValue }
+        (BuiltInEncounters.scripted + (library?.list() ?? [])).first { $0.id == sender.identifier?.rawValue }
     }
 
     @objc private func switchedWork(_ sender: NSSwitch) {
         guard let id = sender.identifier?.rawValue else { return }
         Settings.setEncounterEnabled(id, sender.state == .on)
+        if sender.state == .off { onCancel?(id) }
         onWorksChanged?()
     }
 
@@ -358,6 +367,7 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
         alert.addButton(withTitle: words.cancel)
         alert.beginSheetModal(for: window) { [weak self] answer in
             guard answer == .alertFirstButtonReturn, let self else { return }
+            onCancel?(spec.id)
             library?.remove(spec.id)
             Settings.setEncounterEnabled(spec.id, nil)
             onWorksChanged?()
@@ -375,11 +385,12 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
+        panel.allowedContentTypes = [UTType(exportedAs: "io.github.viztopia.meltycat.encounter")]
         panel.beginSheetModal(for: window) { [weak self] answer in
             guard answer == .OK, let url = panel.url, let self else { return }
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? Int.max
-            let data = size <= EncounterSpec.maxBytes ? try? Data(contentsOf: url) : nil
-            DispatchQueue.main.async { self.importData(data ?? Data(count: EncounterSpec.maxBytes + 1)) }
+            let data = size <= EncounterMetadata.maxBytes ? try? Data(contentsOf: url) : nil
+            DispatchQueue.main.async { self.importData(data ?? Data(count: EncounterMetadata.maxBytes + 1)) }
         }
     }
 
@@ -395,6 +406,7 @@ final class EncountersWindowController: NSObject, NSWindowDelegate {
         let commit = { [weak self] in
             guard let self else { return }
             do {
+                onCancel?(spec.id)
                 if try library.install(data) == .added { Settings.setEncounterEnabled(spec.id, true) }
                 say(words.imported(name))
             } catch {
@@ -436,13 +448,13 @@ struct WorksText {
 var worksText: WorksText {
     Settings.language.setting.hasPrefix("zh")
         ? WorksText(intro: "小猫在桌面上会遇到的小事。每件可以单独开关。",
-                    dropHint: "把际遇文件拖到这里，或按 ⌘V 粘贴际遇内容", builtIn: "内置", tryButton: "试一下",
+                    dropHint: "把际遇文件拖到这里，或粘贴它的内容", builtIn: "内置", tryButton: "试一下",
                     removeButton: "卸载", refused: "无法导入", update: "更新", cancel: "取消",
                     trash: "把文件移到废纸篓时", byFormat: "{author} · {version}", removeFormat: "卸载「{name}」？",
                     removedFormat: "已卸载「{name}」", importedFormat: "已导入「{name}」",
                     updateFormat: "用 {version} 更新「{name}」？")
         : WorksText(intro: "Little things that happen to your cat on the desktop. Each can be switched on or off.",
-                    dropHint: "Drop an encounter file here, or press ⌘V to paste encounter text",
+                    dropHint: "Drop an encounter file here, or paste its text",
                     builtIn: "Built in", tryButton: "Try", removeButton: "Remove", refused: "Couldn't import",
                     update: "Update", cancel: "Cancel", trash: "When you move a file to the Trash",
                     byFormat: "{author} · {version}", removeFormat: "Remove “{name}”?", removedFormat: "Removed “{name}”",

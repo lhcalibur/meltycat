@@ -1,9 +1,105 @@
 import CoreGraphics
 import Foundation
 
+// Every refusal starts with the path of the field that failed, then ": " (encounters/CONTRACT.md 3.7).
 struct EncounterError: Error, CustomStringConvertible {
     let description: String
-    init(_ description: String) { self.description = description }
+    init(_ path: String, _ reason: String) { description = path.isEmpty ? reason : "\(path): \(reason)" }
+}
+
+// What every Encounter file starts with: format, identity and the text people see (CONTRACT.md 3.1).
+struct EncounterMetadata {
+    static let maxBytes = 64 * 1024
+    static let builtInIDs: Set<String> = ["crab", "paper-ball"]
+    static let languages: Set<String> = ["en", "zh-CN", "zh-TW", "ja", "ko", "es", "fr", "ru", "th", "vi", "de", "id",
+                                         "pt", "tr", "it"]
+
+    var id: String
+    var version: String
+    var author: String
+    var names: [String: String]
+    var descriptions: [String: String]
+
+    func name(for language: String) -> String { Self.localized(names, language) }
+    func description(for language: String) -> String { Self.localized(descriptions, language) }
+
+    private static func localized(_ texts: [String: String], _ language: String) -> String {
+        texts[language] ?? texts["en"] ?? texts.keys.sorted().first.flatMap { texts[$0] } ?? ""
+    }
+
+    static let idPattern = try! NSRegularExpression(pattern: "^[a-z0-9][a-z0-9-]{0,39}$")
+
+    static func isID(_ value: Any?) -> Bool {
+        guard let id = value as? String else { return false }
+        return idPattern.firstMatch(in: id, range: NSRange(id.startIndex..., in: id)) != nil
+    }
+
+    // The JSON object of a meltycat-encounter file this version can read.
+    static func root(_ data: Data) throws -> [String: Any] {
+        guard data.count <= maxBytes else { throw EncounterError("", "file too large: over \(maxBytes / 1024) KB") }
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            throw EncounterError("", "not a JSON object")
+        }
+        guard root["format"] as? String == "meltycat-encounter" else {
+            throw EncounterError("format", "expected \"meltycat-encounter\"")
+        }
+        guard let format = number(root["formatVersion"]), format == format.rounded(), format >= 1 else {
+            throw EncounterError("formatVersion", "a whole number")
+        }
+        guard format == 1 else { throw EncounterError("formatVersion", "\(Int(format)) needs a newer MeltyCat") }
+        return root
+    }
+
+    static func parse(_ root: [String: Any], builtIn: Bool) throws -> EncounterMetadata {
+        guard isID(root["id"]), let id = root["id"] as? String else {
+            throw EncounterError("id", "lowercase letters, digits and dashes, up to 40")
+        }
+        guard builtIn || !builtInIDs.contains(id) else {
+            throw EncounterError("id", "\"\(id)\" belongs to a built-in encounter")
+        }
+        guard let version = root["version"] as? String, (1...32).contains(version.count) else {
+            throw EncounterError("version", "1 to 32 characters")
+        }
+        guard let author = root["author"] as? String, (1...64).contains(author.count) else {
+            throw EncounterError("author", "1 to 64 characters")
+        }
+        for (key, limit) in [("homepage", 200), ("license", 64)] where root[key] != nil {
+            guard let text = root[key] as? String, text.count <= limit else {
+                throw EncounterError(key, "a string up to \(limit) characters")
+            }
+        }
+        return EncounterMetadata(id: id, version: version, author: author,
+                                 names: try texts(root["name"], "name", limit: 40)!,
+                                 descriptions: try texts(root["description"], "description", limit: 400) ?? [:])
+    }
+
+    // A string counts as English; an object maps language codes to strings, unknown codes ignored.
+    private static func texts(_ value: Any?, _ key: String, limit: Int) throws -> [String: String]? {
+        guard let value else {
+            if key == "name" { throw EncounterError(key, "required") }
+            return nil
+        }
+        let reason = "1 to \(limit) characters, or language codes to such strings"
+        if let text = value as? String {
+            guard (1...limit).contains(text.count) else { throw EncounterError(key, reason) }
+            return ["en": text]
+        }
+        guard let table = value as? [String: Any], table.count <= 32 else { throw EncounterError(key, reason) }
+        var texts: [String: String] = [:]
+        for (language, text) in table where languages.contains(language) {
+            guard let text = text as? String, (1...limit).contains(text.count) else {
+                throw EncounterError("\(key).\(language)", reason)
+            }
+            texts[language] = text
+        }
+        guard !texts.isEmpty else { throw EncounterError(key, "needs at least one known language") }
+        return texts
+    }
+
+    static func number(_ value: Any?) -> Double? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        return number.doubleValue.isFinite ? number.doubleValue : nil
+    }
 }
 
 // A meltycat-encounter file whose choreography is Scripted: one optional asset moved through keys on a single track,
@@ -39,108 +135,94 @@ struct EncounterSpec {
         var ask: GuestChoreography.Ask?
     }
 
-    static let maxBytes = 64 * 1024
     static let maxSeconds = 30.0
     static let maxEntries = 64
     static let maxShapes = 16
     static let stageLimit: CGFloat = 400
-    static let reservedIDs: Set<String> = ["crab"]
 
-    var id: String
-    var version: String
-    var author: String
-    var names: [String: String]
-    var descriptions: [String: String]
+    var metadata: EncounterMetadata
     var trigger: Trigger
     var asset: Asset?
     var keys: [Key]
     var cues: [Cue]
 
+    var id: String { metadata.id }
+    var version: String { metadata.version }
+    var author: String { metadata.author }
+    var names: [String: String] { metadata.names }
+    var descriptions: [String: String] { metadata.descriptions }
     var duration: Double { max(keys.last?.at ?? 0, cues.last?.at ?? 0) }
 
-    func name(for language: String) -> String { Self.localized(names, language) }
-    func description(for language: String) -> String { Self.localized(descriptions, language) }
+    func name(for language: String) -> String { metadata.name(for: language) }
+    func description(for language: String) -> String { metadata.description(for: language) }
 
-    private static func localized(_ texts: [String: String], _ language: String) -> String {
-        texts[language] ?? texts["en"] ?? texts.keys.sorted().first.flatMap { texts[$0] } ?? ""
-    }
+    // builtIn allows a built-in id; everything else is checked the same for built-in and imported files.
+    static func parse(_ data: Data, builtIn: Bool = false) throws -> EncounterSpec {
+        let root = try EncounterMetadata.root(data)
+        let metadata = try EncounterMetadata.parse(root, builtIn: builtIn)
 
-    private static let idPattern = try! NSRegularExpression(pattern: "^[a-z0-9][a-z0-9-]{0,39}$")
+        guard let trigger = root["trigger"] as? [String: Any] else { throw EncounterError("trigger", "required") }
+        guard let name = trigger["event"] else {
+            if trigger["signal"] != nil || trigger["idle"] != nil {
+                throw EncounterError("trigger", "a signal or idle trigger is only for built-in Back & Forth encounters")
+            }
+            throw EncounterError("trigger", "needs an event")
+        }
+        guard let event = name as? String else { throw EncounterError("trigger.event", "a string") }
+        guard let trash = Trigger(rawValue: event) else {
+            throw EncounterError("trigger.event", "\"\(event)\" needs a newer MeltyCat")
+        }
 
-    static func parse(_ data: Data) throws -> EncounterSpec {
-        guard data.count <= maxBytes else { throw EncounterError("file too large: over \(maxBytes / 1024) KB") }
-        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            throw EncounterError("not a JSON object")
+        guard let moves = root["choreography"] as? [String: Any] else {
+            throw EncounterError("choreography", "required")
         }
-        guard root["format"] as? String == "meltycat-encounter" else { throw EncounterError("not a meltycat-encounter") }
-        guard let format = number(root["formatVersion"]), format == format.rounded(), format >= 1 else {
-            throw EncounterError("formatVersion")
-        }
-        guard format == 1 else { throw EncounterError("formatVersion \(Int(format)) needs a newer MeltyCat") }
-
-        guard let id = root["id"] as? String,
-              idPattern.firstMatch(in: id, range: NSRange(id.startIndex..., in: id)) != nil else {
-            throw EncounterError("id: lowercase letters, digits and dashes, up to 40")
-        }
-        guard !reservedIDs.contains(id) else { throw EncounterError("id \"\(id)\" is reserved for a built-in encounter") }
-        guard let version = root["version"] as? String, (1...32).contains(version.count) else {
-            throw EncounterError("version")
-        }
-        guard let author = root["author"] as? String, (1...64).contains(author.count) else {
-            throw EncounterError("author")
-        }
-        let names = try texts(root["name"], "name", required: true)
-        let descriptions = try texts(root["description"], "description", required: false)
-
-        guard let trigger = (root["trigger"] as? [String: Any])?["event"] as? String,
-              let event = Trigger(rawValue: trigger) else {
-            throw EncounterError("trigger: only {\"event\": \"trash\"} for now")
+        switch moves["style"] as? String {
+        case "scripted": break
+        case "wait-and-go": throw EncounterError("choreography.style", "\"wait-and-go\" needs a newer MeltyCat")
+        case "back-and-forth":
+            throw EncounterError("choreography.style", "\"back-and-forth\" is only for built-in encounters")
+        default: throw EncounterError("choreography.style", "\"scripted\"")
         }
 
         let assetList = root["assets"].map { $0 as? [Any] } ?? []
-        guard let assetList else { throw EncounterError("assets: must be an array") }
-        guard assetList.count <= 1 else { throw EncounterError("assets: only one asset for now") }
+        guard let assetList else { throw EncounterError("assets", "an array") }
+        guard assetList.count <= 1 else { throw EncounterError("assets", "one asset at most in this version") }
         let asset = try assetList.first.map { try parseAsset($0) }
 
-        guard let moves = root["choreography"] as? [String: Any] else { throw EncounterError("choreography") }
-        guard moves["style"] as? String == "scripted" else {
-            throw EncounterError("choreography.style: only \"scripted\" in this version")
-        }
         guard let list = moves["sequence"] as? [Any], (1...maxEntries).contains(list.count) else {
-            throw EncounterError("choreography.sequence: 1 to \(maxEntries) entries")
+            throw EncounterError("choreography.sequence", "1 to \(maxEntries) entries")
         }
         var keys: [Key] = [], cues: [Cue] = []
         var last = 0.0
         for (index, item) in list.enumerated() {
-            let at = "sequence[\(index)]"
-            guard let entry = item as? [String: Any] else { throw EncounterError("\(at): must be an object") }
+            let at = "choreography.sequence[\(index)]"
+            guard let entry = item as? [String: Any] else { throw EncounterError(at, "an object") }
             guard let time = number(entry["at"]), (0...maxSeconds).contains(time) else {
-                throw EncounterError("\(at).at: 0 to \(Int(maxSeconds)) seconds")
+                throw EncounterError("\(at).at", "0 to \(Int(maxSeconds)) seconds")
             }
-            guard time >= last else { throw EncounterError("\(at).at: entries must be in time order") }
+            guard time >= last else { throw EncounterError("\(at).at", "entries must be in time order") }
             last = time
             if let name = entry["asset"] {
-                guard let asset, name as? String == asset.id else { throw EncounterError("\(at).asset: unknown asset") }
+                guard let asset, name as? String == asset.id else { throw EncounterError("\(at).asset", "unknown asset") }
                 func coordinate(_ key: String) throws -> CGFloat {
                     guard let value = number(entry[key]), abs(value) <= Double(stageLimit) else {
-                        throw EncounterError("\(at).\(key): -\(Int(stageLimit)) to \(Int(stageLimit))")
+                        throw EncounterError("\(at).\(key)", "-\(Int(stageLimit)) to \(Int(stageLimit))")
                     }
                     return CGFloat(value)
                 }
+                let center = CGPoint(x: try coordinate("x"), y: try coordinate("y"))
                 let opacity = entry["opacity"].map(number) ?? 1
-                guard let opacity, (0...1).contains(opacity) else { throw EncounterError("\(at).opacity: 0 to 1") }
+                guard let opacity, (0...1).contains(opacity) else { throw EncounterError("\(at).opacity", "0 to 1") }
                 let ease = entry["ease"].map { ($0 as? String).flatMap(Ease.init(rawValue:)) } ?? .linear
-                guard let ease else { throw EncounterError("\(at).ease: linear, in, out or inOut") }
-                keys.append(Key(at: time, center: CGPoint(x: try coordinate("x"), y: try coordinate("y")),
-                                opacity: CGFloat(opacity), ease: ease))
+                guard let ease else { throw EncounterError("\(at).ease", "linear, in, out or inOut") }
+                keys.append(Key(at: time, center: center, opacity: CGFloat(opacity), ease: ease))
             } else if let action = entry["cat"] {
                 cues.append(Cue(at: time, ask: try ask(action as? String, entry["level"], at)))
             } else {
-                throw EncounterError("\(at): needs \"asset\" or \"cat\"")
+                throw EncounterError(at, "needs \"asset\" or \"cat\"")
             }
         }
-        return EncounterSpec(id: id, version: version, author: author, names: names, descriptions: descriptions,
-                             trigger: event, asset: asset, keys: keys, cues: cues)
+        return EncounterSpec(metadata: metadata, trigger: trash, asset: asset, keys: keys, cues: cues)
     }
 
     private static func ask(_ action: String?, _ level: Any?, _ at: String) throws -> GuestChoreography.Ask? {
@@ -150,52 +232,49 @@ struct EncounterSpec {
         case "release": return nil
         case "attend":
             guard let level = number(level), [0, 1, 2].contains(level) else {
-                throw EncounterError("\(at).level: 0, 1 or 2")
+                throw EncounterError("\(at).level", "0, 1 or 2")
             }
             return .attend(Int(level))
-        default: throw EncounterError("\(at).cat: doze, peek, attend or release")
+        default: throw EncounterError("\(at).cat", "doze, peek, attend or release")
         }
     }
 
     private static func parseAsset(_ item: Any) throws -> Asset {
-        guard let object = item as? [String: Any], let id = object["id"] as? String,
-              idPattern.firstMatch(in: id, range: NSRange(id.startIndex..., in: id)) != nil else {
-            throw EncounterError("assets[0].id")
+        let at = "assets[0]"
+        guard let object = item as? [String: Any] else { throw EncounterError(at, "an object") }
+        guard EncounterMetadata.isID(object["id"]), let id = object["id"] as? String else {
+            throw EncounterError("\(at).id", "lowercase letters, digits and dashes, up to 40")
         }
-        guard let width = number(object["width"]), let height = number(object["height"]),
-              (1...200).contains(width), (1...200).contains(height) else {
-            throw EncounterError("assets[0].width and height: 1 to 200")
+        if object["look"] != nil {
+            throw EncounterError("\(at).look", "native looks are only for built-in Back & Forth encounters")
         }
+        func side(_ key: String) throws -> CGFloat {
+            guard let value = number(object[key]), (1...200).contains(value) else {
+                throw EncounterError("\(at).\(key)", "1 to 200")
+            }
+            return CGFloat(value)
+        }
+        let size = CGSize(width: try side("width"), height: try side("height"))
         guard let list = object["shapes"] as? [Any], (1...maxShapes).contains(list.count) else {
-            throw EncounterError("assets[0].shapes: 1 to \(maxShapes)")
+            throw EncounterError("\(at).shapes", "1 to \(maxShapes)")
         }
         let shapes = try list.enumerated().map { index, item -> Shape in
-            let at = "assets[0].shapes[\(index)]"
-            guard let shape = item as? [String: Any], let text = shape["path"] as? String else {
-                throw EncounterError("\(at).path")
-            }
+            let at = "\(at).shapes[\(index)]"
+            guard let shape = item as? [String: Any] else { throw EncounterError(at, "an object") }
+            guard let text = shape["path"] as? String else { throw EncounterError("\(at).path", "required") }
             let path: [PathCommand]
-            do { path = try SkinSpec.parsePath(text, at: "\(at).path") } catch { throw EncounterError("\(error)") }
+            do { path = try SkinSpec.parsePath(text, at: "\(at).path") } catch {
+                let message = "\(error)"
+                throw EncounterError("", message.hasPrefix("\(at).path") ? message : "\(at).path: \(message)")
+            }
             let fill = try shape["fill"].map { try color($0, "\(at).fill") }
             let stroke = try shape["stroke"].map { try color($0, "\(at).stroke") }
             let line = shape["lineWidth"].map(number) ?? 1
-            guard let line, (0...20).contains(line) else { throw EncounterError("\(at).lineWidth: 0 to 20") }
-            guard fill != nil || stroke != nil else { throw EncounterError("\(at): needs fill or stroke") }
+            guard let line, (0...20).contains(line) else { throw EncounterError("\(at).lineWidth", "0 to 20") }
+            guard fill != nil || stroke != nil else { throw EncounterError(at, "needs a fill or a stroke") }
             return Shape(path: path, fill: fill, stroke: stroke, lineWidth: CGFloat(line))
         }
-        return Asset(id: id, size: CGSize(width: width, height: height), shapes: shapes)
-    }
-
-    private static func texts(_ value: Any?, _ key: String, required: Bool) throws -> [String: String] {
-        if value == nil && !required { return [:] }
-        if let text = value as? String, (1...400).contains(text.count) { return ["en": text] }
-        guard let table = value as? [String: Any], !table.isEmpty, table.count <= 32 else {
-            throw EncounterError("\(key): a string, or language codes to strings")
-        }
-        return try table.mapValues {
-            guard let text = $0 as? String, (1...400).contains(text.count) else { throw EncounterError(key) }
-            return text
-        }
+        return Asset(id: id, size: size, shapes: shapes)
     }
 
     // "#RRGGBB" or "#RRGGBBAA".
@@ -203,17 +282,14 @@ struct EncounterSpec {
         let text = value as? String ?? ""
         let hex = text.hasPrefix("#") ? String(text.dropFirst()) : ""
         guard hex.count == 6 || hex.count == 8, let raw = UInt32(hex, radix: 16) else {
-            throw EncounterError("\(at): a colour like \"#RRGGBB\"")
+            throw EncounterError(at, "a colour like \"#RRGGBB\"")
         }
         let rgba = hex.count == 6 ? raw << 8 | 0xFF : raw
         return Argb(CGFloat(rgba & 0xFF), CGFloat(rgba >> 24 & 0xFF), CGFloat(rgba >> 16 & 0xFF),
                     CGFloat(rgba >> 8 & 0xFF))
     }
 
-    private static func number(_ value: Any?) -> Double? {
-        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
-        return number.doubleValue.isFinite ? number.doubleValue : nil
-    }
+    private static func number(_ value: Any?) -> Double? { EncounterMetadata.number(value) }
 }
 
 // Plays one Scripted encounter from its start: elapsed time only, so a held frame clock holds it too.
@@ -276,9 +352,12 @@ struct ScriptedPlayer {
     }
 }
 
-// Imported encounter files, one <id>.json each. A file is only written once it has parsed in full.
+// Imported encounter files, one <id>.meltyencounter each (CONTRACT.md 6.1). A file is only written once it has parsed
+// in full; anything else in the folder is skipped and left alone.
 struct EncounterLibrary {
     enum Installed: Equatable { case added, updated }
+
+    static let fileExtension = "meltyencounter"
 
     let directory: URL
 
@@ -287,15 +366,15 @@ struct EncounterLibrary {
             .map { EncounterLibrary(directory: $0.appendingPathComponent("meltycat/encounters", isDirectory: true)) }
     }
 
-    private func file(_ id: String) -> URL { directory.appendingPathComponent("\(id).json") }
+    private func file(_ id: String) -> URL { directory.appendingPathComponent("\(id).\(Self.fileExtension)") }
 
     func list() -> [EncounterSpec] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        return names.filter { $0.hasSuffix(".json") }.sorted().compactMap { name in
+        return names.filter { $0.hasSuffix(".\(Self.fileExtension)") }.sorted().compactMap { name in
             let url = directory.appendingPathComponent(name)
             guard let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
-                  size <= EncounterSpec.maxBytes, let data = try? Data(contentsOf: url),
-                  let spec = try? EncounterSpec.parse(data), name == "\(spec.id).json" else { return nil }
+                  size <= EncounterMetadata.maxBytes, let data = try? Data(contentsOf: url),
+                  let spec = try? EncounterSpec.parse(data), name == "\(spec.id).\(Self.fileExtension)" else { return nil }
             return spec
         }
     }
@@ -320,6 +399,21 @@ struct EncounterLibrary {
     func remove(_ id: String) {
         try? FileManager.default.removeItem(at: file(id))
     }
+}
+
+// The Encounters that come with the app, read from its own bundle (CONTRACT.md 6.1).
+enum BuiltInEncounters {
+    private static func data(_ id: String) -> Data? {
+        Bundle.main.resourceURL.flatMap {
+            try? Data(contentsOf: $0.appendingPathComponent("encounters/\(id).\(EncounterLibrary.fileExtension)"))
+        }
+    }
+
+    static let crab: EncounterMetadata? = data("crab").flatMap { try? SneakSpec.parse($0).metadata }
+    static let paperBall: EncounterSpec? = data("paper-ball").flatMap { try? EncounterSpec.parse($0, builtIn: true) }
+
+    // Built-in Scripted Encounters, in the order they come before imported ones (CONTRACT.md 5.5).
+    static var scripted: [EncounterSpec] { [paperBall].compactMap { $0 } }
 }
 
 // Items in the Trash, counted from the folder's own link count. Only a rise means something was thrown away; the

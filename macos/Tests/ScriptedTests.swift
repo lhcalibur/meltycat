@@ -4,7 +4,7 @@ import Foundation
 private let sample: [String: Any] = [
     "format": "meltycat-encounter",
     "formatVersion": 1,
-    "id": "paper-ball",
+    "id": "my-ball",
     "version": "0.1.0",
     "name": ["en": "Paper Ball", "zh-CN": "纸团"],
     "description": ["en": "A crumpled page drops in when you trash a file."],
@@ -58,7 +58,7 @@ func scriptedTests() {
         check(false, "scripted: the sample parses")
         return
     }
-    check(spec.id == "paper-ball" && spec.version == "0.1.0" && spec.author == "MeltyCat", "scripted: metadata")
+    check(spec.id == "my-ball" && spec.version == "0.1.0" && spec.author == "MeltyCat", "scripted: metadata")
     check(spec.trigger == .trash, "scripted: trash event trigger")
     check(spec.name(for: "zh-CN") == "纸团" && spec.name(for: "ja") == "Paper Ball", "scripted: name falls back to en")
     check(spec.asset?.id == "ball" && spec.asset?.shapes.count == 1, "scripted: one asset with its shape")
@@ -66,7 +66,10 @@ func scriptedTests() {
 
     refused(edited { $0["formatVersion"] = 2 }, "a newer format version", mentioning: "newer")
     refused(edited { $0["format"] = "meltycat-scene" }, "another format")
-    refused(edited { $0["id"] = "crab" }, "the built-in crab's id", mentioning: "reserved")
+    refused(edited { $0["id"] = "crab" }, "the built-in crab's id", mentioning: "built-in")
+    refused(edited { $0["id"] = "paper-ball" }, "the built-in Paper Ball's id", mentioning: "built-in")
+    check((try? EncounterSpec.parse(edited { $0["id"] = "paper-ball" }, builtIn: true)) != nil,
+          "scripted: a built-in file may use its own id")
     refused(edited { $0["id"] = "Paper Ball" }, "an id with spaces", mentioning: "id")
     refused(edited { $0["trigger"] = ["event": "music"] }, "an unsupported trigger", mentioning: "trigger")
     refused(edited { json in
@@ -85,7 +88,7 @@ func scriptedTests() {
         assets.append(assets[0])
         json["assets"] = assets
     }, "a second asset", mentioning: "assets")
-    refused(edited { $0["padding"] = String(repeating: "x", count: EncounterSpec.maxBytes) }, "an oversized file",
+    refused(edited { $0["padding"] = String(repeating: "x", count: EncounterMetadata.maxBytes) }, "an oversized file",
             mentioning: "large")
 
     if let catOnly = try? EncounterSpec.parse(edited { json in
@@ -127,16 +130,22 @@ private func libraryTests() {
     let library = EncounterLibrary(directory: folder)
     check(library.list().isEmpty, "library: empty at first")
     check((try? library.install(data(sample))) == .added, "library: a new work is added")
-    check(library.list().map(\.id) == ["paper-ball"], "library: lists the work")
-    check(library.existing(data(sample)) == "paper-ball", "library: knows an import would update")
+    check(library.list().map(\.id) == ["my-ball"], "library: lists the work")
+    check(library.existing(data(sample)) == "my-ball", "library: knows an import would update")
     let renamed = edited { $0["version"] = "0.2.0" }
     check((try? library.install(renamed)) == .updated, "library: the same id updates")
     check(library.list().first?.version == "0.2.0", "library: the update replaced the file")
     check((try? library.install(edited { $0["formatVersion"] = 2 })) == nil, "library: an invalid file is refused")
     check(library.list().first?.version == "0.2.0", "library: a refused file leaves the work untouched")
-    try? Data("{".utf8).write(to: folder.appendingPathComponent("broken.json"))
-    check(library.list().count == 1, "library: an unreadable file is skipped")
-    library.remove("paper-ball")
+    check(FileManager.default.fileExists(atPath: folder.appendingPathComponent("my-ball.meltyencounter").path),
+          "library: stored as <id>.meltyencounter")
+    try? Data("{".utf8).write(to: folder.appendingPathComponent("broken.meltyencounter"))
+    try? edited { $0["id"] = "other" }.write(to: folder.appendingPathComponent("misnamed.meltyencounter"))
+    try? data(sample).write(to: folder.appendingPathComponent("my-ball.json"))
+    check(library.list().count == 1, "library: unreadable, misnamed and other files are skipped")
+    check(FileManager.default.fileExists(atPath: folder.appendingPathComponent("broken.meltyencounter").path),
+          "library: skipped files are left alone")
+    library.remove("my-ball")
     check(library.list().isEmpty, "library: removed")
 }
 

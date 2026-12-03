@@ -1,25 +1,25 @@
 import CoreGraphics
 import Foundation
 
-// The shared signal replays, the Crab Scene fixture, and the approach-retreat loop (encounters/CONTRACT.md).
+// The shared signal replays, the Crab's Encounter file, and the approach-retreat loop (encounters/CONTRACT.md).
 func encounterTests(_ encounters: URL) {
     replayTests(encounters.appendingPathComponent("replays"))
-    let sceneData = try? Data(contentsOf: encounters.appendingPathComponent("crab/crab.scene.json"))
-    guard let sceneData, let scene = try? Scene.parse(sceneData) else {
-        check(false, "encounters: crab/crab.scene.json parses")
+    let sceneData = try? Data(contentsOf: encounters.appendingPathComponent("crab/crab.meltyencounter"))
+    guard let sceneData, let scene = try? SneakSpec.parse(sceneData) else {
+        check(false, "encounters: crab/crab.meltyencounter parses")
         return
     }
     check(scene.look == "crab" && scene.trigger.lingerSeconds == 4, "encounters: fixture trigger and look")
     check(scene.choreography.waitSeconds.lowerBound > 0 && scene.choreography.nearDistance < scene.choreography.farDistance,
           "encounters: fixture choreography")
-    check((try? Scene.parse(Data("{\"format\":\"meltycat-scene\",\"formatVersion\":2}".utf8))) == nil,
-          "encounters: a newer Scene format is refused")
+    check((try? SneakSpec.parse(Data("{\"format\":\"meltycat-encounter\",\"formatVersion\":2}".utf8))) == nil,
+          "encounters: a newer format is refused")
     if var json = try? JSONSerialization.jsonObject(with: sceneData) as? [String: Any],
        var moves = json["choreography"] as? [String: Any] {
         moves["peekSeconds"] = nil
         json["choreography"] = moves
         let missing = try? JSONSerialization.data(withJSONObject: json)
-        check(missing.flatMap { try? Scene.parse($0) } == nil, "encounters: every choreography field is required")
+        check(missing.flatMap { try? SneakSpec.parse($0) } == nil, "encounters: every choreography field is required")
     }
     if var json = try? JSONSerialization.jsonObject(with: sceneData) as? [String: Any],
        var trigger = json["trigger"] as? [String: Any] {
@@ -27,11 +27,11 @@ func encounterTests(_ encounters: URL) {
         trigger["lingerSeconds"] = nil
         json["trigger"] = trigger
         let idleOnly = try? JSONSerialization.data(withJSONObject: json)
-        check(idleOnly.flatMap { try? Scene.parse($0) } != nil, "encounters: an idle-only Scene needs no lingerSeconds")
+        check(idleOnly.flatMap { try? SneakSpec.parse($0) } != nil, "encounters: an idle-only trigger needs no lingerSeconds")
         trigger["signal"] = ["sources": ["codex"], "states": ["working"]]
         json["trigger"] = trigger
         let lingerless = try? JSONSerialization.data(withJSONObject: json)
-        check(lingerless.flatMap { try? Scene.parse($0) } == nil, "encounters: a signal trigger needs lingerSeconds")
+        check(lingerless.flatMap { try? SneakSpec.parse($0) } == nil, "encounters: a signal trigger needs lingerSeconds")
     }
 
     readerLogTests()
@@ -66,7 +66,7 @@ private func replayTests(_ directory: URL) {
             check(false, "replay \(name) loads")
             continue
         }
-        let sceneTrigger = Scene.Trigger(sources: Set(sources), states: Set(states), lingerSeconds: linger)
+        let sceneTrigger = SneakSpec.Trigger(sources: Set(sources), states: Set(states), lingerSeconds: linger)
         var files: [String: (data: Data, modified: TimeInterval)] = [:]
         var trigger = EncounterTrigger(sceneTrigger)
         var log = SignalLog { _ in }
@@ -148,7 +148,7 @@ private struct Stage {
     var frame = GuestChoreography.Frame(visible: false, distance: 0, ask: nil)
     var history: [GuestChoreography.Frame] = []
 
-    init(_ choreography: Scene.Choreography, seed: UInt64 = 3) {
+    init(_ choreography: SneakSpec.Choreography, seed: UInt64 = 3) {
         loop = GuestChoreography(choreography, random: SplitMix64(state: seed))
     }
 
@@ -183,7 +183,7 @@ private struct Stage {
     }
 }
 
-private func choreographyTests(_ c: Scene.Choreography) {
+private func choreographyTests(_ c: SneakSpec.Choreography) {
     // Absent: nothing to show, nothing asked.
     do {
         var s = Stage(c)

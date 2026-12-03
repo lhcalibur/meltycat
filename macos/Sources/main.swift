@@ -48,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.canPlay = { [weak self] in self?.canPlay() ?? false }
         controller.onTry = { [weak self] spec in self?.play(spec) }
         controller.onWorksChanged = { [weak self] in self?.updateTrashWatch() }
+        controller.onCancel = { [weak self] id in
+            if self?.scripted?.spec.id == id { self?.endScripted() }
+        }
         return controller
     }()
 
@@ -95,18 +98,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         schedule(1.0 / 60)
     }
 
-    @objc func locked() { sessionLocked = true }
+    @objc func locked() {
+        sessionLocked = true
+        endScripted()
+    }
 
     @objc func unlocked() {
         sessionLocked = false
         encounters?.pollSoon()
     }
 
-    // Double-clicked or dragged-onto-the-app .meltycat files.
+    // Double-clicked or dragged-onto-the-app files: Encounter files by their content, anything else as a skin.
     func application(_ application: NSApplication, open urls: [URL]) {
-        openSkinWindow()
         for url in urls {
-            if let data = try? Data(contentsOf: url) { skinWindow.importData(data) }
+            guard let data = try? Data(contentsOf: url) else { continue }
+            let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            if root?["format"] as? String == "meltycat-encounter" {
+                openEncountersWindow()
+                encountersWindow.importData(data)
+            } else {
+                openSkinWindow()
+                skinWindow.importData(data)
+            }
         }
     }
 
@@ -330,7 +343,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func enabledWorks() -> [EncounterSpec] {
-        (EncounterLibrary.standard?.list() ?? []).filter { Settings.encounterEnabled($0.id) }
+        // Built-ins first, then imported ones by id: the first that listens for an event plays it (CONTRACT.md 5.5).
+        (BuiltInEncounters.scripted + (EncounterLibrary.standard?.list() ?? [])).filter { Settings.encounterEnabled($0.id) }
     }
 
     // The Trash is watched only while an enabled encounter listens for it.
