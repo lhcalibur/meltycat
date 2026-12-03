@@ -817,6 +817,7 @@ encounterTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 scriptedTests()
 renderCacheTests()
 ambientRedrawTests()
+grooveTests()
 encounterFileTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 catLifeEncounterTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 

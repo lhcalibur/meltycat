@@ -156,6 +156,9 @@ final class Animation {
     private(set) var bracedAtGuest = false
     // The cat's eyes are open, for any reason: awake, waking, or peeking from a doze.
     private(set) var catLooking = false
+    // Set by the host from what it hears; the cat lets it show only when nothing else has its attention.
+    var groove: (nod: CGFloat, tilt: CGFloat) = (0, 0)
+    private var grooveWeight: CGFloat = 0
 
     func attendGuest(at point: CGPoint, level: Int) {
         guestTarget = point
@@ -606,6 +609,11 @@ final class Animation {
         pose.tailWave = poseAmount
         pose.tailWavePhase = 2 * .pi * CGFloat(waveCycles) * clamp01(posePhase)
         pose.petIsNote = petIsNote
+        let free = !playerHasCat && guest == nil && !dozing && peek == 0
+        grooveWeight = approach(grooveWeight, free ? 1 : 0, dt / 0.25)
+        let yielding = grooveWeight * (1 - smoothHunt) * (1 - smoothBrace) * (1 - smoothSquint)
+        pose.grooveNod = groove.nod * yielding
+        pose.grooveTilt = groove.tilt * yielding
         return pose
     }
 }

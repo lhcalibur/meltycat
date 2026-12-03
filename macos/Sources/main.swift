@@ -52,6 +52,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     var skinRevision = 0
+    // Music prototype: Spotify only, off by default.
+    let music = MusicListener()
+    var musicOn = Settings.musicTest
+    var mood = MusicMood()
+    var groove = Groove()
     lazy var encountersWindow: EncountersWindowController = {
         let controller = EncountersWindowController()
         controller.onToggle = { [weak self] in self?.toggleEncounters() }
@@ -90,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         autoCheckForUpdates()
         // The app runs for days, so the daily check needs a clock of its own.
         Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { [weak self] _ in self?.autoCheckForUpdates() }
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.pollMusic() }
 
         let workspace = NSWorkspace.shared.notificationCenter
         // Switching apps changes the perch, so look right away instead of at the next slow poll.
@@ -107,6 +113,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         distributed.addObserver(self, selector: #selector(unlocked), name: .init("com.apple.screenIsUnlocked"),
                                 object: nil)
         schedule(1.0 / 60)
+    }
+
+    func pollMusic() {
+        let was = music.notHearing
+        music.poll(enabled: musicOn && !sessionLocked && !screensAsleep, now: CACurrentMediaTime())
+        if music.notHearing != was { rebuildMenu() }
+    }
+
+    @objc func toggleMusic() {
+        musicOn.toggle()
+        Settings.musicTest = musicOn
+        pollMusic()
+        rebuildMenu()
     }
 
     @objc func locked() {
@@ -245,6 +264,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: language.encountersText.menuTitle, action: #selector(openEncountersWindow),
                      keyEquivalent: "").target = self
+        if MusicListener.available {
+            let chinese = language.setting.hasPrefix("zh")
+            let item = menu.addItem(withTitle: chinese ? "跟着 Spotify 点头（测试）" : "Nod Along to Spotify (Test)",
+                                    action: #selector(toggleMusic), keyEquivalent: "")
+            item.target = self
+            item.state = musicOn ? .on : .off
+            if music.notHearing {
+                let note = menu.addItem(withTitle: chinese
+                    ? "听不到 Spotify：请在“隐私与安全性 › 录屏与系统录音”里允许 meltycat，或调高 Spotify 的音量"
+                    : "Can't hear Spotify: allow meltycat in Privacy & Security › Screen & System Audio Recording, or turn up Spotify",
+                    action: nil, keyEquivalent: "")
+                note.isEnabled = false
+            }
+        }
         menu.addItem(.separator())
         let languages = NSMenu()
         for choice in Language.all {
@@ -548,6 +581,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         animation.observe(now: now, cursor: cursor, inputTime: now - idle, scale: perch?.placement.scale ?? 1,
                           overCat: overCat)
+        let heard = music.take()
+        groove.add(beats: heard.beats)
+        let mode = !musicOn || reduceMotion || sessionLocked ? GrooveMode.off
+            : mood.mode(now: now, lastSound: heard.lastSound, certainty: heard.certainty, lastBeat: heard.lastBeat)
+        animation.groove = groove.update(now: now, mode: mode)
         var guest: EncounterRuntime.Guest?
         let show = advanceScripted(now: now, perched: perch != nil)
         if scripted == nil && encounters != nil {
@@ -578,7 +616,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pose = animation.sample(now: now, cursor: placement.localCursor(cursor),
                                     tailDirection: placement.tailDirection, newPerch: newPerch)
         let resting = pose.alert == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 && pose.earTwitch == 0
-            && pose.squint == 0 && pose.petSymbolCount == 0
+            && pose.squint == 0 && pose.petSymbolCount == 0 && pose.grooveNod == 0 && pose.grooveTilt == 0
         // True through the frame that lands the cat in its exact pose, which must be drawn.
         let arriving = appearStart != nil
         if let start = appearStart {

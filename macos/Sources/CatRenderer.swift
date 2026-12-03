@@ -42,6 +42,9 @@ struct Pose {
     var tailWave: CGFloat = 0
     var tailWavePhase: CGFloat = 0
     var petIsNote = false
+    // Music: the head dips on a beat and tilts side to side, each from -1 to 1.
+    var grooveNod: CGFloat = 0
+    var grooveTilt: CGFloat = 0
 
     static let awake = Pose(cursor: CatRenderer.faceCenter)
 }
@@ -566,9 +569,10 @@ enum CatRenderer {
         let droop = 1 - pose.alert
         let settle = droop * droop
         return HeadPosition(gaze: gaze,
-                            center: pt(center.x + gaze.x * 1.6 + settle * 5.5,
-                                       center.y + gaze.y * 1.25 + droop * (5.8 + (longhair ? longhairSleepDrop : 0))),
-                            angle: -4 * gaze.x - 17 * droop, settle: settle)
+                            center: pt(center.x + gaze.x * 1.6 + settle * 5.5 + pose.grooveTilt * 1.2,
+                                       center.y + gaze.y * 1.25 + droop * (5.8 + (longhair ? longhairSleepDrop : 0))
+                                           + pose.grooveNod * 2.4),
+                            angle: -4 * gaze.x - 17 * droop + 5 * pose.grooveTilt, settle: settle)
     }
 
     private static func earPoint(_ side: CGFloat, _ x: CGFloat, _ y: CGFloat, _ twitch: CGFloat) -> CGPoint {

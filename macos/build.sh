@@ -49,16 +49,25 @@ FLAGS=(
     -framework AppKit
     -framework CoreGraphics
     -framework QuartzCore
+    -framework CoreAudio
+    -import-objc-header "$ROOT/BTTBridge.h"
 )
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+# The vendored beat tracker (third_party/btt, MIT) is compiled in; its notice ships beside the app's resources.
+source "$ROOT/btt.sh"
+cp "$BTT_DIR/LICENSE" "$RES_DIR/BTT-LICENSE.txt"
+BTT_ARM64=()
+while IFS= read -r o; do BTT_ARM64+=("$o"); done < <(compile_btt arm64 "$TMP")
+BTT_X86_64=()
+while IFS= read -r o; do BTT_X86_64+=("$o"); done < <(compile_btt x86_64 "$TMP")
 
 echo "==> Compiling arm64"
-swiftc "${FLAGS[@]}" -target "arm64-apple-macos$MIN_MACOS" "${SOURCES[@]}" -o "$TMP/${APP_NAME}_arm64"
+swiftc "${FLAGS[@]}" -target "arm64-apple-macos$MIN_MACOS" "${SOURCES[@]}" "${BTT_ARM64[@]}" -o "$TMP/${APP_NAME}_arm64"
 
 echo "==> Compiling x86_64"
-swiftc "${FLAGS[@]}" -target "x86_64-apple-macos$MIN_MACOS" "${SOURCES[@]}" -o "$TMP/${APP_NAME}_x86_64"
+swiftc "${FLAGS[@]}" -target "x86_64-apple-macos$MIN_MACOS" "${SOURCES[@]}" "${BTT_X86_64[@]}" -o "$TMP/${APP_NAME}_x86_64"
 
 echo "==> Creating universal binary"
 lipo -create "$TMP/${APP_NAME}_arm64" "$TMP/${APP_NAME}_x86_64" -output "$MACOS_DIR/$APP_NAME"

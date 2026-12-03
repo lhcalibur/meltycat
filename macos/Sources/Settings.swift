@@ -38,6 +38,12 @@ enum Settings {
         UserDefaults.standard.set(all, forKey: "encounterEnabled")
     }
 
+    // Music prototype: off unless switched on from the menu, so nothing listens by default.
+    static var musicTest: Bool {
+        get { UserDefaults.standard.bool(forKey: "musicTest") }
+        set { UserDefaults.standard.set(newValue, forKey: "musicTest") }
+    }
+
     // Follows the system until a language is picked from the menu.
     static var language: Language {
         get { UserDefaults.standard.string(forKey: "language").flatMap(Language.init(setting:)) ?? Language.system() }

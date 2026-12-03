@@ -1,5 +1,5 @@
-# Sourced by build.sh and test.sh: compiles the vendored BTT (third_party/btt) for one architecture.
-BTT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../third_party/btt" && pwd)"
+# Sourced by macos/build.sh and the audio-tap probe: compiles the vendored BTT (third_party/btt) for one architecture.
+BTT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../third_party/btt" && pwd)"
 compile_btt() {  # arch, output dir; prints the object paths
     local arch="$1" out="$2" f
     for f in "$BTT_DIR"/src/*.c; do
