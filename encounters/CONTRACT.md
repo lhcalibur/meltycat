@@ -742,8 +742,9 @@ To be settled for v0.4 and written back here:
 
 - **Trash on macOS** (3.2.1): measured with the prototype on macOS 26.4.1 without Full Disk Access: three moves to
   the Trash each noticed within about 0.3 s, and the folder's link count readable while its listing is refused.
-  Still to check in the built app: several items at once, emptying, putting back, after sleep and at start, events
-  the system merges, and whether Finder's own hidden files (opening the Trash window) raise the count and fire.
+  Checked in the built app on 2026-12-03: several items at once fire once; emptying the Trash and putting items back
+  are quiet; opening the Trash window in Finder does not fire. Still to check: after sleep, and events the system
+  merges.
 - **Recycle Bin on Windows** (3.2.1): which call reads the current user's item count without a listing or extra
   permission, how soon a change is seen, and the same cases as on macOS.
 - **Stage above the cat** (3.6): the Paper Ball starts 150 cat units above the cat's box. Windows checks that its
