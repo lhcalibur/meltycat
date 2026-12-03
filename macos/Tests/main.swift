@@ -513,6 +513,9 @@ do {
     stillTail.tailMotion = 0
     check(frameInterval(perched: true, pose: stillTail, secondsSinceInput: 20) == 1.0 / 30, "half rate when awake and still")
     check(frameInterval(perched: true, pose: asleep, secondsSinceInput: 30) == 1.0 / 15, "quarter rate asleep")
+    var grooving = asleep
+    grooving.grooveTilt = 0.4
+    check(frameInterval(perched: true, pose: grooving, secondsSinceInput: 30) == 1.0 / 30, "half rate asleep to music")
     check(frameInterval(perched: true, pose: asleep, secondsSinceInput: 0.1) == 1.0 / 60, "input while asleep wakes the rate")
     var dozing = asleep
     dozing.alert = 0.5; dozing.eyeOpen = 0.5; dozing.tailMotion = 1

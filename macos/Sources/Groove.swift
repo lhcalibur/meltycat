@@ -6,14 +6,15 @@ enum GrooveMode { case off, sway, nod }
 // What the cat does with what it hears: nod to a steady beat, sway when the beat is unsure, nothing when quiet.
 // BTT's tempo certainty alone stays near 0.3-0.45 on many songs with a plain steady beat, and can spike on a beatless
 // intro, so a beat counts as steady either at once, above 0.5, or once one tempo (or its double or half) has held for
-// 8 s with a median certainty of 0.3 over those 8 s. Nodding stops below 0.4, unless the held tempo's median stays 0.2.
+// 4 s with a median certainty of 0.3 over those 4 s. Nodding stops below 0.4, unless the held tempo's median stays 0.2.
+// Chosen with YG: a few seconds of nodding in a beatless intro beat a cat that stays still once the beat is plain.
 struct MusicMood {
     static let enter = 0.5
     static let exit = 0.4
     static let heldEnter = 0.3
     static let heldExit = 0.2
-    static let holdSeconds = 8.0
-    static let window = 8.0
+    static let holdSeconds = 4.0
+    static let window = 4.0
     static let blipSeconds = 2.0
     static let beatGap = 2.0
     static let quietGap = 0.6

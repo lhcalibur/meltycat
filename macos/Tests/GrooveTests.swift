@@ -30,7 +30,8 @@ func grooveTests() {
         modes.append(worst)
     }
     let introNods = modes[0..<58].indices.filter { modes[$0] == .nod }
-    check(introNods.isEmpty, "mood: a rubato intro never nods, nodded at \(introNods)")
+    check(introNods.count <= 6, "mood: a rubato intro nods at most a few seconds, nodded at \(introNods)")
+    check(modes[59...62].contains(.nod), "mood: nodding starts within 3 s of the tempo settling")
     let steadySways = modes[64..<196].indices.filter { modes[$0] != .nod }
     check(steadySways.isEmpty, "mood: a held tempo nods even at certainty 0.3, swayed at \(steadySways)")
     check(modes.last == .off, "mood: the end of the song is off")
