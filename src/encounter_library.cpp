@@ -108,11 +108,14 @@ std::filesystem::path Library::Path(std::wstring_view id) const {
 
 void Library::Reload() {
     entries_ = builtIns_;
-    if (directory_.empty()) return;
+    if (directory_.empty()) {
+        RefreshTrashListener();
+        return;
+    }
     std::error_code ec;
     for (std::filesystem::directory_iterator it(directory_, ec), end; !ec && it != end; it.increment(ec)) {
         const auto& path = it->path();
-        if (!IsEncounterFile(path)) continue;
+        if (path.extension() != encounterExtension) continue;
         const auto id = path.stem().native();
         if (!IsEncounterId(id) || BuiltInId(id)) continue;
         std::wstring error;
@@ -125,6 +128,7 @@ void Library::Reload() {
     std::sort(entries_.begin() + builtIns_.size(), entries_.end(), [](const auto& a, const auto& b) {
         return a->metadata.id < b->metadata.id;
     });
+    RefreshTrashListener();
 }
 
 InstalledEncounter Library::Find(std::wstring_view id) const {
@@ -134,11 +138,11 @@ InstalledEncounter Library::Find(std::wstring_view id) const {
     return it == entries_.end() ? nullptr : *it;
 }
 
-InstalledEncounter Library::FirstTrashListener() const {
+void Library::RefreshTrashListener() {
     const auto it = std::find_if(entries_.begin(), entries_.end(), [&](const auto& entry) {
         return entry->scripted && Enabled(entry->metadata.id);
     });
-    return it == entries_.end() ? nullptr : *it;
+    trashListener_ = it == entries_.end() ? nullptr : *it;
 }
 
 bool Library::WriteEnabled(const EnabledIds& ids) const {
@@ -159,6 +163,7 @@ bool Library::SetEnabled(std::wstring_view id, bool on) {
     else ids.erase(std::wstring(id));
     if (!WriteEnabled(ids)) return false;
     enabled_ = std::move(ids);
+    RefreshTrashListener();
     return true;
 }
 

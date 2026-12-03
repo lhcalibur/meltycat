@@ -112,32 +112,7 @@ std::filesystem::path LocalSignals() {
     return std::filesystem::path(path.get()) / L"meltycat" / L"signals";
 }
 
-std::optional<IdleRules> ReadIdleRules(const JsonObject& idle) {
-    const auto asleep = idle.GetNamedNumber(L"asleepSeconds");
-    const auto chance = idle.GetNamedNumber(L"chance");
-    const auto rounds = idle.GetNamedArray(L"rounds");
-    const auto cooldown = idle.GetNamedArray(L"cooldownSeconds");
-    if (!std::isfinite(asleep) || asleep < 0 || !(chance >= 0 && chance <= 1) ||
-        rounds.Size() != 2 || cooldown.Size() != 2) return std::nullopt;
-    const auto fewest = rounds.GetNumberAt(0), most = rounds.GetNumberAt(1);
-    if (!(fewest >= 1 && most >= fewest && most <= std::numeric_limits<int>::max()) ||
-        std::floor(fewest) != fewest || std::floor(most) != most) return std::nullopt;
-    const auto shortest = cooldown.GetNumberAt(0), longest = cooldown.GetNumberAt(1);
-    if (!(shortest >= 0 && longest >= shortest && longest <= std::numeric_limits<float>::max())) return std::nullopt;
-    return IdleRules{asleep, chance, static_cast<int>(fewest), static_cast<int>(most),
-                     {static_cast<float>(shortest), static_cast<float>(longest)}};
-}
-
 } // namespace
-
-std::optional<IdleRules> ParseIdleRules(std::string_view bytes) {
-    try {
-        const auto idle = ParseObject(bytes);
-        return idle ? ReadIdleRules(idle) : std::nullopt;
-    } catch (const winrt::hresult_error&) {
-        return std::nullopt;
-    }
-}
 
 std::optional<WallClock::time_point> ParseUtc(std::wstring_view text) {
     if (text.size() < 20 || text[4] != L'-' || text[7] != L'-' || text[10] != L'T' ||
@@ -173,66 +148,6 @@ std::optional<WallClock::time_point> ParseUtc(std::wstring_view text) {
 }
 
 namespace {
-
-std::optional<Scene> ReadCrab(const JsonObject& trigger, const JsonObject& choreography) {
-    Scene scene;
-    const auto number = [](double value, float minimum = 0.0f) {
-        if (!(value >= minimum && value <= std::numeric_limits<float>::max())) throw winrt::hresult_invalid_argument();
-        return static_cast<float>(value);
-    };
-    const auto readRange = [&](const JsonArray& values, bool positive) {
-        if (values.Size() != 2) throw winrt::hresult_invalid_argument();
-        const SecondsRange result{number(values.GetNumberAt(0)), number(values.GetNumberAt(1))};
-        if (result.minimum > result.maximum || (positive && result.minimum == 0.0f)) {
-            throw winrt::hresult_invalid_argument();
-        }
-        return result;
-    };
-    if (trigger.HasKey(L"signal")) {
-        const auto signal = trigger.GetNamedObject(L"signal");
-        for (const auto& entry : signal.GetNamedArray(L"sources")) {
-            const auto source = entry.GetString();
-            if (!IsSource(source)) return std::nullopt;
-            scene.sources.emplace_back(source);
-        }
-        for (const auto& entry : signal.GetNamedArray(L"states")) {
-            const auto state = ParseState(entry.GetString());
-            if (!state) return std::nullopt;
-            scene.states.push_back(*state);
-        }
-        if (scene.sources.empty() || scene.states.empty()) return std::nullopt;
-    }
-    if (!scene.sources.empty() || trigger.HasKey(L"lingerSeconds")) {
-        scene.linger = std::chrono::duration<double>(number(trigger.GetNamedNumber(L"lingerSeconds")));
-    }
-    if (trigger.HasKey(L"idle")) {
-        scene.idle = ReadIdleRules(trigger.GetNamedObject(L"idle"));
-        if (!scene.idle) return std::nullopt;
-    }
-    if (scene.sources.empty() && !scene.idle) return std::nullopt;
-    const auto range = [&](std::wstring_view key, bool positive) {
-        return readRange(choreography.GetNamedArray(key), positive);
-    };
-    scene.farDistance = number(choreography.GetNamedNumber(L"farDistance"));
-    scene.nearDistance = number(choreography.GetNamedNumber(L"nearDistance"), -crabWidth);
-    scene.wait = range(L"waitSeconds", false);
-    scene.step = range(L"stepSeconds", true);
-    scene.pause = range(L"pauseSeconds", true);
-    scene.dash = range(L"dashSeconds", true);
-    scene.peekEvery = range(L"peekEverySeconds", true);
-    scene.peek = range(L"peekSeconds", true);
-    scene.approachSpeed = number(choreography.GetNamedNumber(L"approachSpeed"));
-    scene.dashChance = number(choreography.GetNamedNumber(L"dashChance"));
-    scene.dashSpeed = number(choreography.GetNamedNumber(L"dashSpeed"));
-    scene.retreatSpeed = number(choreography.GetNamedNumber(L"retreatSpeed"));
-    scene.stare = number(choreography.GetNamedNumber(L"stareSeconds"));
-    scene.react = number(choreography.GetNamedNumber(L"reactSeconds"));
-    scene.settle = number(choreography.GetNamedNumber(L"settleSeconds"));
-    scene.resume = number(choreography.GetNamedNumber(L"resumeSeconds"));
-    if (scene.dashChance > 1 || scene.farDistance <= scene.nearDistance || scene.approachSpeed <= 0 ||
-        scene.retreatSpeed <= 0 || scene.dashSpeed <= 0) return std::nullopt;
-    return scene;
-}
 
 struct EncounterError {
     std::wstring message;
@@ -291,6 +206,95 @@ JsonObject ObjectAt(const JsonArray& array, uint32_t index, std::wstring_view pa
     const auto item = array.GetAt(index);
     if (item.ValueType() != JsonValueType::Object) Refuse(path, L"expected an object");
     return item.GetObject();
+}
+
+double PairNumber(const JsonArray& array, uint32_t index, std::wstring_view path, double low, double high) {
+    const auto entry = array.GetAt(index);
+    if (entry.ValueType() != JsonValueType::Number) Refuse(IndexedPath(path, index), L"expected a number");
+    const auto number = entry.GetNumber();
+    if (!std::isfinite(number) || number < low || number > high) Refuse(IndexedPath(path, index), L"out of range");
+    return number;
+}
+
+JsonArray Pair(const EncounterFields& fields, std::wstring_view key) {
+    const auto list = fields.Array(key);
+    if (list.Size() != 2) Refuse(fields.Path(key), L"expected a pair");
+    return list;
+}
+
+SecondsRange ReadRange(const EncounterFields& fields, std::wstring_view key, double low = 0) {
+    const auto list = Pair(fields, key);
+    const auto path = fields.Path(key);
+    constexpr auto high = std::numeric_limits<float>::max();
+    const auto first = PairNumber(list, 0, path, low, high);
+    const auto second = PairNumber(list, 1, path, first, high);
+    return {static_cast<float>(first), static_cast<float>(second)};
+}
+
+IdleRules ReadIdleRules(const EncounterFields& idle) {
+    const auto asleep = idle.Number(L"asleepSeconds", 0, std::numeric_limits<double>::max());
+    const auto chance = idle.Number(L"chance", 0, 1);
+    const auto rounds = Pair(idle, L"rounds");
+    const auto path = idle.Path(L"rounds");
+    const auto minimum = PairNumber(rounds, 0, path, 1, std::numeric_limits<int>::max());
+    const auto maximum = PairNumber(rounds, 1, path, minimum, std::numeric_limits<int>::max());
+    if (std::floor(minimum) != minimum) Refuse(IndexedPath(path, 0), L"expected a whole number");
+    if (std::floor(maximum) != maximum) Refuse(IndexedPath(path, 1), L"expected a whole number");
+    return {asleep, chance, static_cast<int>(minimum), static_cast<int>(maximum), ReadRange(idle, L"cooldownSeconds")};
+}
+
+Scene ReadCrab(const EncounterFields& trigger, const EncounterFields& moves) {
+    Scene scene;
+    constexpr auto maximum = std::numeric_limits<float>::max();
+    constexpr auto positive = std::numeric_limits<float>::denorm_min();
+    if (trigger.Get(L"signal")) {
+        const EncounterFields signal(trigger.Object(L"signal"), L"trigger.signal");
+        const auto sources = signal.Array(L"sources");
+        if (!sources.Size()) Refuse(L"trigger.signal.sources", L"expected at least one source");
+        for (uint32_t i = 0; i < sources.Size(); ++i) {
+            const auto entry = sources.GetAt(i);
+            if (entry.ValueType() != JsonValueType::String || !IsSource(entry.GetString())) {
+                Refuse(IndexedPath(L"trigger.signal.sources", i), L"invalid source");
+            }
+            scene.sources.emplace_back(entry.GetString());
+        }
+        const auto states = signal.Array(L"states");
+        if (!states.Size()) Refuse(L"trigger.signal.states", L"expected at least one state");
+        for (uint32_t i = 0; i < states.Size(); ++i) {
+            const auto entry = states.GetAt(i);
+            const auto state = entry.ValueType() == JsonValueType::String ? ParseState(entry.GetString()) : std::nullopt;
+            if (!state) Refuse(IndexedPath(L"trigger.signal.states", i), L"expected working or waiting");
+            scene.states.push_back(*state);
+        }
+    }
+    if (!scene.sources.empty() || trigger.Get(L"lingerSeconds")) {
+        scene.linger = std::chrono::duration<double>(trigger.Number(L"lingerSeconds", 0, maximum));
+    }
+    if (trigger.Get(L"idle")) {
+        scene.idle = ReadIdleRules(EncounterFields(trigger.Object(L"idle"), L"trigger.idle"));
+    }
+    if (scene.sources.empty() && !scene.idle) Refuse(L"trigger", L"expected a signal or idle state");
+    const auto number = [&](std::wstring_view key, double min = 0, double max = std::numeric_limits<float>::max()) {
+        return static_cast<float>(moves.Number(key, min, max));
+    };
+    scene.farDistance = number(L"farDistance");
+    scene.nearDistance = number(L"nearDistance", -crabWidth);
+    if (scene.farDistance <= scene.nearDistance) Refuse(L"choreography.farDistance", L"must exceed nearDistance");
+    scene.wait = ReadRange(moves, L"waitSeconds");
+    scene.step = ReadRange(moves, L"stepSeconds", positive);
+    scene.pause = ReadRange(moves, L"pauseSeconds", positive);
+    scene.dash = ReadRange(moves, L"dashSeconds", positive);
+    scene.peekEvery = ReadRange(moves, L"peekEverySeconds", positive);
+    scene.peek = ReadRange(moves, L"peekSeconds", positive);
+    scene.approachSpeed = number(L"approachSpeed", positive);
+    scene.dashChance = number(L"dashChance", 0, 1);
+    scene.dashSpeed = number(L"dashSpeed", positive);
+    scene.retreatSpeed = number(L"retreatSpeed", positive);
+    scene.stare = number(L"stareSeconds");
+    scene.react = number(L"reactSeconds");
+    scene.settle = number(L"settleSeconds");
+    scene.resume = number(L"resumeSeconds");
+    return scene;
 }
 
 bool TextLength(std::wstring_view text, std::size_t min, std::size_t max) {
@@ -499,8 +503,7 @@ std::optional<EncounterFile> ParseEncounter(std::string_view bytes, std::wstring
         const EncounterFields asset(ObjectAt(assets, 0, L"assets[0]"), L"assets[0]");
         if (!IsEncounterId(asset.Text(L"id"))) Refuse(L"assets[0].id", L"invalid asset id");
         if (asset.Text(L"look") != L"crab") Refuse(L"assets[0].look", L"expected crab");
-        result.crab = ReadCrab(trigger, choreography);
-        if (!result.crab) Refuse(L"choreography", L"invalid crab trigger or choreography");
+        result.crab = ReadCrab(triggerFields, moves);
         return result;
     } catch (const EncounterError& failure) {
         error = failure.message;
@@ -508,6 +511,17 @@ std::optional<EncounterFile> ParseEncounter(std::string_view bytes, std::wstring
         error = L"invalid Encounter JSON";
     }
     return std::nullopt;
+}
+
+std::optional<IdleRules> ParseIdleRules(std::string_view bytes) {
+    try {
+        const auto idle = ParseObject(bytes);
+        return idle ? std::optional<IdleRules>(ReadIdleRules(EncounterFields(idle))) : std::nullopt;
+    } catch (const EncounterError&) {
+        return std::nullopt;
+    } catch (const winrt::hresult_error&) {
+        return std::nullopt;
+    }
 }
 
 std::optional<Scene> ParseScene(std::string_view bytes) {

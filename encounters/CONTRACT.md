@@ -768,3 +768,8 @@ To be settled for v0.4 and written back here:
   area top, checks the scaled landing at (56, 17), and checks a narrow ledge and a negative-coordinate monitor
   rectangle. Win32 accepts the expanded hidden overlay and returns `HTTRANSPARENT`; interactive display and
   click-through cases are checked separately.
+- **Windows desktop smoke check**, 2026-12-03. With the v0.3 switch file set to `on`, the test build showed
+  the crab on a real Codex signal and disabled Paper Ball's Try while the crab held the stage. The Paper Ball
+  switch began off. Opening a fixture with the Windows file association imported and enabled it through the
+  same running instance. A version-2 fixture showed the `formatVersion` refusal in the window. The operator
+  confirmed one Paper Ball play through Try and one after moving a dummy file to the Recycle Bin.

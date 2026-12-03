@@ -98,6 +98,17 @@ void CheckSharedFiles() {
         }
     }
     const auto crab = LoadBuiltInEncounter(ID_CRAB_ENCOUNTER);
+    auto native = JsonObject::Parse(winrt::to_hstring(Read(L"encounters/crab/crab.meltyencounter")));
+    const auto moves = native.GetNamedObject(L"choreography");
+    moves.Insert(L"dashChance", JsonValue::CreateNumberValue(1.2));
+    std::wstring nativeError;
+    Check(!ParseEncounter(winrt::to_string(native.Stringify()), nativeError, true) &&
+          nativeError.find(L"choreography.dashChance:") == 0, L"native choreography refuses an out-of-range chance");
+    moves.Insert(L"dashChance", JsonValue::CreateNumberValue(0.25));
+    const auto idle = native.GetNamedObject(L"trigger").GetNamedObject(L"idle");
+    idle.Insert(L"rounds", JsonArray::Parse(L"[1, 1.5]"));
+    Check(!ParseEncounter(winrt::to_string(native.Stringify()), nativeError, true) &&
+          nativeError.find(L"trigger.idle.rounds[1]:") == 0, L"native idle validation names the invalid pair item");
     const auto ball = LoadBuiltInEncounter(ID_PAPER_BALL);
     Check(crab && crab->crab && crab->metadata.id == L"crab" && !crab->scripted, L"built-in native crab");
     Check(ball && ball->scripted && ball->metadata.id == L"paper-ball" && ball->scripted->top == 159,
@@ -199,6 +210,42 @@ void CheckLibraryAndStage() {
     Check(!count.Observe(RecycleBinCount{3, 100}), L"re-enable takes a fresh baseline");
 }
 
+void CheckScriptedPeek() {
+    cat::Animation animation;
+    const auto now = Clock::now();
+    ScriptedFrame peek{false, AssetPosition{-100, 50, 1}, GuestRequest::Peek};
+    peek.ApplyRequest(animation);
+    cat::Pose pose{};
+    for (int i = 0; i < 90; ++i) {
+        pose = animation.Sample(now + i * 16ms, {50, 50}, 1, i == 0);
+    }
+    Check(pose.alert == 0 && animation.CatLooking() && pose.peekTarget && pose.peekTarget->X == -100,
+          L"Scripted peek aims while the cat remains asleep");
+    ScriptedFrame fallback{false, {}, GuestRequest::Peek};
+    fallback.ApplyRequest(animation);
+    pose = animation.Sample(now + 2s, {50, 50}, 1, false);
+    Check(pose.peekTarget && pose.peekTarget->X == -20 && pose.peekTarget->Y == 72,
+          L"Scripted peek without an asset aims at the fallback point");
+
+    const SkinLibrary skins(fs::path{});
+    const Placement placement{nullptr, {500, 200}, 1, 1, 0, 200, {0, 0, 1700, 900}};
+    DisplayedFrame left{placement, pose, skins.Find("black"), false, 255, {}, {}, {}};
+    left.pose.peekTarget = Gdiplus::PointF{-100, 50};
+    auto right = left;
+    right.pose.peekTarget = Gdiplus::PointF{240, 50};
+    Surface imageA, imageB;
+    if (!RenderCat(imageA, left) || !RenderCat(imageB, right)) {
+        Check(false, L"render aimed peek images");
+        return;
+    }
+    const auto a = reinterpret_cast<const std::uint32_t*>(imageA.Pixels());
+    const auto b = reinterpret_cast<const std::uint32_t*>(imageB.Pixels());
+    const int total = cat::width * cat::height;
+    int changed = 0;
+    for (int i = 0; i < total; ++i) if (a[i] != b[i]) ++changed;
+    Check(changed > 0 && changed < 150, L"moving the aimed peek changes pupil pixels only");
+}
+
 void CheckNativeStage() {
     auto ballFile = LoadBuiltInEncounter(ID_PAPER_BALL);
     if (!ballFile || !ballFile->scripted) return;
@@ -257,6 +304,7 @@ int main() {
         CheckSharedFiles();
         CheckLibraryAndStage();
         CheckNativeStage();
+        CheckScriptedPeek();
         Gdiplus::GdiplusShutdown(graphics);
         winrt::uninit_apartment();
         return failures ? 1 : 0;

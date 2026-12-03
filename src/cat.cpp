@@ -245,7 +245,8 @@ HeadPosition PositionHead(const Pose& pose, float lift, bool longhair) {
             -4.0f * gaze.x - 17.0f * droop, settle};
 }
 
-void DrawEye(Graphics& g, float side, const Gaze& gaze, const Pose& pose, const SkinSpec& skin) {
+void DrawEye(Graphics& g, float side, const Gaze& gaze, const Gaze& pupilAim, const Pose& pose,
+             const SkinSpec& skin) {
     const PointF center = gaze.Project(side * 13.6f, -1.0f, 15.0f);
     const float radiusX = 9.7f * (1.0f - side * gaze.x * 0.17f);
     const float radiusY = 9.1f * (1.0f - std::abs(gaze.y) * 0.14f);
@@ -276,8 +277,8 @@ void DrawEye(Graphics& g, float side, const Gaze& gaze, const Pose& pose, const 
         SolidBrush iris(fade(skin.iris));
         g.FillEllipse(&iris, -radiusX, -radiusY, 2 * radiusX, 2 * radiusY);
 
-        const float pupilX = gaze.x * (2.1f - 1.0f * pose.hunt);
-        const float pupilY = gaze.y * (1.65f - 0.72f * pose.hunt);
+        const float pupilX = pupilAim.x * (2.1f - 1.0f * pose.hunt);
+        const float pupilY = pupilAim.y * (1.65f - 0.72f * pose.hunt);
         const float huntPupil = std::min(radiusX, radiusY) - std::hypot(pupilX, pupilY) - 1.65f;
         const float slitX = radiusX * 0.24f;
         const float slitY = radiusY * 0.72f;
@@ -498,8 +499,9 @@ void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift = 
     else DrawFurOutline(g, face, skin);
 
     DrawChatterMouth(g, gaze, pose, skin);
+    const auto pupilAim = pose.peekTarget ? Gaze(*pose.peekTarget, head.center, 1.0f) : gaze;
     for (const float side : {-1.0f, 1.0f}) {
-        DrawEye(g, side, gaze, pose, skin);
+        DrawEye(g, side, gaze, pupilAim, pose, skin);
         if (longhair) {
             for (float row : {0.0f, 1.0f}) {
                 const auto w = [side, &gaze](float x, float y) { return gaze.Project(side * x, y, 10); };

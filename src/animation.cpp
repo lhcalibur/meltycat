@@ -404,13 +404,14 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
         if (petSymbolAge >= petSymbolLifetime + (petSymbolCount_ - 1) * petSymbolStagger) petSymbolCount_ = 0;
     }
     // While the tail ripples, the ordinary swing eases down to half its reach.
-    const auto eyeAim = peeking && guestRequest_->aimedPeek ? guestRequest_->target : gaze_;
-    return {eyeAim, swing * (1.0f - 0.5f * poseAmount) * tailMotion_, curl * curl * tailMotion_ * alert_, eyelid,
+    const auto peekTarget = peeking && guestRequest_->aimedPeek
+        ? std::optional<Gdiplus::PointF>(guestRequest_->target) : std::nullopt;
+    return {gaze_, swing * (1.0f - 0.5f * poseAmount) * tailMotion_, curl * curl * tailMotion_ * alert_, eyelid,
             tailDirection, alert_,
             tailMotion_, dreamAge, visibleDreams, hunt, brace, tailTwitch, chatter_,
             chatterCode.empty() ? -1.0f : chatterAge_, earTwitch, chatterCode, squint, petSymbolAge, petSymbolCount_,
             smooth(pawTuckLeft_), smooth(pawTuckRight_), poseAmount,
-            6.2831853f * waveCycles_ * std::clamp(posePhase, 0.0f, 1.0f), petIsNote_, dozing && alert_ > 0};
+            6.2831853f * waveCycles_ * std::clamp(posePhase, 0.0f, 1.0f), petIsNote_, dozing && alert_ > 0, peekTarget};
 }
 
 } // namespace cat

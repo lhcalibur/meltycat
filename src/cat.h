@@ -45,6 +45,7 @@ struct Pose {
     float tailWavePhase = 0;
     bool petIsNote = false;
     bool blendDozeEyes = false;
+    std::optional<Gdiplus::PointF> peekTarget = std::nullopt;
 };
 
 bool HitsPettingArea(Gdiplus::PointF cursor, const Pose& pose, const SkinSpec& skin, float headroom);
