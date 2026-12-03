@@ -695,6 +695,9 @@ struct EncounterRuntime {
         return EncounterRuntime(scene: scene, firstVisitCertain: firstVisitCertain)
     }
 
+    // No guest is out, so the stage is free for another encounter.
+    var stageFree: Bool { loop.phase == .hidden }
+
     // After the screens wake, read the signals before anything else moves.
     mutating func pollSoon() { nextPoll = -.infinity }
 

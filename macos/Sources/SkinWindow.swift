@@ -29,6 +29,8 @@ final class SkinPreview: NSView {
 final class DropView: NSView {
     var onData: ((Data) -> Void)?
     var onPaste: (() -> Void)?
+    // A drag is over the window.
+    var onHover: ((Bool) -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -37,9 +39,17 @@ final class DropView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        onHover?(true)
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) { onHover?(false) }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) { onHover?(false) }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        onHover?(false)
         guard let data = DropView.data(from: sender.draggingPasteboard) else { return false }
         onData?(data)
         return true
@@ -62,6 +72,52 @@ final class DropView: NSView {
     }
 }
 
+// Where to drop a file: a dashed box with the hint and the buttons that do the same, lit while a drag is over the
+// window. The whole window takes the drop; the box only shows where it goes.
+final class DropZone: NSView {
+    let hint = NSTextField(wrappingLabelWithString: "")
+    private let icon = NSImageView()
+    var lit = false { didSet { needsDisplay = true; icon.contentTintColor = lit ? .controlAccentColor : .tertiaryLabelColor } }
+
+    init(buttons: [NSButton]) {
+        super.init(frame: .zero)
+        icon.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil)
+        icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 22, weight: .light)
+        icon.contentTintColor = .tertiaryLabelColor
+        hint.alignment = .center
+        hint.textColor = .secondaryLabelColor
+        let row = NSStackView(views: buttons)
+        let stack = NSStackView(views: [icon, hint, row])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 8
+        stack.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            hint.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -32),
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let box = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 10, yRadius: 10)
+        if lit {
+            NSColor.controlAccentColor.withAlphaComponent(0.08).setFill()
+            box.fill()
+        }
+        box.lineWidth = lit ? 2 : 1.2
+        box.setLineDash([5, 4], count: 2, phase: 0)
+        (lit ? NSColor.controlAccentColor : NSColor.tertiaryLabelColor).setStroke()
+        box.stroke()
+    }
+}
+
 final class SkinWindowController: NSObject {
     var onImported: ((CustomSkin) -> Void)?
     var onDeleted: ((String) -> Void)?
@@ -69,7 +125,6 @@ final class SkinWindowController: NSObject {
 
     private let window: NSWindow
     private let preview = SkinPreview()
-    private let hint = NSTextField(wrappingLabelWithString: "")
     private let status = NSTextField(wrappingLabelWithString: "")
     private let chooseButton = NSButton(title: "", target: nil, action: nil)
     private let pasteButton = NSButton(title: "", target: nil, action: nil)
@@ -77,6 +132,7 @@ final class SkinWindowController: NSObject {
     private let customs = NSPopUpButton()
     private let deleteButton = NSButton(title: "", target: nil, action: nil)
     private lazy var customRow = NSStackView(views: [customs, deleteButton])
+    private lazy var zone = DropZone(buttons: [chooseButton, pasteButton])
     private var text = Settings.language.skinText
 
     override init() {
@@ -86,8 +142,6 @@ final class SkinWindowController: NSObject {
         window.contentView = content
         super.init()
 
-        hint.alignment = .center
-        hint.textColor = .secondaryLabelColor
         status.alignment = .center
         status.isSelectable = true
         for (button, action) in [(chooseButton, #selector(chooseFile)), (pasteButton, #selector(paste)),
@@ -99,8 +153,7 @@ final class SkinWindowController: NSObject {
         customs.target = self
         customs.action = #selector(selectCustom)
 
-        let buttons = NSStackView(views: [chooseButton, pasteButton, guideButton])
-        let stack = NSStackView(views: [preview, hint, buttons, status, customRow])
+        let stack = NSStackView(views: [preview, zone, guideButton, status, customRow])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 12
@@ -112,28 +165,36 @@ final class SkinWindowController: NSObject {
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             stack.topAnchor.constraint(equalTo: content.topAnchor),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor),
-            hint.widthAnchor.constraint(equalToConstant: 360),
+            zone.widthAnchor.constraint(equalToConstant: 360),
             status.widthAnchor.constraint(equalToConstant: 360),
         ])
         content.onData = { [weak self] in self?.importData($0) }
         content.onPaste = { [weak self] in self?.paste() }
+        content.onHover = { [weak self] in self?.zone.lit = $0 }
     }
 
     func show(current: SkinChoice, spec: SkinSpec) {
-        text = Settings.language.skinText
-        window.title = text.changeSkin.trimmingCharacters(in: CharacterSet(charactersIn: "…."))
-        hint.stringValue = text.dropHint
-        chooseButton.title = text.chooseFile
-        pasteButton.title = text.paste
-        guideButton.title = text.copyGuide
-        deleteButton.title = text.delete
-        update(current: current, spec: spec)
+        prepare(current: current, spec: spec)
         if !window.isVisible {
             status.stringValue = ""
             window.center()
         }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    var contentView: NSView? { window.contentView }
+
+    // Fills the window without showing it.
+    func prepare(current: SkinChoice, spec: SkinSpec) {
+        text = Settings.language.skinText
+        window.title = text.changeSkin.trimmingCharacters(in: CharacterSet(charactersIn: "…."))
+        zone.hint.stringValue = text.dropHint
+        chooseButton.title = text.chooseFile
+        pasteButton.title = text.paste
+        guideButton.title = text.copyGuide
+        deleteButton.title = text.delete
+        update(current: current, spec: spec)
     }
 
     func update(current: SkinChoice, spec: SkinSpec) {

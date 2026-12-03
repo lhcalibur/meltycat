@@ -695,6 +695,7 @@ updateTests()
 guestTests()
 dozeTests()
 encounterTests(URL(fileURLWithPath: CommandLine.arguments[3]))
+scriptedTests()
 
 print(failures == 0 ? "OK" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)
