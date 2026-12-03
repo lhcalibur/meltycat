@@ -17,7 +17,7 @@ public:
     Pose Sample(Clock::time_point now, Gdiplus::PointF cursor, float tailDirection, bool newPerch);
 
     void AttendGuest(Gdiplus::PointF target, GuestHuntLevel level);
-    void DozeForGuest(bool peek);
+    void DozeForGuest(bool peek, std::optional<Gdiplus::PointF> target = std::nullopt);
     void ReleaseGuest();
     // These results describe the most recent Sample.
     bool CatLooking() const { return catLooking_; }
@@ -33,6 +33,7 @@ private:
         GuestMode mode;
         Gdiplus::PointF target{};
         GuestHuntLevel level = GuestHuntLevel::LevelZero;
+        bool aimedPeek = false;
     };
 
     void BeginSleep(Clock::time_point now);

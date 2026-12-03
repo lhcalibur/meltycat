@@ -68,7 +68,8 @@ public:
     const SkinText& Text() const;
     const UpdateText& UpdateLabels() const;
     const EncountersText& EncountersLabels() const;
-    void SetEncountersEnabled(bool enabled);
+    bool SetEncountersEnabled(bool enabled);
+    std::wstring Language() const;
     bool AutoCheckUpdates() const { return autoCheckUpdates_; }
     std::optional<std::chrono::seconds> LastUpdateCheck() const { return lastUpdateCheck_; }
     void SetAutoCheckUpdates(bool enabled);

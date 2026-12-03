@@ -1,4 +1,5 @@
 #include "cat.h"
+#include "vector_path.h"
 
 #include <algorithm>
 #include <array>
@@ -55,52 +56,20 @@ template <typename Transform>
 void DrawMark(Graphics& g, const Mark& mark, bool mirrored, float settle, float brace,
               const Transform& transform) {
     GraphicsPath path;
-    PointF current, start;
-    for (std::size_t i = 0; i < mark.path.size(); ++i) {
-        const auto& command = mark.path[i];
-        const auto point = [&](std::size_t j) {
-            const auto base = command.points[j];
-            auto p = base;
-            if (!mark.asleep.empty()) {
-                p.X += (mark.asleep[i].points[j].X - base.X) * settle;
-                p.Y += (mark.asleep[i].points[j].Y - base.Y) * settle;
-            }
-            if (!mark.braced.empty()) {
-                p.X += (mark.braced[i].points[j].X - base.X) * brace;
-                p.Y += (mark.braced[i].points[j].Y - base.Y) * brace;
-            }
-            if (mirrored) p.X = -p.X;
-            return transform(mark, mirrored, p);
-        };
-        switch (command.kind) {
-        case PathKind::Move:
-            path.StartFigure();
-            current = start = point(0);
-            break;
-        case PathKind::Line: {
-            const auto end = point(0);
-            path.AddLine(current, end);
-            current = end;
-            break;
+    BuildVectorPath(path, mark.path, [&](std::size_t i, std::size_t j) {
+        const auto base = mark.path[i].points[j];
+        auto p = base;
+        if (!mark.asleep.empty()) {
+            p.X += (mark.asleep[i].points[j].X - base.X) * settle;
+            p.Y += (mark.asleep[i].points[j].Y - base.Y) * settle;
         }
-        case PathKind::Quad: {
-            const auto control = point(0), end = point(1);
-            path.AddBezier(current, Lerp(current, control, 2.0f / 3), Lerp(end, control, 2.0f / 3), end);
-            current = end;
-            break;
+        if (!mark.braced.empty()) {
+            p.X += (mark.braced[i].points[j].X - base.X) * brace;
+            p.Y += (mark.braced[i].points[j].Y - base.Y) * brace;
         }
-        case PathKind::Cubic: {
-            const auto end = point(2);
-            path.AddBezier(current, point(0), point(1), end);
-            current = end;
-            break;
-        }
-        case PathKind::Close:
-            path.CloseFigure();
-            current = start;
-            break;
-        }
-    }
+        if (mirrored) p.X = -p.X;
+        return transform(mark, mirrored, p);
+    });
     Fill(g, path, mark.color);
 }
 

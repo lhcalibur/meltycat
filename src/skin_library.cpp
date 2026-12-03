@@ -59,30 +59,35 @@ std::filesystem::path ExecutablePath() {
     return executable;
 }
 
-void RegisterSkinAssociation() {
+void RegisterDocumentAssociation(std::wstring_view extension, std::wstring_view fileType, const wchar_t* name) {
     const auto executable = ExecutablePath();
     if (executable.empty()) return;
-    constexpr wchar_t fileType[] = L"meltycat.skin";
-    constexpr wchar_t typeKey[] = L"Software\\Classes\\meltycat.skin";
-    constexpr wchar_t commandKey[] = L"Software\\Classes\\meltycat.skin\\shell\\open\\command";
-    constexpr wchar_t extensionKey[] = L"Software\\Classes\\.meltycat";
-    constexpr wchar_t openWithKey[] = L"Software\\Classes\\.meltycat\\OpenWithProgids";
+    const std::wstring type(fileType);
+    const std::wstring extensionName(extension);
+    const std::wstring typeKey = L"Software\\Classes\\" + type;
+    const std::wstring commandKey = typeKey + L"\\shell\\open\\command";
+    const std::wstring extensionKey = L"Software\\Classes\\" + extensionName;
+    const std::wstring openWithKey = extensionKey + L"\\OpenWithProgids";
     const std::wstring command = L"\"" + executable.native() + L"\" \"%1\"";
-    const auto setText = [](const wchar_t* key, const std::wstring& text) {
-        return RegSetKeyValueW(HKEY_CURRENT_USER, key, nullptr, REG_SZ,
+    const auto setText = [](const std::wstring& key, const std::wstring& text) {
+        return RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), nullptr, REG_SZ,
                               text.c_str(), static_cast<DWORD>((text.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
     };
-    if (!setText(typeKey, L"meltycat skin") || !setText(commandKey, command)) return;
-    RegSetKeyValueW(HKEY_CURRENT_USER, openWithKey, fileType, REG_NONE, nullptr, 0);
+    if (!setText(typeKey, name) || !setText(commandKey, command)) return;
+    RegSetKeyValueW(HKEY_CURRENT_USER, openWithKey.c_str(), type.c_str(), REG_NONE, nullptr, 0);
 
     // Register an initial handler only when the extension has no existing default.
     DWORD existingBytes = 0;
-    const auto existing = RegGetValueW(HKEY_CLASSES_ROOT, L".meltycat", nullptr, RRF_RT_ANY,
+    const auto existing = RegGetValueW(HKEY_CLASSES_ROOT, extensionName.c_str(), nullptr, RRF_RT_ANY,
                                        nullptr, nullptr, &existingBytes);
     if (existing == ERROR_FILE_NOT_FOUND || (existing == ERROR_SUCCESS && existingBytes <= sizeof(wchar_t))) {
-        setText(extensionKey, fileType);
+        setText(extensionKey, type);
     }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+}
+
+void RegisterSkinAssociation() {
+    RegisterDocumentAssociation(skinExtension, L"meltycat.skin", L"meltycat skin");
 }
 
 std::optional<std::string> ReadSkinFile(const std::filesystem::path& path, std::wstring& error) {

@@ -61,8 +61,9 @@ void Animation::AttendGuest(Gdiplus::PointF target, GuestHuntLevel level) {
     guestRequest_ = GuestRequest{GuestMode::Attend, target, level};
 }
 
-void Animation::DozeForGuest(bool peek) {
-    guestRequest_ = GuestRequest{peek ? GuestMode::Peek : GuestMode::Doze};
+void Animation::DozeForGuest(bool peek, std::optional<Gdiplus::PointF> target) {
+    guestRequest_ = GuestRequest{peek ? GuestMode::Peek : GuestMode::Doze, target.value_or(Gdiplus::PointF{}),
+                                 GuestHuntLevel::LevelZero, peek && target.has_value()};
 }
 
 void Animation::ReleaseGuest() {
@@ -403,7 +404,8 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
         if (petSymbolAge >= petSymbolLifetime + (petSymbolCount_ - 1) * petSymbolStagger) petSymbolCount_ = 0;
     }
     // While the tail ripples, the ordinary swing eases down to half its reach.
-    return {gaze_, swing * (1.0f - 0.5f * poseAmount) * tailMotion_, curl * curl * tailMotion_ * alert_, eyelid,
+    const auto eyeAim = peeking && guestRequest_->aimedPeek ? guestRequest_->target : gaze_;
+    return {eyeAim, swing * (1.0f - 0.5f * poseAmount) * tailMotion_, curl * curl * tailMotion_ * alert_, eyelid,
             tailDirection, alert_,
             tailMotion_, dreamAge, visibleDreams, hunt, brace, tailTwitch, chatter_,
             chatterCode.empty() ? -1.0f : chatterAge_, earTwitch, chatterCode, squint, petSymbolAge, petSymbolCount_,

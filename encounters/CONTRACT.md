@@ -755,7 +755,16 @@ To be settled for v0.4 and written back here:
   wakes nothing fires, and one item moved in 20 s after waking fires once. With reduce motion on, Try is greyed and
   a trashed item doesn't play. A lock during the play was not tested by hand, with the maintainers' approval: the
   build cancels on `com.apple.screenIsLocked` as for reduce motion, and neither cancellation has an automated test.
-- **Recycle Bin on Windows** (3.2.1): which call reads the current user's item count without a listing or extra
-  permission, how soon a change is seen, and the same cases as on macOS.
-- **Stage above the cat** (3.6): the Paper Ball starts 150 cat units above the cat's box. Windows checks that its
-  overlay can grow upwards the same way, and what is cut off at the top of the work area.
+- **Recycle Bin on Windows** (3.2.1), measured 2026-12-03 on Windows build 26300, x64. A normal user can call
+  `SHQueryRecycleBinW` on each lettered fixed drive and use `i64NumItems`. No item is listed, and MeltyCat ignores
+  the size field. The four fixed drives on the test machine returned `S_OK`; an invalid root returned
+  `0x80070003`. In 40 calls per drive, median latency was 0.10–4.69 ms and p95 was 0.18–5.12 ms. One call
+  took 681 ms. The build checks counts on a worker at a 300 ms interval while there is an enabled listener.
+  A failed pass emits nothing; a different fixed-drive mask takes a new baseline. Mapped, removable and
+  unlettered volumes are outside this implementation's measured scope.
+- **Stage above the cat** (3.6), Windows. The ball's centre starts at -150 cat units, so its full box extends
+  159 units above the cat's box. The Windows layered surface grows upward to the work area boundary and preserves
+  the cat's original position. The native test renders a 150% case with 25 pixels between the overlay and work
+  area top, checks the scaled landing at (56, 17), and checks a narrow ledge and a negative-coordinate monitor
+  rectangle. Win32 accepts the expanded hidden overlay and returns `HTTRANSPARENT`; interactive display and
+  click-through cases are checked separately.

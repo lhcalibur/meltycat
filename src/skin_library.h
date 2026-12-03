@@ -33,3 +33,4 @@ std::optional<std::string> ReadSkinFile(const std::filesystem::path& path, std::
 bool IsSkinFile(const std::filesystem::path& path);
 std::filesystem::path ExecutablePath();
 void RegisterSkinAssociation();
+void RegisterDocumentAssociation(std::wstring_view extension, std::wstring_view fileType, const wchar_t* name);
