@@ -1,0 +1,74 @@
+{
+ "file": "../accept/jump.meltyencounter",
+ "duration": 3,
+ "samples": [
+  {
+   "t": 0,
+   "asset": null,
+   "cat": null
+  },
+  {
+   "t": 0.25,
+   "asset": null,
+   "cat": null
+  },
+  {
+   "t": 0.5,
+   "asset": {
+    "x": 0.0,
+    "y": 0.0,
+    "opacity": 1.0
+   },
+   "cat": null
+  },
+  {
+   "t": 0.75,
+   "asset": {
+    "x": 50.0,
+    "y": 0.0,
+    "opacity": 0.75
+   },
+   "cat": null
+  },
+  {
+   "t": 1.0,
+   "asset": {
+    "x": -100.0,
+    "y": 50.0,
+    "opacity": 1.0
+   },
+   "cat": null
+  },
+  {
+   "t": 1.5,
+   "asset": {
+    "x": -100.0,
+    "y": 125.0,
+    "opacity": 1.0
+   },
+   "cat": null
+  },
+  {
+   "t": 2.0,
+   "asset": {
+    "x": -100,
+    "y": 150,
+    "opacity": 1
+   },
+   "cat": null
+  },
+  {
+   "t": 2.5,
+   "asset": {
+    "x": -100,
+    "y": 150,
+    "opacity": 1
+   },
+   "cat": null
+  },
+  {
+   "t": 3.0,
+   "ended": true
+  }
+ ]
+}

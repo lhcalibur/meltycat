@@ -1,7 +1,7 @@
-# Crab acceptance scenarios (v0.3)
+# Crab acceptance scenarios (v0.4)
 
 Both builds pass these alongside [`../ACCEPTANCE.md`](../ACCEPTANCE.md), recorded the same way. Numbers continue the
-root's sequence, so earlier references hold. "Fixture" means `crab.scene.json` unchanged unless a scenario says
+root's sequence, so earlier references hold. "Fixture" means `crab.meltyencounter` unchanged unless a scenario says
 otherwise. "Signal-only" means the fixture without `trigger.idle`. Section numbers refer to this folder's
 `CONTRACT.md`.
 

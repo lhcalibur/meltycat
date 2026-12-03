@@ -1,12 +1,12 @@
-# Encounters acceptance scenarios (v0.3)
+# Encounters acceptance scenarios (v0.4)
 
 Both builds pass the same scenarios. Each gate is passed on each platform separately and recorded in that
 platform's PR: what was run, on which machine, and the result. Rhythm must match between platforms; pixels need not.
 
 These are the platform's scenarios. Each Encounter's own are in its folder, numbered in the same sequence; the
 entries below that point there keep their numbers. Shared replay tests supply their own trigger configuration.
-Desktop scenarios that need a guest use a built-in test Scene. For v0.3 use the [Crab Scene](crab/crab.scene.json).
-"Signal-only" means that test Scene without `trigger.idle`. Section numbers refer to `CONTRACT.md`.
+Desktop scenarios that need a guest use the [Crab](crab/crab.meltyencounter). "Signal-only" means the Crab without
+`trigger.idle`. Gates 1–4 were passed for v0.3 and are run again for v0.4 where Gate 5 says so. Section numbers refer to `CONTRACT.md`.
 
 ## Gate 1: core refactor, Encounters off
 
@@ -51,7 +51,7 @@ Desktop scenarios that need a guest use a built-in test Scene. For v0.3 use the 
 18. **An idle visit** → [`crab/ACCEPTANCE.md`](crab/ACCEPTANCE.md#gate-3)
 19. **Hand-overs** → [`crab/ACCEPTANCE.md`](crab/ACCEPTANCE.md#gate-3)
 20. **The first visit** → [`crab/ACCEPTANCE.md`](crab/ACCEPTANCE.md#gate-3)
-21. **Window and pauses.** The status lines of section 6: off, on with nothing heard, an idle visit, a signal visit
+21. **Window and pauses.** The crab's status lines (6.3): off, on with nothing heard, an idle visit, a signal visit
     for each tool, minutes since the last signal. With the switch off and the window open, nothing lists the signal
     directory. Reduce motion: no idle visits. Session lock with the screen still lit, and screen sleep: no rolls,
     and the visit and the cooldown hold still.
@@ -74,3 +74,39 @@ Desktop scenarios that need a guest use a built-in test Scene. For v0.3 use the 
 25. **Release.** v0.3 ships when both platforms pass Gates 1–4, here and in `crab/ACCEPTANCE.md`. If local Codex hooks
     prove unworkable on Windows, Windows still passes scenarios 1–21 with hand-written signals, the failure is
     reported to the maintainer, who decides whether to ship. A simulation is never presented as real support.
+
+## Gate 5: Encounter files and the Paper Ball (v0.4)
+
+26. **Shared files** (3.8). A unit test loads every file in `files/accept/` as an import and checks every file in
+    `files/refuse/` is refused, naming the field `files/refuse.json` gives for it. It loads `crab/` and `paper-ball/`
+    as built-ins, and samples every file in `files/timelines/` at the listed moments.
+27. **Migration** (6.1). Start v0.4 over v0.3 with the switch on: the crab is on and the Paper Ball off. Again with it
+    off: both off. The crab passes Gate 2 scenarios 6–14 and Gate 3 scenarios 18–20 again, read from
+    `crab.meltyencounter`.
+28. **Import** (6.2). Import a file from `files/accept/` each way: "Choose File…", dropping it on the window, "Paste"
+    of its text, and opening the file from Finder (Explorer). Each time it is listed with its picture, name,
+    author and version, it is on, and the message says so. Then import files from `files/refuse/`: a broken one, one
+    with a built-in id, one with `formatVersion` 2. Each is refused with its reason; the list, the switches and the
+    Encounter already imported are unchanged, and it still plays.
+29. **Update** (6.2). Import a changed file with the same id: the window asks first. Cancel: nothing changes.
+    Update: the new version is listed and the switch keeps its state, on and then off. Update while it plays: it is
+    cancelled cleanly (33) first.
+30. **Remove** (6.2). Remove an imported Encounter while it plays: the window asks, it vanishes at once, its file is
+    gone from the imported folder, and importing it again lists it as new and on. Built-ins have no Remove.
+31. **Try** (6.2). Try plays an Encounter that is switched off and has had no event. The button is greyed while the
+    crab is on stage or leaving, while another Encounter plays, under reduce motion, and while the cat is hidden. The
+    cat perches on the Encounters window's top edge and the play happens there. During Try, shaking the mouse takes
+    the cat as in Gate 1 scenario 3.
+32. **One at a time** (5.5). An event while the crab is on stage is dropped and never plays later. A signal that
+    starts while a Scripted Encounter plays brings the crab once it has ended. With the Paper Ball and an imported
+    `trash` Encounter both on, the Paper Ball plays, every time.
+33. **Cancel** (5.4). While a Scripted Encounter plays: lock the session, let the screen sleep, turn on reduce
+    motion, cover the cat with a full-screen window, switch it off. Each time the Asset is gone and the cat released
+    in the same frame, nothing plays on afterwards, and once the cause is gone nothing resumes.
+34. **The play** → [`paper-ball/ACCEPTANCE.md`](paper-ball/ACCEPTANCE.md#gate-5)
+35. **What the Trash fires on** → [`paper-ball/ACCEPTANCE.md`](paper-ball/ACCEPTANCE.md#gate-5)
+36. **The imported folder** (6.1). Put files in it by hand: one that fails the check, one whose id doesn't match its
+    name, and a file of another type. None is listed, none is deleted or changed, and the window works.
+37. **Release.** v0.4 ships when both platforms pass Gate 5, here and in `paper-ball/ACCEPTANCE.md`, and the crab
+    regression of scenario 27, with the Trash and Recycle Bin results written into CONTRACT.md section 8. The last
+    platform PR deletes `crab/crab.scene.json`.

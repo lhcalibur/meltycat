@@ -1,45 +1,58 @@
-# Encounters contract (v0.3)
+# Encounters contract (v0.4)
 
 This folder is the one definition of Encounters that the macOS build (`macos/`) and the Windows build (`src/`) share.
 The two builds share no code, so anything both must agree on lives here. Platform code follows these files.
 Changing them takes a PR that both sides review. A platform PR never edits them on the side.
 
-The files at this level are the platform: what every Encounter shares. Each Encounter keeps its own rules, values and
-scenarios in its folder. Removing an Encounter's folder leaves these rules and the replays whole.
+The files at this level are the platform: what every Encounter shares. Each built-in Encounter keeps its own file,
+rules, values and scenarios in its folder. Removing an Encounter's folder leaves these rules and the replays whole.
 
 | File | What it is |
 | --- | --- |
 | `README.md` | For people using MeltyCat: what Encounters is, turning it on, connecting a tool, privacy |
 | `GUIDE.md` | For the person's AI: installing, testing and removing an adapter, with the adapter inline |
-| `CONTRACT.md` | This file: signals, Scene format and trigger, what a guest may ask of the cat, the stage, the window |
+| `AI-GUIDE.md` | For the person's AI: writing a Scripted Encounter file (3.6) |
+| `CONTRACT.md` | This file: signals, the Encounter file and its trigger, what an Encounter may ask of the cat, the stage, the window |
 | `ACCEPTANCE.md` | Platform scenarios both builds must pass, by gate |
 | `replays/*.json` | Signal sequences with the expected reader result, for unit tests and for replaying by hand |
 | `replays/idle/*.json` | Idle trigger sequences with injected rolls and the expected presence (3.3) |
+| `files/` | Encounter files both builds must accept or refuse, and Scripted timelines to sample (3.8) |
 | `adapters/claude-code/` | The reference Signal Adapter for Claude Code on macOS, its hook entries and its tests |
 | `adapters/codex/` | The reference Signal Adapter for the Codex desktop app on Windows and its hook entries |
-| `crab/` | The Crab Encounter: its Scene, its `CONTRACT.md` (choreography `sneak`, look, text) and its `ACCEPTANCE.md` |
+| `crab/` | The Crab: its Encounter file, its `CONTRACT.md` (pattern `sneak`, look, text) and its `ACCEPTANCE.md` |
+| `paper-ball/` | The Paper Ball: its Encounter file, its `CONTRACT.md` and its `ACCEPTANCE.md` |
 
 Status: Gate 0 passed at `a897b78`. The cat's requests (section 4) and the choreography were reworked after
 play-testing on macOS on 2026-11-29. The idle trigger (3.3) and the window (section 6) were added after play-testing
-on macOS on 2026-12-01, and the crab moved into `crab/`. Values marked *provisional* may still change with
+on macOS on 2026-12-01, and the crab moved into `crab/`. v0.4 replaces the Scene with the Encounter file (section 3),
+adds the `trash` event, Scripted choreography and the Paper Ball, and turns the window into a list of Encounters,
+after a macOS prototype was play-tested on 2026-12-03. Values marked *provisional* may still change with
 measurements; they are listed again under [Open items](#8-open-items).
 
 ## 1. Terms
 
-- **Encounters**: the feature as a whole. The menu item "Encounters…" opens its window (section 6), whose switch is
-  off by default.
-- **Encounter**: one complete play. It is a folder here holding its Scene, its `CONTRACT.md` and its
-  `ACCEPTANCE.md`. It may rely on signal sources (section 2) but owns no adapter. v0.3 ships exactly one, built in:
-  `crab/`.
-- **Scene**: the pure data MeltyCat reads: Trigger + Assets + Choreography + Metadata.
-- **Choreography**: what the guest does and asks of the cat. Each build implements it natively; its Encounter's
-  contract defines it.
+- **Encounters**: the feature as a whole. The menu item "Encounters…" opens its window (section 6).
+- **Encounter**: one complete play, described by one Encounter file. Built-in ones also have a folder here with their
+  `CONTRACT.md` and `ACCEPTANCE.md`. v0.4 ships two, both built in: `crab/` and `paper-ball/`. People may import
+  more (6.2).
+- **Encounter file**: the pure data MeltyCat reads, a JSON file named `*.meltyencounter`: Metadata + Trigger +
+  optional Assets + Choreography (section 3). Nothing in it runs.
+- **Trigger**: when an Encounter happens: an **event** that starts it once, or a **state** (a signal, or the cat
+  asleep) that keeps it present (3.2).
+- **Asset**: something an Encounter draws beside or on the cat, with an id unique in its file. A **guest** is an
+  Asset that visits, such as the crab; it is a way of speaking, not a separate type.
+- **Choreography**: how an Encounter unfolds and what it asks of the cat. Its **style** is one of:
+  - **Scripted** (按部就班, `scripted`): a timeline set in advance (3.6). The only style other people may write in
+    v0.4.
+  - **Wait & Go** (伺机而动, `wait-and-go`): a timeline that waits at set points for something the cat does.
+    Reserved; not in v0.4.
+  - **Back & Forth** (你来我往, `back-and-forth`): native play that keeps answering what the cat does. A
+    **pattern** names which one; v0.4 has `sneak`, the crab's, defined in [`crab/CONTRACT.md`](crab/CONTRACT.md).
 - **Signal Adapter**: a separate program, run by another tool (Claude Code, Codex), that writes signal snapshots.
-  MeltyCat never runs it.
+  MeltyCat never runs it, and importing an Encounter never installs one.
 - **Signal**: an external fact, here "a local work session is in progress". **Signal Protocol**: section 2.
-- **Guest**: the visitor a Scene puts beside the cat. v0.3 has one, the crab.
-- **Cat units**: the coordinate space of the cat's 224 × 190 box, the same units skins use. Each build scales them
-  with the cat.
+- **Cat units**: the coordinate space of the cat's 224 × 190 box, the same units skins use, with x to the right and
+  y downwards from its top-left corner. Each build scales them with the cat.
 
 ## 2. Signals
 
@@ -139,7 +152,7 @@ names or anything else from the session.
   with the right type and range, `source` and `instance` equal the file name, `state` is known, and
   `now ≤ updatedAt + ttlSeconds`. An `updatedAt` more than 60 seconds in the future is invalid.
 - Invalid and expired files are ignored, never deleted, and each one is logged at most once.
-- The reader's only output is the set of valid snapshots. The Scene trigger (3.2) turns it into the guest's
+- The reader's only output is the set of valid snapshots. The state trigger (3.2) turns it into the guest's
   presence; the number of sessions only matters between zero and non-zero.
 - Nothing about signals is persisted. After a restart the reader builds its state from the directory.
 
@@ -168,8 +181,8 @@ Each file in `replays/` is a timed sequence of directory changes with the expect
 }
 ```
 
-- `trigger` is a Scene trigger (3.2), the one the replay runs with; a signal replay needs `signal` and
-  `lingerSeconds`. A replay never reads an Encounter's Scene.
+- `trigger` is a state trigger (3.2), the one the replay runs with; a signal replay needs `signal` and
+  `lingerSeconds`. A replay never reads an Encounter file.
 - `at` is seconds after `start`; the reader's clock reads `start + at`. Steps run in order.
 - `write` creates or atomically replaces a file and sets its modification time to `start + at`. Its body is
   `snapshot` (a JSON value, written compactly) or `text` (written verbatim, for malformed files). `remove`
@@ -214,26 +227,50 @@ Each file in `replays/idle/` drives the idle trigger (3.3) on its own, with its 
   cooldown takes the next entry of `cooldowns`. Running out of either fails the replay.
 - `expect.guest` is the guest's presence (3.2); `expect.roundsLeft`, when given, the idle visit's rounds left.
 
-## 3. Scene format v1
+## 3. The Encounter file, format v1
 
-### 3.1 Fields
+### 3.1 File and metadata
 
-The bundled v0.3 Scene is [`crab/crab.scene.json`](crab/crab.scene.json). Unknown fields are ignored. v0.3 loads
-only the bundled Scene.
+An Encounter file is one UTF-8 JSON object, at most 64 KB, in a file named `<anything>.meltyencounter`. The
+extension only helps people and the system find it: MeltyCat checks the content, never the name. Examples:
+[`paper-ball/paper-ball.meltyencounter`](paper-ball/paper-ball.meltyencounter) (Scripted) and
+[`crab/crab.meltyencounter`](crab/crab.meltyencounter) (Back & Forth).
 
-| Field | Value |
-| --- | --- |
-| `format` | `"meltycat-scene"` |
-| `formatVersion` | `1` |
-| `name` | Display name, at most 40 characters |
-| `version` | Scene version string |
-| `trigger` | When the guest is present (3.2) |
-| `guest.look` | Identifies a guest drawn natively on each platform. Its Encounter's contract describes the look. |
-| `choreography` | What the guest does. `kind` names a choreography the builds implement; its Encounter's contract defines its fields. |
+| Field | Required | Value |
+| --- | --- | --- |
+| `format` | yes | `"meltycat-encounter"` |
+| `formatVersion` | yes | `1`. A whole number above 1 is refused with "needs a newer MeltyCat" (3.7). |
+| `id` | yes | Stable identity: 1–40 of `a-z`, `0-9` and `-`, starting with a letter or digit. Importing a file with an installed id updates it (6.2). |
+| `version` | yes | The Encounter's own version, 1–32 characters, shown to people. Not compared: any different file with the same id is an update. |
+| `name` | yes | Display name, 1–40 characters: a string, or an object of language codes to strings (below) |
+| `description` | no | One or two sentences for the window, 1–400 characters, string or language object |
+| `author` | yes | Display name of whoever made it, 1–64 characters: a person, a handle or a team. Nothing checks it. |
+| `homepage` | no | A string up to 200 characters. Kept, not shown or opened in v0.4. |
+| `license` | no | A string up to 64 characters, such as `"MIT"`. Kept, not shown in v0.4. |
+| `trigger` | yes | When it happens (3.2) |
+| `assets` | no | What it draws (3.4) |
+| `choreography` | yes | How it unfolds (3.5) |
+
+Unknown fields are ignored, so a newer file may carry extras an older build skips. Whether an Encounter is enabled is
+a setting on this computer (section 6), never part of the file.
+
+**Languages.** Language objects use MeltyCat's language codes: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`,
+`ru`, `th`, `vi`, `de`, `id`, `pt`, `tr`, `it`. At most 32 entries; unknown codes are ignored. A build shows the
+entry for the app's language, else `en`, else the first entry by code. A plain string counts as `en`. Files need
+not translate everything; the built-in ones carry all 15.
 
 ### 3.2 Trigger
 
-Example with both trigger types:
+A trigger is either an **event**, which starts the Encounter once, or a **state**, which makes it present while it
+holds. A file has one or the other.
+
+| Trigger | Fields | Who may use it in v0.4 |
+| --- | --- | --- |
+| Event | `{"event": "trash"}` (3.2.1) | Scripted |
+| State | `signal`, `idle`, `lingerSeconds` (below, 3.3) | Back & Forth (the crab) |
+
+A file that pairs a style with a trigger it may not use in this version is refused (3.7). Example of a state trigger
+with both sources:
 
 ```json
 "trigger": {
@@ -243,7 +280,7 @@ Example with both trigger types:
 }
 ```
 
-`signal` and `idle` are each optional; a Scene needs at least one. `lingerSeconds` is required with `signal`.
+`signal` and `idle` are each optional; a state trigger needs at least one. `lingerSeconds` is required with `signal`.
 `chance` is 0–1. `rounds` are whole numbers, at least 1. Pairs are ranges in ascending order, drawn uniformly each time.
 
 A valid snapshot **matches** when its `source` and `state` are listed. The **signal presence** is:
@@ -257,6 +294,26 @@ The guest is `present` while the signal presence is `present` or an idle visit (
 follows the signal presence. Going from `absent` to `present` starts the choreography; going to `absent` ends it
 (5.4). A signal arriving during an idle visit, or an idle visit running out while a signal or its linger holds,
 carries on the same visit.
+
+#### 3.2.1 Event `trash`
+
+Fires when the person moves something into this computer's own Trash (macOS) or Recycle Bin (Windows). MeltyCat
+produces it itself; no adapter is involved and the signal protocol is unchanged.
+
+- **What is read.** Only how many items the user's own Trash holds. Never its listing, names, paths, sizes or
+  contents; nothing is logged or stored. No extra permission is asked for (on macOS, no Full Disk Access and no
+  Automation).
+- **When it fires.** When the count rises above the last count seen. The first count after the watch starts, a
+  count that falls (emptying, putting back) or stays the same only becomes the new baseline. Several items thrown
+  away together, or changes the system reports together, fire once.
+- **Watching.** Only while at least one enabled Encounter uses the event (6.1). Turning the last one off stops the
+  watch; turning one on starts it with a fresh baseline.
+- **Busy.** An event that arrives while it can't play (5.5) is dropped, never queued.
+- **Not seen.** Other volumes' Trash folders, iCloud Drive, files deleted immediately or from a terminal.
+- **macOS.** Watch `~/.Trash` with FSEvents and read the folder's own link count (`lstat`, `st_nlink`), which the
+  system keeps without granting access to the folder's contents. Coalescing latency 0.3 s.
+- **Windows.** The current user's Recycle Bin on local drives, read as an item count with no listing. Which API
+  gives that without extra permission, and how promptly, is to be measured (section 8).
 
 ### 3.3 Idle visits
 
@@ -280,9 +337,111 @@ A guest may also come, with no signal at all, while the cat sleeps by real idle 
 
 Replays in `replays/idle/` drive this with the inputs above and injected roll results (2.6).
 
-## 4. What a guest may ask of the cat
+### 3.4 Assets
 
-This is the only way a Scene acts on the cat. Every request changes only what the cat *shows*; none of them touches
+`assets` is an array; v0.4 allows at most one Asset. An Asset is drawn one of two ways.
+
+**Vector** (any file):
+
+```json
+{ "id": "ball", "width": 18, "height": 18,
+  "shapes": [ { "path": "M3 6 L7 2 L12 3 L16 6 L17 11 L14 16 L9 17 L4 15 L1 11 Z", "fill": "#F4F1E8" } ] }
+```
+
+| Field | Value |
+| --- | --- |
+| `id` | Same rule as the file's `id`; what the choreography refers to |
+| `width`, `height` | The Asset's box in cat units, 1–200 each. Shapes are drawn in this box, origin at its top-left. |
+| `shapes` | 1–16 shapes, painted in order |
+| `shapes[].path` | SVG path data with the skins' grammar ([`../skins/AI-GUIDE.md`](../skins/AI-GUIDE.md)): `M L H V C Q Z`, absolute or relative, at most 8000 characters. Open paths are fine for strokes. |
+| `shapes[].fill` | `"#RRGGBB"` or `"#RRGGBBAA"`, optional |
+| `shapes[].stroke` | Same, optional. Each shape needs a fill, a stroke or both; the fill is painted first. |
+| `shapes[].lineWidth` | 0–20 cat units, default 1. Strokes use round joins and caps. |
+
+**Native look** (built-in files only): `{ "id": "crab", "look": "crab" }`. The look is drawn by each build's own
+renderer, described in its Encounter's contract. v0.4 has one look, `crab`.
+
+### 3.5 Choreography
+
+`choreography.style` picks how the Encounter unfolds (section 1). v0.4 builds run two:
+
+| `style` | Fields | v0.4 |
+| --- | --- | --- |
+| `scripted` | `sequence` (3.6) | Any file |
+| `back-and-forth` | `pattern`, and the fields that pattern defines | Built-in files only; `pattern` `sneak` ([`crab/CONTRACT.md`](crab/CONTRACT.md)), which uses the file's one Asset as its guest |
+| `wait-and-go` | — | Reserved: refused as needing a newer MeltyCat |
+
+There is no `kind` or `type`: `style` and, for Back & Forth, `pattern` say it all.
+
+### 3.6 Scripted
+
+A Scripted choreography is one timeline: keys that move the one Asset, and cues that ask the cat for one of its
+actions (section 4). Time is seconds since the Encounter started.
+
+```json
+"choreography": { "style": "scripted", "sequence": [
+  { "at": 0,    "asset": "ball", "x": 56, "y": -150 },
+  { "at": 0.55, "asset": "ball", "x": 56, "y": 17, "ease": "in" },
+  { "at": 0.55, "cat": "attend", "level": 2 },
+  { "at": 1.35, "cat": "attend", "level": 1 },
+  { "at": 2.8,  "asset": "ball", "x": -140, "y": 63, "opacity": 0 },
+  { "at": 3.2,  "cat": "release" }
+] }
+```
+
+`sequence` holds 1–64 entries in time order (`at` never decreases), each with `at` from 0 to 30 and exactly one of:
+
+| Entry | Fields |
+| --- | --- |
+| Key | `asset`: the Asset's id. `x`, `y`: where its **centre** is, in cat units, −400 to 400 each. `opacity`: 0–1, default 1. `ease`: `linear` (default), `in`, `out` or `inOut`. |
+| Cue | `cat`: `doze`, `peek`, `attend` or `release`. `level`: 0, 1 or 2, required with `attend` only. |
+
+**Playing it.**
+
+- **Keys.** The Asset is not drawn before the first key. Between two keys, position and opacity move from the earlier
+  to the later with the later key's `ease`, where `t` runs 0 → 1 over the gap: `linear` t, `in` t², `out`
+  1 − (1 − t)², `inOut` 2t² below one half and 1 − 2(1 − t)² from there. Keys at the same moment jump to the last
+  of them. After the last key the Asset holds there.
+- **Cues.** Before the first cue nothing is asked. A cue holds until the next one. `peek` and `attend` look at the
+  Asset's centre as it moves; while no Asset is drawn they look at the point (−20, 72), just ahead of the cat.
+  `release` asks nothing.
+- **The end.** The Encounter ends when the time passes the last entry's `at`: the Asset is removed and the cat
+  released (`release()`, 4.1), whatever the last cue was.
+- **Clock.** Active time only, advanced each frame by at most 0.1 s, so a stalled frame never skips a beat.
+- **Stage.** The Asset is drawn in front of the cat, at the cat's scale, and lets clicks through like any guest.
+  Before it starts, the build makes room on the stage for every key: leftwards as for a guest (5.1), and upwards
+  above the cat's box as far as the screen's work area allows; what lies beyond is cut off. Whether a perch fits
+  only depends on the cat being shown (5.5).
+
+### 3.7 Checking a file
+
+A build checks the whole file before using it, and uses nothing of a file that fails. It refuses:
+
+- anything over 64 KB, not a JSON object, or not `"format": "meltycat-encounter"`;
+- a missing required field; a value of the wrong type (a number is a JSON number, never a string or a boolean, and
+  finite); a value out of its range; an unknown Asset id in the sequence; entries out of time order;
+- a feature this version doesn't run, with "needs a newer MeltyCat": `formatVersion` above 1, `style`
+  `wait-and-go`, an event other than `trash`;
+- a feature reserved for built-ins, when imported: a state trigger, `back-and-forth`, a native `look`, an `id`
+  that is a built-in's (`crab`, `paper-ball`);
+- in v0.4, more than one Asset, or a style paired with a trigger it may not use (3.2).
+
+Unlike skins, out-of-range numbers are refused, not clamped: an Encounter plays as written or not at all. The
+message names the first field that failed, by its path, such as `choreography.sequence[3].at`. Wording is each
+build's own.
+
+### 3.8 Shared files
+
+Both builds test against [`files/`](files/):
+
+- `files/accept/*.meltyencounter` must load;
+- `files/refuse/*.meltyencounter` must be refused, each naming the field given for it in `files/refuse.json`;
+- `files/timelines/*.json` name a Scripted file and list moments with what must be shown then: the Asset's centre
+  and opacity (or none) and the cue in force. Positions match within 0.01 cat units.
+
+## 4. What an Encounter may ask of the cat
+
+This is the only way an Encounter acts on the cat. Every request changes only what the cat *shows*; none of them touches
 real-input state. The names are the contract's; each build may name its code as it likes.
 
 ### 4.1 Requests (choreography → cat)
@@ -293,9 +452,10 @@ At most one at a time; a new request replaces the last.
   dozes off again.
 - `peek`: while dozing, open the eyes partway (to 0.6) without lifting the head, moving the body or the tail, and
   without ear twitches or dreams. The eyes open over 0.25 s and close over 0.7 s.
-- `attend(level)`, level 0, 1 or 2: awake, looking at the guest's current position, presenting that hunt level
-  towards it (0 means just watching). The guest's position is updated every frame. A guest's level 2 brace is
-  fully shown 0.19 s after it is asked for; a brace the player builds keeps its own timing.
+- `attend(level)`, level 0, 1 or 2: awake, looking at the target (the guest's current position, or the point a
+  Scripted cue gives, 3.6), presenting that hunt level towards it (0 means just watching). The target is updated
+  every frame. A request's level 2 brace is fully shown 0.19 s after it is asked for; a brace the player builds keeps
+  its own timing.
 - `release()`: no request; the cat lives its own life from real input.
 
 ### 4.2 Who has the cat
@@ -322,7 +482,7 @@ shake gesture or petting does. When petting ends the request applies again at on
   tail settles from its full swing instead of stopping at once.
 - Petting hit-testing, skins and rendering stay as they are. `Pose` stays internal: it is not part of this
   contract.
-- With Encounters disabled, or with no guest, the cat behaves exactly as in v0.2.1.
+- With no Encounter enabled, or none on stage, the cat behaves exactly as in v0.2.1.
 
 ### 4.4 Observable results (cat → choreography)
 
@@ -340,7 +500,8 @@ The choreography reacts to these, never to the global hunt level.
 
 ## 5. The stage
 
-What every guest shares, whatever its choreography.
+What every Encounter shares, whatever its choreography. 5.1–5.4 were written for guests that stay a while (state
+triggers); each says how a Scripted Encounter differs.
 
 ### 5.1 Perch
 
@@ -352,40 +513,112 @@ A perch **fits** when there is room for the closest position the choreography ne
 hidden, for example by a full-screen window, or the window is too narrow), the guest is hidden, nothing is asked of
 the cat, and the choreography pauses. When the perch changes, the guest keeps its distance, clamped to the new room.
 
+A Scripted Encounter has no home position: its perch fits while the cat is shown. Losing it cancels the Encounter
+(5.4).
+
 ### 5.2 Pauses
 
 Screen sleep or session lock: pause. On wake, read the signals first. Timers count only active time, so missed loops
-are never replayed.
+are never replayed. A Scripted Encounter is short and is not resumed: screen sleep or session lock cancels it (5.4).
 
 ### 5.3 Reduce motion
 
 With the system's reduce-motion setting on, the guest is shown still, nothing is asked of the cat, and it leaves at
-once. No idle rolls (3.3).
+once. No idle rolls (3.3). No Scripted Encounter starts, and one under way is cancelled (5.4). The switches in the
+window keep their settings.
 
 ### 5.4 Ending
 
-When the trigger becomes `absent`, or Encounters is disabled: cancel whatever the choreography is doing and
-`release()`; the cat picks up its life from real input. The guest leaves the way its choreography says; when
-Encounters is disabled, or under reduce motion, it vanishes at once. A match while it is leaving brings it back
+When the trigger becomes `absent`, or the Encounter is switched off: cancel whatever the choreography is doing and
+`release()`; the cat picks up its life from real input. The guest leaves the way its choreography says; when the
+Encounter is switched off, or under reduce motion, it vanishes at once. A match while it is leaving brings it back
 (3.2).
+
+A Scripted Encounter ends when its timeline does (3.6). It is **cancelled** at once, the Asset gone and `release()`
+asked in the same frame, when the cat is hidden, the screen sleeps, the session locks, reduce motion turns on, or the
+Encounter is switched off, removed or updated (6.2). Nothing of it carries on afterwards: no late cues, no Asset left
+drawn, no timer left running.
+
+### 5.5 One at a time
+
+One Encounter holds the stage at a time, from its entrance until it has fully left: a guest leaving still holds it.
+The first to start keeps it; nothing pre-empts it.
+
+An Encounter **can start** when the stage is free, the cat is shown, the screen is awake, the session unlocked and
+reduce motion off.
+
+- **Events** (3.2.1) that arrive when one can't start are dropped, never queued or replayed later.
+- **States** wait: a signal or an idle roll that becomes due while the stage is taken is looked at again once it is
+  free (an idle roll only happens while the stage is free, 3.3).
+- **Several enabled Encounters on the same event**: one plays, chosen by a fixed order: built-ins first, then
+  imported ones by `id`. Nothing is random and nothing alternates.
+- **Real input** keeps its priority over every request (4.2), whatever is on stage.
 
 ## 6. Settings and window
 
+### 6.1 Settings
+
+Each Encounter has its own switch. Whether it is on is kept on this computer, never in its file.
+
 | | macOS | Windows |
 | --- | --- | --- |
-| Encounters switch | `UserDefaults` key `encounters`, Bool, default `false` | `meltycat-encounters.txt` next to the exe, `on` / `off`, missing means `off` |
+| Crab | `UserDefaults` key `encounters`, Bool, default `false` | `meltycat-encounters.txt` next to the exe, `on` / `off`, missing means `off` |
+| Every other Encounter | `UserDefaults` key `encounterEnabled`, a dictionary of `id` to Bool; missing means off | `meltycat-encounters-enabled.txt` next to the exe: the `id`s that are on, one per line; missing means none. Written to a `.tmp` beside it, then moved over it. |
+| Imported files | `~/Library/Application Support/meltycat/encounters/<id>.meltyencounter` | `%APPDATA%\meltycat\encounters\<id>.meltyencounter` |
+
+**Migration from v0.3.** The crab keeps v0.3's storage, so v0.3's one Encounters switch becomes the crab's switch as
+it stands, on or off, with nothing to convert. The Paper Ball starts off. Nothing else carried over: v0.3 had no
+imports.
+
+**The library.** A build lists the imported folder at start and after every change it makes. A file is listed only
+if it passes the check (3.7) and its `id` matches its name; anything else there is skipped and left alone. Built-ins
+come from the build itself and can't be removed or replaced.
+
+**File type.** `.meltyencounter` is registered as **meltycat encounter**, a JSON document MeltyCat opens: on macOS
+the exported type `io.github.viztopia.meltycat.encounter` (conforming to `public.json`), on Windows the ProgID
+`meltycat.encounter`, registered as the skins' `.meltycat` is. Opening such a file, by double-clicking it or dropping
+it on the app, opens the Encounters window and imports it (6.2).
+
+### 6.2 Import, update, try and remove
+
+- **Import.** By "Choose File…" (`.meltyencounter` files), by dropping a file on the window's drop zone, by "Paste"
+  (the clipboard's text) or by opening a file (6.1). The file is checked in full (3.7). If it fails, the window shows
+  `refused` and the reason, and nothing changes. If it passes and its `id` is new, it is written atomically to the
+  imported folder and switched **on**, and the window shows `imported`.
+- **Update.** If the `id` is already imported, the window asks `updateConfirm` first. On `update` the new file
+  replaces the old one atomically and the switch keeps its state; on `cancel` nothing changes. An update while the
+  Encounter is on stage cancels it first (5.4).
+- **Built-in ids** (`crab`, `paper-ball`) can't be imported: refused with the reason (3.7).
+- **Try.** Plays the Encounter once, now, as its event would, whether it is on or off and whatever its trigger.
+  It still needs to be able to start (5.5) and gives way to real input as always; while it can't start, the button
+  is greyed out. Scripted Encounters have it, built in or imported. The crab has none.
+- **Remove.** Imported Encounters only. The window asks `removeConfirm`; on `remove` the Encounter is cancelled if on
+  stage, its file is deleted and its switch forgotten, and the window shows `removed`.
+
+### 6.3 The window
 
 **Menu.** "Encounters…" has a section of its own, right after the skins and "Change Skin…", before the language and
 poof settings. It opens the window; it carries no check mark.
 
-**Window.** One row: a still frame of the guest drawn by the build's renderer, standing on a ledge; the
-Encounter's name and a short description, whose text its contract gives; the switch. Below it, the status, then a
-`copyGuide` button. Each build uses its native controls.
+**Window**, from the top:
+
+1. `intro`.
+2. **The list**, one grouped box with a row per Encounter: built-ins first (Crab, Paper Ball), then imported ones by
+   name. Each row has a still picture (the crab drawn by the build's renderer, a vector Asset by its shapes, a
+   neutral symbol for an Encounter without one); the name; `builtIn` or `by(author, version)`; the description;
+   for an event trigger, what sets it off (`trash`); its switch; and its buttons (6.2). The crab's row also has the
+   status below and `copyGuide`.
+3. **The drop zone**, the dashed box the skin window also uses, with `dropHint`, "Choose File…" and "Paste" (the
+   skin window's own strings). It lights up while a file is dragged over the window.
+4. One line for the last import or removal message.
+
+While the window is in front, the cat may perch on its top edge, the one exception to MeltyCat's own windows, so that
+Try plays in place.
 
 **Copy Install Guide.** The button puts `GUIDE.md`, bundled with the build, on the clipboard as plain text,
 unchanged, and reads `copied` for 2 s. It works with the switch on or off.
 
-**Status**, refreshed every reader interval (2 s):
+**Crab status**, refreshed every reader interval (2 s):
 
 | Line | Shows |
 | --- | --- |
@@ -395,14 +628,28 @@ unchanged, and reads `copied` for 2 s. It works with the switch on or off.
 
 Tools show as `Claude Code` (`claude-code`) and `Codex` (`codex`); any other source shows its id. `when` is
 `justNow` under a minute, else whole minutes. The time is this computer's, at the reader pass, kept in memory only.
-With the switch off, nothing reads the signal directory, the window open or not.
+With the crab off, nothing reads the signal directory, the window open or not.
 
-The Encounter's contract gives `on`, `asleep` and `cameWith`. The window substitutes the tool name for `{tool}`
-in `cameWith`. The following strings are shared.
+The crab's contract gives `on`, `asleep` and `cameWith`; an Encounter's name and description come from its file.
+The window substitutes the tool name for `{tool}` in `cameWith`. The following strings are shared.
 
 | Key | English | 简体中文 |
 | --- | --- | --- |
 | `menuTitle` | Encounters… | 际遇… |
+| `intro` | Little things that happen to your cat on the desktop. Each can be switched on or off. | 小猫在桌面上会遇到的小事。每件可以单独开关。 |
+| `builtIn` | Built in | 内置 |
+| `by` | {author} · {version} | {author} · {version} |
+| `trash` | When you move a file to the Trash (Windows: …to the Recycle Bin) | 把文件移到废纸篓时（Windows：…移到回收站时） |
+| `try` | Try | 试一下 |
+| `remove` | Remove | 卸载 |
+| `removeConfirm` | Remove “{name}”? | 卸载「{name}」？ |
+| `removed` | Removed “{name}” | 已卸载「{name}」 |
+| `update` | Update | 更新 |
+| `cancel` | Cancel | 取消 |
+| `updateConfirm` | Update “{name}” to {version}? | 用 {version} 更新「{name}」？ |
+| `imported` | Imported “{name}” | 已导入「{name}」 |
+| `refused` | Couldn't import | 无法导入 |
+| `dropHint` | Drop an encounter file here, or paste its text | 把际遇文件拖到这里，或粘贴它的内容 |
 | `copyGuide` | Copy Install Guide | 复制安装指南 |
 | `copied` | Copied | 已复制 |
 | `off` | Off | 已关闭 |
@@ -411,13 +658,17 @@ in `cameWith`. The following strings are shared.
 | `justNow` | just now | 刚刚 |
 | `minutesAgo` | {n} min ago | {n} 分钟前 |
 
-Both builds carry the same translations for the app's other languages.
+Both builds carry the same translations for the app's other languages. Keys new in v0.4 (`intro` to `dropHint`)
+start in English and Simplified Chinese; the other languages show English until they are translated, on both builds
+at once.
 
-## 7. Out of scope for v0.3
+## 7. Out of scope for v0.4
 
-Paw reach, user Scene import or editing, one-shot events, a general timeline or state-machine language, scripts or
-third-party code in MeltyCat, automatic installers, skeletal animation, extra resident services or listening ports.
-A Scene never changes real-input state.
+Wait & Go; Back & Forth or native looks in imported files; more than one Asset, several tracks, rotation or scale;
+triggers other than `trash`, a signal or idle for anything but the crab (the foreground app, music); Accessories;
+an Encounter directory (Alley) or export button; paw reach; scripts, expressions or third-party code in MeltyCat;
+network access, arbitrary file paths or new permissions for an Encounter; automatic adapter installers; skeletal
+animation; extra resident services or listening ports. An Encounter never changes real-input state.
 
 ## 8. Open items
 
@@ -489,3 +740,15 @@ To be settled by measurement, mostly in Step 1, and written back here:
   narrow windows.
 - **Performance budget**: CPU, memory, wake-ups and entrance latency, old build vs Encounters off vs idle vs guest
   far vs guest moving (ACCEPTANCE.md, Gate 4).
+
+To be settled for v0.4 and written back here:
+
+- **Trash on macOS** (3.2.1): measured with the prototype on macOS 26.4.1 without Full Disk Access: three moves to
+  the Trash each noticed within about 0.3 s, and the folder's link count readable while its listing is refused.
+  Checked in the built app on 2026-12-03: several items at once fire once; emptying the Trash and putting items back
+  are quiet; opening the Trash window in Finder does not fire. Still to check: after sleep, and events the system
+  merges.
+- **Recycle Bin on Windows** (3.2.1): which call reads the current user's item count without a listing or extra
+  permission, how soon a change is seen, and the same cases as on macOS.
+- **Stage above the cat** (3.6): the Paper Ball starts 150 cat units above the cat's box. Windows checks that its
+  overlay can grow upwards the same way, and what is cut off at the top of the work area.

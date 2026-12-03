@@ -1,0 +1,32 @@
+{
+ "format": "meltycat-encounter",
+ "formatVersion": 1,
+ "id": "just-look",
+ "version": "1",
+ "name": {
+  "en": "Just Look",
+  "xx": "ignored code"
+ },
+ "author": "Test",
+ "trigger": {
+  "event": "trash"
+ },
+ "choreography": {
+  "style": "scripted",
+  "sequence": [
+   {
+    "at": 0,
+    "cat": "attend",
+    "level": 0
+   },
+   {
+    "at": 1.5,
+    "cat": "peek"
+   },
+   {
+    "at": 2,
+    "cat": "release"
+   }
+  ]
+ }
+}
