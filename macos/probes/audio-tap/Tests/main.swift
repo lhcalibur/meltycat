@@ -42,6 +42,8 @@ let timebase = (numer: UInt32(125), denom: UInt32(3))
 check(near(HostTicks.milliseconds(24_000_000, timebase: timebase), 1000), "ticks to ms with timebase")
 check(near(HostTicks.milliseconds(-24_000, timebase: timebase), -1), "negative delta")
 
+beatTests()
+
 if failures == 0 {
     print("audio-tap probe tests passed")
 } else {

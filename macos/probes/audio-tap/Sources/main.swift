@@ -1,3 +1,4 @@
+import AppKit
 import CoreAudio
 import Foundation
 
@@ -131,6 +132,7 @@ final class SpotifyTap {
     private var procID: AudioDeviceIOProcID?
     private let queue = DispatchQueue(label: "meltycat.audiotap.io", qos: .userInteractive)
     let meter = Meter()
+    var listener: BeatListener?
 
     func start(processes: [AudioProcess]) -> Bool {
         let description = CATapDescription(stereoMixdownOfProcesses: processes.map(\.id))
@@ -168,8 +170,11 @@ final class SpotifyTap {
 
         let bytesPerFrame = format.mBytesPerFrame
         let meter = self.meter
+        let listener = self.listener
+        listener?.configure(rate: format.mSampleRate, channels: Int(format.mChannelsPerFrame))
         status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, queue) { now, input, inputTime, _, _ in
             meter.record(now: now, input: input, inputTime: inputTime, bytesPerFrame: bytesPerFrame)
+            listener?.hear(input: input, inputTime: inputTime)
         }
         log("AudioDeviceCreateIOProcIDWithBlock -> \(status)")
         guard status == noErr else { return false }
@@ -202,6 +207,7 @@ final class SpotifyTap {
 let arguments = CommandLine.arguments.dropFirst()
 let mode = arguments.first ?? "capture"
 let seconds = arguments.dropFirst().first.flatMap(Int.init) ?? 30
+let offsetMs = arguments.dropFirst(2).first.flatMap(Double.init) ?? 0
 
 func spotifySummary() -> String {
     let found = spotifyProcesses()
@@ -214,12 +220,20 @@ var keepAlive: [AnyObject] = []
 
 @available(macOS 14.2, *)
 func runCapture() -> Never {
+    let beat = mode == "beat" || mode == "beat-headless"
+    let usage = CPUUsage()
     let targets = spotifyProcesses()
     guard !targets.isEmpty else {
         log("Spotify has no audio process object yet (start it and play once); nothing to tap")
         exit(3)
     }
     let tap = SpotifyTap()
+    let indicator = mode == "beat" ? BeatIndicator() : nil
+    if beat {
+        let latency = outputLatencySeconds()
+        log(String(format: "output device latency %.1f ms, extra offset %.0f ms", latency * 1000, offsetMs))
+        tap.listener = BeatListener(delay: latency + offsetMs / 1000, indicator: indicator)
+    }
     var finished = false
     func finish(_ reason: String) {
         guard !finished else { return }
@@ -227,6 +241,8 @@ func runCapture() -> Never {
         log("stopping: \(reason)")
         log("final second: \(tap.meter.drain())")
         tap.stop()
+        if let listener = tap.listener { log(listener.summary()) }
+        log(String(format: "cpu %.2f%% of one core over %.0f s (\(mode))", usage.percent(), usage.seconds()))
         exit(0)
     }
     for sig in [SIGINT, SIGTERM] {
@@ -248,10 +264,15 @@ func runCapture() -> Never {
         elapsed += 1
         let playing = spotifyProcesses().map { $0.runningOutput ? "on" : "off" }.joined(separator: ",")
         log("t=\(elapsed)s spotify output [\(playing)] \(tap.meter.drain())")
+        if let listener = tap.listener { log("    \(listener.status())") }
         if elapsed >= seconds { finish("duration \(seconds)s reached") }
     }
     timer.resume()
     keepAlive.append(timer)
+    if let indicator {
+        indicator.show()
+        NSApplication.shared.run()
+    }
     dispatchMain()
 }
 

@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# Checks the probe's pure helpers (process match, level stats, sample clock).
+# Checks the probe's pure helpers (process match, level stats, sample clock) and the beat pipeline on synthetic audio.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+MIN_MACOS="11.0"
+source "$ROOT/btt.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-swiftc -swift-version 5 "$ROOT/Sources/TapStats.swift" "$ROOT"/Tests/*.swift -o "$TMP/tests"
+arch="$(uname -m)"
+objects=()
+while IFS= read -r o; do objects+=("$o"); done < <(compile_btt "$arch" "$TMP")
+swiftc -O -swift-version 5 -import-objc-header "$ROOT/Sources/BTTBridge.h" \
+    "$ROOT/Sources/TapStats.swift" "$ROOT/Sources/Beat.swift" "$ROOT"/Tests/*.swift "${objects[@]}" -o "$TMP/tests"
 "$TMP/tests"
