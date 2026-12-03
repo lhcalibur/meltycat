@@ -27,6 +27,17 @@ enum Settings {
         set { UserDefaults.standard.set(newValue, forKey: "encounters") }
     }
 
+    // Imported encounters by id. Kept here, never in the encounter file.
+    static func encounterEnabled(_ id: String) -> Bool {
+        UserDefaults.standard.dictionary(forKey: "encounterEnabled")?[id] as? Bool ?? false
+    }
+
+    static func setEncounterEnabled(_ id: String, _ enabled: Bool?) {
+        var all = UserDefaults.standard.dictionary(forKey: "encounterEnabled") ?? [:]
+        all[id] = enabled
+        UserDefaults.standard.set(all, forKey: "encounterEnabled")
+    }
+
     // Follows the system until a language is picked from the menu.
     static var language: Language {
         get { UserDefaults.standard.string(forKey: "language").flatMap(Language.init(setting:)) ?? Language.system() }

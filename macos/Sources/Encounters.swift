@@ -3,13 +3,9 @@ import Foundation
 
 // Encounters, as defined once for both platforms in encounters/CONTRACT.md.
 
-struct SceneError: Error, CustomStringConvertible {
-    let description: String
-    init(_ description: String) { self.description = description }
-}
-
-// The pure data MeltyCat reads (section 3). v0.3 only loads the built-in Crab Scene.
-struct Scene {
+// The crab's Encounter file: a state trigger and Back & Forth with pattern sneak, for built-in files only
+// (section 3.5 and crab/CONTRACT.md).
+struct SneakSpec {
     struct Trigger {
         var sources: Set<String>
         var states: Set<String>
@@ -31,7 +27,7 @@ struct Scene {
                   let chance = number(rule["chance"]), (0...1).contains(chance),
                   let rounds, rounds.count == 2, 1 <= rounds[0], rounds[0] <= rounds[1],
                   let cooldown, cooldown.count == 2, 0 <= cooldown[0], cooldown[0] <= cooldown[1] else {
-                throw SceneError("trigger.idle")
+                throw EncounterError("trigger.idle", "asleepSeconds, chance, rounds and cooldownSeconds")
             }
             return Idle(asleepSeconds: asleep, chance: chance, rounds: rounds[0]...rounds[1],
                         cooldownSeconds: cooldown[0]...cooldown[1])
@@ -60,44 +56,45 @@ struct Scene {
         var dashSeconds: ClosedRange<Double> = 0.4...0.8
     }
 
-    var name: String
-    var version: String
+    var metadata: EncounterMetadata
     var look: String
     var trigger: Trigger
     var choreography: Choreography
 
-    static func parse(_ data: Data) throws -> Scene {
-        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-            throw SceneError("not a JSON object")
-        }
-        guard root["format"] as? String == "meltycat-scene", number(root["formatVersion"]) == 1 else {
-            throw SceneError("not a meltycat-scene, format version 1")
-        }
+    static func parse(_ data: Data) throws -> SneakSpec {
+        let root = try EncounterMetadata.root(data)
+        let metadata = try EncounterMetadata.parse(root, builtIn: true)
         let trigger = root["trigger"] as? [String: Any], signal = trigger?["signal"] as? [String: Any]
         let moves = root["choreography"] as? [String: Any] ?? [:]
-        guard moves["kind"] as? String == "sneak" else { throw SceneError("unknown choreography") }
+        guard moves["style"] as? String == "back-and-forth", moves["pattern"] as? String == "sneak" else {
+            throw EncounterError("choreography", "back-and-forth with pattern sneak")
+        }
         func value(_ key: String, least: Double = 0) throws -> Double {
-            guard let value = number(moves[key]), value >= least else { throw SceneError("choreography.\(key)") }
+            guard let value = number(moves[key]), value >= least else {
+                throw EncounterError("choreography.\(key)", "a number of at least \(least)")
+            }
             return value
         }
+        guard let assets = root["assets"] as? [Any], assets.count == 1,
+              let look = (assets[0] as? [String: Any])?["look"] as? String, look == "crab" else {
+            throw EncounterError("assets", "one native look, crab")
+        }
         let wait = (moves["waitSeconds"] as? [Any])?.compactMap(number)
-        guard let name = root["name"] as? String, let version = root["version"] as? String,
-              let look = (root["guest"] as? [String: Any])?["look"] as? String,
-              let wait, wait.count == 2, wait[0] <= wait[1] else {
-            throw SceneError("missing or invalid field")
+        guard let wait, wait.count == 2, wait[0] <= wait[1] else {
+            throw EncounterError("choreography.waitSeconds", "a range")
         }
         var sources: [String] = [], states: [String] = [], linger = 0.0
         if let signal {
             guard let list = signal["sources"] as? [String], let wanted = signal["states"] as? [String],
                   let seconds = number(trigger?["lingerSeconds"]), seconds >= 0 else {
-                throw SceneError("trigger.signal")
+                throw EncounterError("trigger.signal", "sources, states and lingerSeconds")
             }
             sources = list
             states = wanted
             linger = seconds
         }
         let idle = try (trigger?["idle"] as? [String: Any]).map(Idle.parse)
-        guard signal != nil || idle != nil else { throw SceneError("trigger needs signal or idle") }
+        guard signal != nil || idle != nil else { throw EncounterError("trigger", "needs signal or idle") }
         // The guest may come into the empty left part of the cat's box, up to a footprint deep.
         let far = try value("farDistance"), near = try value("nearDistance", least: -Double(CrabRenderer.footprint.width))
         var choreography = Choreography(
@@ -107,7 +104,7 @@ struct Scene {
             settleSeconds: try value("settleSeconds"), resumeSeconds: try value("resumeSeconds"))
         func range(_ key: String) throws -> ClosedRange<Double> {
             guard let pair = (moves[key] as? [Any])?.compactMap(number), pair.count == 2, 0 < pair[0],
-                  pair[0] <= pair[1] else { throw SceneError("choreography.\(key)") }
+                  pair[0] <= pair[1] else { throw EncounterError("choreography.\(key)", "a range") }
             return pair[0]...pair[1]
         }
         choreography.stepSeconds = try range("stepSeconds")
@@ -120,9 +117,9 @@ struct Scene {
         choreography.dashSeconds = try range("dashSeconds")
         guard near < far, choreography.approachSpeed > 0,
               choreography.retreatSpeed > 0 else {
-            throw SceneError("choreography distances or speeds")
+            throw EncounterError("choreography", "distances or speeds")
         }
-        return Scene(name: name, version: version, look: look,
+        return SneakSpec(metadata: metadata, look: look,
                      trigger: Trigger(sources: Set(sources), states: Set(states), lingerSeconds: linger, idle: idle),
                      choreography: choreography)
     }
@@ -258,13 +255,13 @@ struct SignalLog {
 struct EncounterTrigger {
     enum Presence: String { case absent, present, lingering }
 
-    let trigger: Scene.Trigger
+    let trigger: SneakSpec.Trigger
     private(set) var presence = Presence.absent
     // The tool whose signal brought the guest, kept while it lingers.
     private(set) var source: String?
     private var lingerFrom: TimeInterval?
 
-    init(_ trigger: Scene.Trigger) { self.trigger = trigger }
+    init(_ trigger: SneakSpec.Trigger) { self.trigger = trigger }
 
     func matches(_ signal: Signal) -> Bool { trigger.sources.contains(signal.source) && trigger.states.contains(signal.state) }
 
@@ -296,7 +293,7 @@ struct HeardSignals {
     let trigger: EncounterTrigger
     private(set) var last: Last?
 
-    init(_ trigger: Scene.Trigger) { self.trigger = EncounterTrigger(trigger) }
+    init(_ trigger: SneakSpec.Trigger) { self.trigger = EncounterTrigger(trigger) }
 
     mutating func note(_ signals: [Signal], at now: TimeInterval) {
         guard let signal = signals.first(where: trigger.matches) ?? signals.first else { return }
@@ -325,7 +322,7 @@ struct RandomDice: IdleDice {
 // rounds. Any guest's exit starts a cooldown, so one never bounces straight back. It reads the cat's real sleep and
 // never moves it.
 struct IdleTrigger {
-    var rule: Scene.Idle
+    var rule: SneakSpec.Idle
     private(set) var dice: any IdleDice
     // Switching Encounters on makes the first roll a sure hit; it waits until a roll can happen.
     private var certain: Bool
@@ -334,7 +331,7 @@ struct IdleTrigger {
     private var rolled = false
     private var cooldownLeft: Double = 0
 
-    init(_ rule: Scene.Idle, firstVisitCertain: Bool, dice: any IdleDice = RandomDice()) {
+    init(_ rule: SneakSpec.Idle, firstVisitCertain: Bool, dice: any IdleDice = RandomDice()) {
         self.rule = rule
         certain = firstVisitCertain
         self.dice = dice
@@ -408,7 +405,7 @@ struct GuestChoreography {
     static let breathHold = 4.0
     static let popSeconds = 0.16
 
-    let choreography: Scene.Choreography
+    let choreography: SneakSpec.Choreography
     private var random: AnyGenerator
     private(set) var phase = Phase.hidden
     // Rounds finished: home, watched, and back to waiting.
@@ -435,7 +432,7 @@ struct GuestChoreography {
     private(set) var bubbleAge: Double = 0
     private(set) var bubblePop: Double = 0
 
-    init(_ choreography: Scene.Choreography, random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
+    init(_ choreography: SneakSpec.Choreography, random: any RandomNumberGenerator = SystemRandomNumberGenerator()) {
         self.choreography = choreography
         self.random = AnyGenerator(base: random)
     }
@@ -616,7 +613,7 @@ struct GuestChoreography {
     }
 }
 
-// One Scene driven from the signal directory, owned by the app while Encounters is enabled.
+// The crab driven from the signal directory, owned by the app while Encounters is enabled.
 struct EncounterRuntime {
     struct Guest: Equatable {
         var distance: CGFloat
@@ -666,7 +663,7 @@ struct EncounterRuntime {
         return [first, text.heard(tool(heard.source), minutes: Int(max(0, now - heard.at) / 60))]
     }
 
-    let scene: Scene
+    let scene: SneakSpec
     private(set) var visit = Visit.none
     private var heard: HeardSignals
     var lastHeard: HeardSignals.Last? { heard.last }
@@ -681,7 +678,7 @@ struct EncounterRuntime {
     private var walk: CGFloat = 0
     private var blink = CrabBlink()
 
-    init(scene: Scene, firstVisitCertain: Bool) {
+    init(scene: SneakSpec, firstVisitCertain: Bool) {
         self.scene = scene
         trigger = EncounterTrigger(scene.trigger)
         heard = HeardSignals(scene.trigger)
@@ -690,10 +687,13 @@ struct EncounterRuntime {
     }
 
     static func load(firstVisitCertain: Bool) -> EncounterRuntime? {
-        guard let url = Bundle.main.resourceURL?.appendingPathComponent("encounters/crab.scene.json"),
-              let data = try? Data(contentsOf: url), let scene = try? Scene.parse(data) else { return nil }
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("encounters/crab.meltyencounter"),
+              let data = try? Data(contentsOf: url), let scene = try? SneakSpec.parse(data) else { return nil }
         return EncounterRuntime(scene: scene, firstVisitCertain: firstVisitCertain)
     }
+
+    // No guest is out, so the stage is free for another encounter.
+    var stageFree: Bool { loop.phase == .hidden }
 
     // After the screens wake, read the signals before anything else moves.
     mutating func pollSoon() { nextPoll = -.infinity }

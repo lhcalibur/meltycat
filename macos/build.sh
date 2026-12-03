@@ -33,9 +33,10 @@ cp "$ROOT/Info.plist" "$CONTENTS/Info.plist"
 mkdir -p "$RES_DIR/skins"
 cp "$ROOT/../skins/"*.meltycat "$RES_DIR/skins/"
 cp "$ROOT/../skins/AI-GUIDE.md" "$RES_DIR/AI-GUIDE.md"
-# The built-in Crab Scene is the shared fixture in the repository's encounters folder.
+# The built-in Encounter files are the shared ones in the repository's encounters folder.
 mkdir -p "$RES_DIR/encounters"
-cp "$ROOT/../encounters/crab/crab.scene.json" "$RES_DIR/encounters/"
+cp "$ROOT/../encounters/crab/crab.meltyencounter" "$RES_DIR/encounters/"
+cp "$ROOT/../encounters/paper-ball/paper-ball.meltyencounter" "$RES_DIR/encounters/"
 cp "$ROOT/../encounters/GUIDE.md" "$RES_DIR/encounters/"
 
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then

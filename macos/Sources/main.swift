@@ -7,6 +7,7 @@ struct DisplayedFrame {
     var skin: String
     var resting: Bool
     var guest: EncounterRuntime.Guest?
+    var scripted: ScriptedShow?
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -33,11 +34,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var appearanceObservation: NSKeyValueObservation?
     var skin = Settings.skin
     var encounters: EncounterRuntime?
+    // At most one imported encounter plays at a time, and never beside the crab.
+    var scripted: ScriptedPlayer?
+    var scriptedClock: TimeInterval?
+    var encountersOpened = false
+    var couldPlay = false
+    var trashWatcher: TrashWatcher?
     var spec = BuiltinSkins.spec(.black)
     lazy var encountersWindow: EncountersWindowController = {
         let controller = EncountersWindowController()
         controller.onToggle = { [weak self] in self?.toggleEncounters() }
         controller.state = { [weak self] in (Settings.encounters, self?.encounters) }
+        controller.canPlay = { [weak self] in self?.canPlay() ?? false }
+        controller.onTry = { [weak self] spec in self?.play(spec) }
+        controller.onWorksChanged = { [weak self] in self?.updateTrashWatch() }
+        controller.onCancel = { [weak self] id in
+            if self?.scripted?.spec.id == id { self?.endScripted() }
+        }
         return controller
     }()
 
@@ -56,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         loadSkin()
         if Settings.encounters { encounters = EncounterRuntime.load(firstVisitCertain: false) }
+        updateTrashWatch()
         rebuildMenu()
         // The menu bar turns dark or light with the wallpaper and system appearance.
         appearanceObservation = statusItem?.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
@@ -84,18 +98,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         schedule(1.0 / 60)
     }
 
-    @objc func locked() { sessionLocked = true }
+    @objc func locked() {
+        sessionLocked = true
+        endScripted()
+    }
 
     @objc func unlocked() {
         sessionLocked = false
         encounters?.pollSoon()
     }
 
-    // Double-clicked or dragged-onto-the-app .meltycat files.
+    // Double-clicked or dragged-onto-the-app files: Encounter files by their content, anything else as a skin.
     func application(_ application: NSApplication, open urls: [URL]) {
-        openSkinWindow()
         for url in urls {
-            if let data = try? Data(contentsOf: url) { skinWindow.importData(data) }
+            guard let data = try? Data(contentsOf: url) else { continue }
+            let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            if root?["format"] as? String == "meltycat-encounter" {
+                openEncountersWindow()
+                encountersWindow.importData(data)
+            } else {
+                openSkinWindow()
+                skinWindow.importData(data)
+            }
         }
     }
 
@@ -142,6 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func pause() {
         screensAsleep = true
+        endScripted()
         stopFrames()
         poofs.forEach { $0.orderOut(nil) }
         poofs = []
@@ -305,6 +330,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func openEncountersWindow() {
+        encountersOpened = true
         encountersWindow.show()
     }
 
@@ -314,6 +340,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if encounters == nil { animation.releaseGuest() }
         rebuildMenu()
         if !screensAsleep { frame() }
+    }
+
+    func enabledWorks() -> [EncounterSpec] {
+        // Built-ins first, then imported ones by id: the first that listens for an event plays it (CONTRACT.md 5.5).
+        (BuiltInEncounters.scripted + (EncounterLibrary.standard?.list() ?? [])).filter { Settings.encounterEnabled($0.id) }
+    }
+
+    // The Trash is watched only while an enabled encounter listens for it.
+    func updateTrashWatch() {
+        let wanted = enabledWorks().contains { $0.trigger == .trash }
+        if wanted && trashWatcher == nil {
+            trashWatcher = TrashWatcher { [weak self] in
+                guard let self, let spec = enabledWorks().first(where: { $0.trigger == .trash }) else { return }
+                play(spec)
+            }
+        } else if !wanted {
+            trashWatcher = nil
+        }
+    }
+
+    // A one-off event that finds the stage taken, or the cat away, is dropped rather than queued.
+    func canPlay() -> Bool {
+        scripted == nil && (encounters?.stageFree ?? true) && displayed != nil && !sessionLocked && !screensAsleep
+            && !reduceMotion
+    }
+
+    // Keeps the window's Try buttons in step with the stage.
+    func noteCanPlay() {
+        let now = canPlay()
+        guard encountersOpened, now != couldPlay else { return }
+        couldPlay = now
+        encountersWindow.refreshTry()
+    }
+
+    func play(_ spec: EncounterSpec) {
+        guard canPlay() else { return }
+        scripted = ScriptedPlayer(spec)
+        scriptedClock = nil
+        schedule(1.0 / 60)
+    }
+
+    func endScripted() {
+        guard scripted != nil else { return }
+        scripted = nil
+        scriptedClock = nil
+        animation.releaseGuest()
+    }
+
+    // Locked, hidden, perchless or reduced motion cancels the encounter; nothing is left behind.
+    func advanceScripted(now: TimeInterval, perched: Bool) -> ScriptedShow? {
+        guard var player = scripted else { return nil }
+        guard perched && !sessionLocked && !reduceMotion else {
+            endScripted()
+            return nil
+        }
+        let dt = min(max(now - (scriptedClock ?? now), 0), 0.1)
+        scriptedClock = now
+        let step = player.advance(dt: dt)
+        guard !player.finished else {
+            endScripted()
+            return nil
+        }
+        scripted = player
+        // Without an asset the cat looks a little ahead of itself.
+        let target = step.asset?.center ?? CGPoint(x: -20, y: CGFloat(CatGeometry.cornerY))
+        switch step.ask {
+        case .doze?: animation.dozeForGuest(peekingAt: nil)
+        case .peek?: animation.dozeForGuest(peekingAt: target)
+        case .attend(let level)?: animation.attendGuest(at: target, level: level)
+        case nil: animation.releaseGuest()
+        }
+        return ScriptedShow(id: player.spec.id, shown: step.asset, extent: player.extent, rise: player.rise)
     }
 
     // Room for the guest on the perch's window, in cat units, never past the window's or the screen's left edge.
@@ -335,9 +433,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Frames draw from the latest answer instead of waiting for the window server, so the perch can trail a
     // moving window by one frame but the cat never stalls.
     func lookUpFrontWindow() {
-        guard let app = NSWorkspace.shared.frontmostApplication,
-              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
-            frontWindow = nil
+        let me = ProcessInfo.processInfo.processIdentifier
+        guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != me else {
+            // Of MeltyCat's own windows the cat sits only on the Encounters window, so Try plays right there.
+            let own = encountersOpened ? encountersWindow.perchWindow : nil
+            frontWindow = own.map {
+                FrontWindow(pid: me, id: CGWindowID($0.windowNumber),
+                            frame: flipToTopLeft($0.frame, primaryHeight: primaryScreenHeight))
+            }
             return
         }
         if lookingUp { return }
@@ -378,6 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Display-linked frames are timed for when they reach the screen, so motion advances evenly.
     func frame(at time: TimeInterval = CACurrentMediaTime()) {
+        noteCanPlay()
         lookUpFrontWindow()
         let observed = frontWindow.flatMap(findPerch(on:))
         let now = max(time, lastFrameTime)
@@ -420,7 +524,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         animation.observe(now: now, cursor: cursor, inputTime: now - idle, scale: perch?.placement.scale ?? 1,
                           overCat: overCat)
         var guest: EncounterRuntime.Guest?
-        if encounters != nil {
+        let show = advanceScripted(now: now, perched: perch != nil)
+        if scripted == nil && encounters != nil {
             let step = encounters!.advance(now: now, wallClock: Date().timeIntervalSince1970,
                                            asleep: animation.asleep, locked: sessionLocked,
                                            catLooking: animation.catLooking,
@@ -457,21 +562,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             overlay.alphaValue = landed ? 1 : appearCloud ? poofCatAlpha(appearing: true, progress: progress) : progress
         }
         let encounterMoved = guestChanged(guest, shown: displayed?.guest) || eyesChanged(pose, shown: displayed?.pose)
+            || show != displayed?.scripted
         let effects = !poofs.isEmpty || appearStart != nil || encounterMoved
         schedule(effects ? 1.0 / 60 : frameInterval(perched: true, pose: pose, secondsSinceInput: idle))
         let skinID = skin.setting
         if resting && samePlacement && displayed?.resting == true && displayed?.skin == skinID && !arriving
             && !encounterMoved { return }
 
-        let extent = (guest?.extent ?? 0) * placement.scale
+        let extent = (guest?.extent ?? show?.extent ?? 0) * placement.scale
         let catFrame = CGRect(origin: placement.origin, size: placement.size)
-        let frame = flipToTopLeft(CGRect(x: catFrame.minX - extent, y: catFrame.minY, width: catFrame.width + extent,
-                                         height: catFrame.height), primaryHeight: height)
+        // Above the headroom, never past the top of the screen's usable area.
+        let screenTop = NSScreen.screens.first { $0.frame.minX <= catFrame.minX && catFrame.minX < $0.frame.maxX }
+            .map { flipToTopLeft($0.visibleFrame, primaryHeight: height).minY } ?? catFrame.minY
+        let lift = min(max(0, (show?.rise ?? 0) * placement.scale - placement.topPadding),
+                       max(0, catFrame.minY - screenTop))
+        let frame = flipToTopLeft(CGRect(x: catFrame.minX - extent, y: catFrame.minY - lift,
+                                         width: catFrame.width + extent, height: catFrame.height + lift),
+                                  primaryHeight: height)
         if overlay.frame != frame { overlay.setFrame(frame, display: false) }
         overlay.catView.pose = pose
         overlay.catView.spec = spec
         overlay.catView.placement = placement
         overlay.catView.guest = guest
+        overlay.catView.scripted = show.map { ($0, scripted?.spec.asset) }
+        overlay.catView.lift = lift
         overlay.catView.needsDisplay = true
         if newPerch { overlay.orderFrontRegardless() }
         // Ordered after the overlay so the cloud is in front of the cat it hides.
@@ -479,7 +593,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             puffIn(around: flipToTopLeft(catFrame, primaryHeight: height), placement: placement, now: now)
         }
         displayed = DisplayedFrame(windowID: perch.windowID, placement: placement, pose: pose, skin: skinID,
-                                   resting: resting, guest: guest)
+                                   resting: resting, guest: guest, scripted: show)
     }
 }
 

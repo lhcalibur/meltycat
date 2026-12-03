@@ -5,6 +5,9 @@ final class CatView: NSView {
     var spec: SkinSpec?
     var placement: Placement?
     var guest: EncounterRuntime.Guest?
+    var scripted: (show: ScriptedShow, asset: EncounterSpec.Asset?)?
+    // Points the overlay reaches above the cat's headroom, for something falling from higher up.
+    var lift: CGFloat = 0
 
     override var isFlipped: Bool { true }
 
@@ -12,11 +15,15 @@ final class CatView: NSView {
         guard let placement, let spec, let g = NSGraphicsContext.current?.cgContext else { return }
         g.clear(bounds)
         // A guest widens the overlay to the left; the cat keeps its place at the right.
-        g.translateBy(x: (guest?.extent ?? 0) * placement.scale, y: placement.topPadding)
+        g.translateBy(x: (guest?.extent ?? scripted?.show.extent ?? 0) * placement.scale, y: placement.topPadding + lift)
         g.scaleBy(x: placement.scale, y: placement.scale)
         if let guest { CrabRenderer.draw(in: g, distance: guest.distance, walk: guest.walk, blink: guest.blink,
                                               alpha: guest.alpha, bubbleAge: guest.bubbleAge, bubblePop: guest.bubblePop) }
         CatRenderer.draw(in: g, pose: pose, spec: spec, headroom: placement.topPadding / placement.scale)
+        // In front of the cat: things land on it.
+        if let scripted, let asset = scripted.asset, let shown = scripted.show.shown {
+            ScriptedRenderer.draw(asset, shown, in: g)
+        }
     }
 }
 
