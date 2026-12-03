@@ -1,0 +1,78 @@
+{
+ "format": "meltycat-encounter",
+ "formatVersion": 1,
+ "id": "my-ball",
+ "version": "1.0",
+ "name": "My Ball",
+ "description": "A test copy of the Paper Ball.",
+ "author": "Test",
+ "trigger": {
+  "event": "trash"
+ },
+ "assets": [
+  {
+   "id": "ball",
+   "look": "crab"
+  }
+ ],
+ "choreography": {
+  "style": "scripted",
+  "sequence": [
+   {
+    "at": 0.0,
+    "asset": "ball",
+    "x": 56,
+    "y": -150
+   },
+   {
+    "at": 0.55,
+    "asset": "ball",
+    "x": 56,
+    "y": 17,
+    "ease": "in"
+   },
+   {
+    "at": 0.55,
+    "cat": "attend",
+    "level": 2
+   },
+   {
+    "at": 0.85,
+    "asset": "ball",
+    "x": 28,
+    "y": -12,
+    "ease": "out"
+   },
+   {
+    "at": 1.25,
+    "asset": "ball",
+    "x": -14,
+    "y": 63,
+    "ease": "in"
+   },
+   {
+    "at": 1.35,
+    "cat": "attend",
+    "level": 1
+   },
+   {
+    "at": 2.4,
+    "asset": "ball",
+    "x": -110,
+    "y": 63,
+    "ease": "out"
+   },
+   {
+    "at": 2.8,
+    "asset": "ball",
+    "x": -140,
+    "y": 63,
+    "opacity": 0
+   },
+   {
+    "at": 3.2,
+    "cat": "release"
+   }
+  ]
+ }
+}

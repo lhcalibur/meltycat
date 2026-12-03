@@ -1,6 +1,6 @@
-# Crab (v0.3)
+# Crab (v0.4)
 
-The Encounter built into v0.3: while the cat dozes, a crab creeps closer only while the cat's eyes are shut, freezes
+The Encounter built in since v0.3: while the cat dozes, a crab creeps closer only while the cat's eyes are shut, freezes
 when it peeks, and bolts home once it is spotted beside the cat.
 
 Platform rules are in [`../CONTRACT.md`](../CONTRACT.md), cited here as *root* with their section number. Changing
@@ -8,18 +8,20 @@ this folder takes a PR that both sides review, as for the root.
 
 | File | What it is |
 | --- | --- |
-| `crab.scene.json` | The Crab Scene both builds load |
-| `CONTRACT.md` | This file: the trigger it uses, choreography `sneak`, the look, the window text |
+| `crab.meltyencounter` | The Crab's Encounter file both builds load |
+| `crab.scene.json` | v0.3's Scene with the same values, kept until both builds read `crab.meltyencounter`; the last platform PR of v0.4 deletes it |
+| `CONTRACT.md` | This file: the trigger it uses, pattern `sneak`, the look, the window text |
 | `ACCEPTANCE.md` | The crab's scenarios both builds must pass, numbered in the root's sequence |
 | `moon.png`, `moon-breath.png`, `moon-pop.png` | Native references for the standing crab, its held breath and the burst (3) |
 
-## 1. Scene
+## 1. Encounter file
 
-`crab.scene.json` holds every value; this file says what they mean. The crab comes on a `claude-code` or `codex`
-signal in either state, and on idle visits (root 3.2, 3.3). `guest.look` is `"crab"`, drawn natively on each
-platform. `choreography.kind` is `"sneak"`.
+`crab.meltyencounter` holds every value; this file says what they mean. The crab comes on a `claude-code` or
+`codex` signal in either state, and on idle visits (root 3.2, 3.3). Its one Asset is the native look `crab` (root
+3.4), drawn by each platform's renderer (section 3). Its choreography is `back-and-forth` with pattern `sneak`
+(root 3.5); the fields below are the ones `sneak` defines, unchanged from v0.3's `crab.scene.json`.
 
-## 2. Choreography `sneak`
+## 2. Pattern `sneak`
 
 A game of grandmother's footsteps: the cat dozes, the crab creeps closer only while the cat's eyes are shut, the cat
 peeks now and then, and once the crab is right beside it the cat stares, springs up, and the crab bolts home. All
@@ -120,18 +122,16 @@ footprint.
 
 ## 4. Window text
 
-The row and the Crab-specific status text for root section 6. Both builds carry the same translations for the app's
-other languages.
+The Crab's name and description, in all 15 languages, are in `crab.meltyencounter`. Its status text for root 6.3
+follows. Both builds carry the same translations for the app's other languages.
 
 | Key | English | 简体中文 |
 | --- | --- | --- |
-| `name` | Crab | 螃蟹 |
-| `description` | A crab sometimes sneaks over while your cat sleeps. Connect Claude Code or Codex and it may also visit while you work with them. | 小猫睡着时，螃蟹偶尔会悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。 |
 | `on` | On: the crab may come once the cat falls asleep | 已开启：小猫睡着后，螃蟹可能会来 |
 | `asleep` | The cat is asleep, and the crab is here | 小猫睡着了，螃蟹来了 |
 | `cameWith` | The crab came with {tool} | 螃蟹跟着 {tool} 来了 |
 
 ## 5. Open items
 
-- **Rhythm**: the values in `crab.scene.json` and the fixed timings in section 2 were tuned by play-testing on
+- **Rhythm**: the values in `crab.meltyencounter` and the fixed timings in section 2 were tuned by play-testing on
   macOS. Windows checks the same rhythm on its machine in Gate 2; any change goes through a shared PR.

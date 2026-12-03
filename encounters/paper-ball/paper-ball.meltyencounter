@@ -1,0 +1,131 @@
+{
+ "format": "meltycat-encounter",
+ "formatVersion": 1,
+ "id": "paper-ball",
+ "version": "0.4.0",
+ "name": {
+  "en": "Paper Ball",
+  "zh-CN": "纸团",
+  "zh-TW": "紙團",
+  "ja": "紙くず",
+  "ko": "종이 뭉치",
+  "es": "Bola de papel",
+  "fr": "Boulette de papier",
+  "ru": "Бумажный комок",
+  "th": "ก้อนกระดาษ",
+  "vi": "Cục giấy",
+  "de": "Papierknäuel",
+  "id": "Gumpalan kertas",
+  "pt": "Bola de papel",
+  "tr": "Kâğıt top",
+  "it": "Pallina di carta"
+ },
+ "description": {
+  "en": "Throw a file away and a crumpled page bounces off the cat.",
+  "zh-CN": "扔掉一个文件，就会有个纸团砸到小猫头上。",
+  "zh-TW": "丟掉一個檔案，就會有個紙團砸到小貓頭上。",
+  "ja": "ファイルを捨てると、丸めた紙が猫の頭にぽこんと当たります。",
+  "ko": "파일을 버리면 구겨진 종이가 고양이 머리에 톡 맞고 튕겨 나가요.",
+  "es": "Tira un archivo y una hoja arrugada rebota en la cabeza del gato.",
+  "fr": "Jetez un fichier et une boulette de papier rebondit sur la tête du chat.",
+  "ru": "Выбросьте файл, и бумажный комок отскочит от головы кота.",
+  "th": "ทิ้งไฟล์เมื่อไร ก้อนกระดาษจะหล่นใส่หัวแมวแล้วเด้งออกไป",
+  "vi": "Bỏ một tệp đi, một cục giấy sẽ rơi trúng đầu mèo rồi nảy ra.",
+  "de": "Wirf eine Datei weg, und ein Papierknäuel prallt vom Kopf der Katze ab.",
+  "id": "Buang sebuah file, lalu gumpalan kertas memantul dari kepala kucing.",
+  "pt": "Jogue um arquivo fora e uma bola de papel quica na cabeça do gato.",
+  "tr": "Bir dosyayı çöpe at, buruşuk bir kâğıt kedinin kafasından seker.",
+  "it": "Butta via un file e una pallina di carta rimbalza sulla testa del gatto."
+ },
+ "author": "MeltyCat",
+ "trigger": {
+  "event": "trash"
+ },
+ "assets": [
+  {
+   "id": "ball",
+   "width": 18,
+   "height": 18,
+   "shapes": [
+    {
+     "path": "M3 6 L7 2 L12 3 L16 6 L17 11 L14 16 L9 17 L4 15 L1 11 Z",
+     "fill": "#F4F1E8"
+    },
+    {
+     "path": "M14 16 L9 17 L4 15 L8 14 L13 13 Z",
+     "fill": "#DCD6C8"
+    },
+    {
+     "path": "M7 2 L9 7 L5 10 M9 7 L14 9 L13 13 M5 10 L8 14",
+     "stroke": "#A8A090",
+     "lineWidth": 0.8
+    },
+    {
+     "path": "M3 6 L7 2 L12 3 L16 6 L17 11 L14 16 L9 17 L4 15 L1 11 Z",
+     "stroke": "#8F8878",
+     "lineWidth": 1
+    }
+   ]
+  }
+ ],
+ "choreography": {
+  "style": "scripted",
+  "sequence": [
+   {
+    "at": 0.0,
+    "asset": "ball",
+    "x": 56,
+    "y": -150
+   },
+   {
+    "at": 0.55,
+    "asset": "ball",
+    "x": 56,
+    "y": 17,
+    "ease": "in"
+   },
+   {
+    "at": 0.55,
+    "cat": "attend",
+    "level": 2
+   },
+   {
+    "at": 0.85,
+    "asset": "ball",
+    "x": 28,
+    "y": -12,
+    "ease": "out"
+   },
+   {
+    "at": 1.25,
+    "asset": "ball",
+    "x": -14,
+    "y": 63,
+    "ease": "in"
+   },
+   {
+    "at": 1.35,
+    "cat": "attend",
+    "level": 1
+   },
+   {
+    "at": 2.4,
+    "asset": "ball",
+    "x": -110,
+    "y": 63,
+    "ease": "out"
+   },
+   {
+    "at": 2.8,
+    "asset": "ball",
+    "x": -140,
+    "y": 63,
+    "opacity": 0
+   },
+   {
+    "at": 3.2,
+    "cat": "release"
+   }
+  ]
+ }
+}

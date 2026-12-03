@@ -1,0 +1,30 @@
+{
+ "file": "../accept/no-asset.meltyencounter",
+ "duration": 2,
+ "samples": [
+  {
+   "t": 0,
+   "asset": null,
+   "cat": "attend 0"
+  },
+  {
+   "t": 1,
+   "asset": null,
+   "cat": "attend 0"
+  },
+  {
+   "t": 1.5,
+   "asset": null,
+   "cat": "peek"
+  },
+  {
+   "t": 1.9,
+   "asset": null,
+   "cat": "peek"
+  },
+  {
+   "t": 2,
+   "ended": true
+  }
+ ]
+}

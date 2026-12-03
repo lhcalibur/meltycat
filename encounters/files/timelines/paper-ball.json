@@ -1,0 +1,140 @@
+{
+ "file": "../../paper-ball/paper-ball.meltyencounter",
+ "duration": 3.2,
+ "samples": [
+  {
+   "t": 0,
+   "asset": {
+    "x": 56.0,
+    "y": -150.0,
+    "opacity": 1.0
+   },
+   "cat": null
+  },
+  {
+   "t": 0.3,
+   "asset": {
+    "x": 56.0,
+    "y": -100.314,
+    "opacity": 1.0
+   },
+   "cat": null
+  },
+  {
+   "t": 0.55,
+   "asset": {
+    "x": 56.0,
+    "y": 17.0,
+    "opacity": 1.0
+   },
+   "cat": "attend 2"
+  },
+  {
+   "t": 0.7,
+   "asset": {
+    "x": 35.0,
+    "y": -4.75,
+    "opacity": 1.0
+   },
+   "cat": "attend 2"
+  },
+  {
+   "t": 0.85,
+   "asset": {
+    "x": 28.0,
+    "y": -12.0,
+    "opacity": 1.0
+   },
+   "cat": "attend 2"
+  },
+  {
+   "t": 1.0,
+   "asset": {
+    "x": 22.0937,
+    "y": -1.4531,
+    "opacity": 1.0
+   },
+   "cat": "attend 2"
+  },
+  {
+   "t": 1.25,
+   "asset": {
+    "x": -14.0,
+    "y": 63.0,
+    "opacity": 1.0
+   },
+   "cat": "attend 2"
+  },
+  {
+   "t": 1.3,
+   "asset": {
+    "x": -22.1664,
+    "y": 63.0,
+    "opacity": 1.0
+   },
+   "cat": "attend 2"
+  },
+  {
+   "t": 1.35,
+   "asset": {
+    "x": -29.9698,
+    "y": 63.0,
+    "opacity": 1.0
+   },
+   "cat": "attend 1"
+  },
+  {
+   "t": 2.0,
+   "asset": {
+    "x": -98.3856,
+    "y": 63.0,
+    "opacity": 1.0
+   },
+   "cat": "attend 1"
+  },
+  {
+   "t": 2.4,
+   "asset": {
+    "x": -110.0,
+    "y": 63.0,
+    "opacity": 1.0
+   },
+   "cat": "attend 1"
+  },
+  {
+   "t": 2.6,
+   "asset": {
+    "x": -125.0,
+    "y": 63.0,
+    "opacity": 0.5
+   },
+   "cat": "attend 1"
+  },
+  {
+   "t": 2.8,
+   "asset": {
+    "x": -140,
+    "y": 63,
+    "opacity": 0
+   },
+   "cat": "attend 1"
+  },
+  {
+   "t": 3.0,
+   "asset": {
+    "x": -140,
+    "y": 63,
+    "opacity": 0
+   },
+   "cat": "attend 1"
+  },
+  {
+   "t": 3.2,
+   "ended": true
+  },
+  {
+   "t": 4,
+   "ended": true
+  }
+ ]
+}

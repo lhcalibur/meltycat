@@ -1,0 +1,110 @@
+{
+ "format": "meltycat-encounter",
+ "formatVersion": 1,
+ "id": "crab",
+ "version": "0.4.0",
+ "name": {
+  "en": "Crab",
+  "zh-CN": "螃蟹",
+  "zh-TW": "螃蟹",
+  "ja": "カニ",
+  "ko": "게",
+  "es": "Cangrejo",
+  "fr": "Crabe",
+  "ru": "Краб",
+  "th": "ปู",
+  "vi": "Cua",
+  "de": "Krabbe",
+  "id": "Kepiting",
+  "pt": "Caranguejo",
+  "tr": "Yengeç",
+  "it": "Granchio"
+ },
+ "description": {
+  "en": "A crab sometimes sneaks over while your cat sleeps. Connect Claude Code or Codex and it may also visit while you work with them.",
+  "zh-CN": "小猫睡着时，螃蟹偶尔会悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。",
+  "zh-TW": "小貓睡著時，螃蟹偶爾會悄悄溜過來。連結 Claude Code 或 Codex 後，你用它們工作時，螃蟹也會過來。",
+  "ja": "猫が眠っていると、ときどきカニがこっそりやって来ます。Claude Code や Codex と連携すると、作業中にも遊びに来ることがあります。",
+  "ko": "고양이가 자는 동안 가끔 게가 살금살금 다가와요. Claude Code나 Codex를 연결하면 작업하는 동안에도 놀러 올 수 있어요.",
+  "es": "Mientras tu gato duerme, a veces se acerca un cangrejo a hurtadillas. Conecta Claude Code o Codex y también puede pasar de visita mientras trabajas con ellos.",
+  "fr": "Pendant que votre chat dort, un crabe s’approche parfois à pas de loup. Connectez Claude Code ou Codex : il viendra peut-être aussi faire un tour pendant que vous travaillez avec eux.",
+  "ru": "Пока ваша кошка спит, к ней иногда тихонько подкрадывается краб. Подключите Claude Code или Codex — и он может заглянуть и тогда, когда вы с ними работаете.",
+  "th": "ระหว่างที่แมวของคุณหลับ บางครั้งจะมีปูแอบย่องเข้ามาหา เชื่อมต่อ Claude Code หรือ Codex แล้วปูอาจแวะมาตอนที่คุณกำลังทำงานกับมันด้วย",
+  "vi": "Khi mèo của bạn ngủ, thỉnh thoảng sẽ có một chú cua rón rén bò tới. Kết nối Claude Code hoặc Codex, cua cũng có thể ghé chơi khi bạn làm việc với chúng.",
+  "de": "Während deine Katze schläft, schleicht sich manchmal eine Krabbe heran. Verbinde Claude Code oder Codex, dann schaut sie vielleicht auch vorbei, wenn du damit arbeitest.",
+  "id": "Saat kucingmu tidur, kadang ada kepiting yang mengendap-endap mendekat. Hubungkan Claude Code atau Codex, dan kepiting itu juga bisa mampir saat kamu sedang memakainya.",
+  "pt": "Enquanto seu gato dorme, às vezes um caranguejo chega de fininho. Conecte o Claude Code ou o Codex e ele também pode dar uma passada enquanto você trabalha com eles.",
+  "tr": "Kediniz uyurken bazen bir yengeç usulca yanına sokulur. Claude Code veya Codex’i bağlarsanız, siz onlarla çalışırken de uğrayabilir.",
+  "it": "Mentre il tuo gatto dorme, a volte un granchio si avvicina di soppiatto. Collega Claude Code o Codex e potrebbe passare a fare un saluto anche mentre lavori con loro."
+ },
+ "author": "MeltyCat",
+ "trigger": {
+  "signal": {
+   "sources": [
+    "claude-code",
+    "codex"
+   ],
+   "states": [
+    "working",
+    "waiting"
+   ]
+  },
+  "idle": {
+   "asleepSeconds": 10,
+   "chance": 0.5,
+   "rounds": [
+    1,
+    2
+   ],
+   "cooldownSeconds": [
+    180,
+    300
+   ]
+  },
+  "lingerSeconds": 4
+ },
+ "assets": [
+  {
+   "id": "crab",
+   "look": "crab"
+  }
+ ],
+ "choreography": {
+  "style": "back-and-forth",
+  "pattern": "sneak",
+  "farDistance": 180,
+  "nearDistance": -11,
+  "waitSeconds": [
+   0.2,
+   0.8
+  ],
+  "approachSpeed": 12,
+  "stepSeconds": [
+   0.5,
+   1.2
+  ],
+  "pauseSeconds": [
+   0.3,
+   1.0
+  ],
+  "dashChance": 0.25,
+  "dashSpeed": 36,
+  "dashSeconds": [
+   0.4,
+   0.8
+  ],
+  "peekEverySeconds": [
+   3,
+   8
+  ],
+  "peekSeconds": [
+   2,
+   10
+  ],
+  "stareSeconds": 1.2,
+  "reactSeconds": 0.1,
+  "retreatSpeed": 165,
+  "settleSeconds": 4.5,
+  "resumeSeconds": 2.0
+ }
+}

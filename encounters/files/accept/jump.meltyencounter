@@ -1,0 +1,59 @@
+{
+ "format": "meltycat-encounter",
+ "formatVersion": 1,
+ "id": "jump",
+ "version": "1",
+ "name": "Jump",
+ "author": "Test",
+ "trigger": {
+  "event": "trash"
+ },
+ "assets": [
+  {
+   "id": "dot",
+   "width": 4,
+   "height": 4,
+   "shapes": [
+    {
+     "path": "M0 0 L4 0 L4 4 L0 4 Z",
+     "fill": "#000000"
+    }
+   ]
+  }
+ ],
+ "choreography": {
+  "style": "scripted",
+  "sequence": [
+   {
+    "at": 0.5,
+    "asset": "dot",
+    "x": 0,
+    "y": 0
+   },
+   {
+    "at": 1,
+    "asset": "dot",
+    "x": 100,
+    "y": 0,
+    "opacity": 0.5
+   },
+   {
+    "at": 1,
+    "asset": "dot",
+    "x": -100,
+    "y": 50
+   },
+   {
+    "at": 2,
+    "asset": "dot",
+    "x": -100,
+    "y": 150,
+    "ease": "out"
+   },
+   {
+    "at": 3,
+    "cat": "doze"
+   }
+  ]
+ }
+}
