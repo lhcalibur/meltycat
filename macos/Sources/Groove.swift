@@ -4,26 +4,69 @@ import Foundation
 enum GrooveMode { case off, sway, nod }
 
 // What the cat does with what it hears: nod to a steady beat, sway when the beat is unsure, nothing when quiet.
-// Tempo certainty only says the tempo has been stable, so nodding starts at 0.5 and stops below 0.4.
+// BTT's tempo certainty alone stays near 0.3-0.45 on many songs with a plain steady beat, and can spike on a beatless
+// intro, so a beat counts as steady either at once, above 0.5, or once one tempo (or its double or half) has held for
+// 8 s with a median certainty of 0.3 over those 8 s. Nodding stops below 0.4, unless the held tempo's median stays 0.2.
 struct MusicMood {
     static let enter = 0.5
     static let exit = 0.4
+    static let heldEnter = 0.3
+    static let heldExit = 0.2
+    static let holdSeconds = 8.0
+    static let window = 8.0
+    static let blipSeconds = 2.0
     static let beatGap = 2.0
     static let quietGap = 0.6
     private var steady = false
+    private var anchor: Double?
+    private var holdStart = 0.0
+    private var offSince: Double?
+    private var recent: [(at: Double, certainty: Double)] = []
 
-    mutating func mode(now: Double, lastSound: Double?, certainty: Double, lastBeat: Double?) -> GrooveMode {
-        guard let sound = lastSound, now - sound <= Self.quietGap else {
+    mutating func mode(now: Double, lastSound: Double?, certainty: Double, tempo: Double, lastBeat: Double?) -> GrooveMode {
+        guard let sound = lastSound, now - sound <= Self.quietGap, tempo > 0 else {
             steady = false
-            return .off
+            anchor = nil
+            recent = []
+            return lastSound.map { now - $0 <= Self.quietGap } == true ? .sway : .off
         }
+        hold(tempo, now: now)
+        recent.removeAll { now - $0.at >= Self.window }
+        recent.append((now, certainty))
+        let sorted = recent.map(\.certainty).sorted()
+        let median = sorted.count % 2 == 1 ? sorted[sorted.count / 2]
+            : (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2
+        let held = now - holdStart >= Self.holdSeconds
         let recentBeat = lastBeat.map { now - $0 <= Self.beatGap } ?? false
         if steady {
-            if certainty < Self.exit || !recentBeat { steady = false }
-        } else if certainty >= Self.enter && recentBeat {
-            steady = true
+            steady = recentBeat && (certainty >= Self.exit || (held && median >= Self.heldExit))
+        } else {
+            steady = recentBeat && (certainty >= Self.enter || (held && median >= Self.heldEnter))
         }
         return steady ? .nod : .sway
+    }
+
+    // A tempo, or its double or half, within 3% keeps the hold; another tempo takes over after 2 s.
+    private mutating func hold(_ tempo: Double, now: Double) {
+        guard let current = anchor else {
+            anchor = tempo
+            holdStart = now
+            offSince = nil
+            return
+        }
+        var ratio = tempo / current
+        while ratio >= 1.5 { ratio /= 2 }
+        while ratio < 0.75 { ratio *= 2 }
+        if abs(log2(ratio)) < 0.04 {
+            offSince = nil
+            return
+        }
+        if offSince == nil { offSince = now }
+        if let since = offSince, now - since >= Self.blipSeconds {
+            anchor = tempo
+            holdStart = now
+            offSince = nil
+        }
     }
 }
 

@@ -3,16 +3,44 @@ import Foundation
 
 func grooveTests() {
     var mood = MusicMood()
-    check(mood.mode(now: 10, lastSound: nil, certainty: 0.9, lastBeat: 9.8) == .off, "mood: nothing heard is off")
-    check(mood.mode(now: 10, lastSound: 9.9, certainty: 0, lastBeat: nil) == .sway, "mood: sound without a beat sways")
-    check(mood.mode(now: 10, lastSound: 9.9, certainty: 0.55, lastBeat: 9.7) == .nod, "mood: a steady beat nods")
-    check(mood.mode(now: 10.5, lastSound: 10.4, certainty: 0.45, lastBeat: 10.2) == .nod,
+    check(mood.mode(now: 10, lastSound: nil, certainty: 0.9, tempo: 120, lastBeat: 9.8) == .off, "mood: nothing heard is off")
+    check(mood.mode(now: 10, lastSound: 9.9, certainty: 0, tempo: 120, lastBeat: nil) == .sway, "mood: sound without a beat sways")
+    check(mood.mode(now: 10, lastSound: 9.9, certainty: 0.55, tempo: 120, lastBeat: 9.7) == .nod, "mood: a steady beat nods")
+    check(mood.mode(now: 10.5, lastSound: 10.4, certainty: 0.45, tempo: 120, lastBeat: 10.2) == .nod,
           "mood: a small dip in certainty keeps nodding")
-    check(mood.mode(now: 11, lastSound: 10.9, certainty: 0.35, lastBeat: 10.8) == .sway, "mood: low certainty sways")
-    check(mood.mode(now: 11.5, lastSound: 11.4, certainty: 0.45, lastBeat: 11.3) == .sway,
+    check(mood.mode(now: 11, lastSound: 10.9, certainty: 0.35, tempo: 120, lastBeat: 10.8) == .sway, "mood: low certainty sways")
+    check(mood.mode(now: 11.5, lastSound: 11.4, certainty: 0.45, tempo: 120, lastBeat: 11.3) == .sway,
           "mood: nodding needs 0.5 again to come back")
-    check(mood.mode(now: 12, lastSound: 11.9, certainty: 0.9, lastBeat: 9.0) == .sway, "mood: a beat long gone sways")
-    check(mood.mode(now: 13, lastSound: 12.3, certainty: 0.9, lastBeat: 12.9) == .off, "mood: quiet for 0.7 s is off")
+    check(mood.mode(now: 12, lastSound: 11.9, certainty: 0.9, tempo: 120, lastBeat: 9.0) == .sway, "mood: a beat long gone sways")
+    check(mood.mode(now: 13, lastSound: 12.3, certainty: 0.9, tempo: 120, lastBeat: 12.9) == .off, "mood: quiet for 0.7 s is off")
+
+    // Replayed at frame-like steps: no nod in the rubato intro, nodding all through the steady part.
+    var replay = MusicMood()
+    var modes: [GrooveMode] = []
+    for (i, second) in rubatoThenSteady.enumerated() {
+        var worst = GrooveMode.nod
+        for k in 0..<4 {
+            let now = Double(i) + Double(k) * 0.25
+            let heard = second.audible ? now : nil
+            let beat = second.audible && second.tempo > 0 ? now - 0.2 : nil
+            let mode = replay.mode(now: now, lastSound: heard, certainty: second.certainty, tempo: second.tempo,
+                                   lastBeat: beat)
+            if mode != .nod { worst = mode }
+        }
+        modes.append(worst)
+    }
+    let introNods = modes[0..<58].indices.filter { modes[$0] == .nod }
+    check(introNods.isEmpty, "mood: a rubato intro never nods, nodded at \(introNods)")
+    let steadySways = modes[64..<196].indices.filter { modes[$0] != .nod }
+    check(steadySways.isEmpty, "mood: a held tempo nods even at certainty 0.3, swayed at \(steadySways)")
+    check(modes.last == .off, "mood: the end of the song is off")
+    var octave = MusicMood()
+    for i in 0..<40 {
+        let now = Double(i) * 0.25
+        _ = octave.mode(now: now, lastSound: now, certainty: 0.32, tempo: i % 13 == 0 ? 75 : 150, lastBeat: now)
+    }
+    check(octave.mode(now: 10, lastSound: 10, certainty: 0.32, tempo: 150, lastBeat: 10) == .nod,
+          "mood: a jump to half the tempo is the same tempo")
 
     var groove = Groove()
     var t = 0.0

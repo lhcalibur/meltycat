@@ -584,7 +584,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let heard = music.take()
         groove.add(beats: heard.beats)
         let mode = !musicOn || reduceMotion || sessionLocked ? GrooveMode.off
-            : mood.mode(now: now, lastSound: heard.lastSound, certainty: heard.certainty, lastBeat: heard.lastBeat)
+            : mood.mode(now: now, lastSound: heard.lastSound, certainty: heard.certainty,
+                        tempo: heard.tempo, lastBeat: heard.lastBeat)
         animation.groove = groove.update(now: now, mode: mode)
         var guest: EncounterRuntime.Guest?
         let show = advanceScripted(now: now, perched: perch != nil)

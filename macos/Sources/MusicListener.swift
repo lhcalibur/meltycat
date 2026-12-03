@@ -6,6 +6,7 @@ struct Heard {
     var lastSound: Double?
     var lastBeat: Double?
     var certainty = 0.0
+    var tempo = 0.0
     var beats: [Double] = []
 }
 
@@ -129,6 +130,7 @@ private final class Ear {
         if peak > 0 { everSound = true }
         if n > 0 && (sum / Float(n)).squareRoot() > 0.001 { heard.lastSound = at + latency }
         heard.certainty = tracker.certainty
+        heard.tempo = tracker.tempo
         os_unfair_lock_unlock(&lock)
     }
 
