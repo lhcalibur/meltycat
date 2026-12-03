@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <roapi.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -230,6 +231,14 @@ void Apply(const JsonObject& json, Clock::time_point deadline) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    int argc = 0;
+    auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return 0;
+    const bool isCodex = argc == 3 && std::wstring_view(argv[1]) == L"--source" &&
+                         std::wstring_view(argv[2]) == L"codex";
+    LocalFree(argv);
+    if (!isCodex) return 0;
+
     const auto deadline = Clock::now() + 75ms;
     if (FAILED(RoInitialize(RO_INIT_MULTITHREADED))) return 0;
     try {
