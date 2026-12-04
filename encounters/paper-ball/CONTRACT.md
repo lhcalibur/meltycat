@@ -23,11 +23,14 @@ this folder takes a PR that both sides review, as for the root.
 | --- | --- | --- |
 | 0 | Appears 150 units above the cat's box, over its head (56, −150) | — |
 | 0 → 0.55 | Falls, speeding up (`in`) and tumbling clockwise to 120°, onto the head (56, 17) | At 0.55, `attend 2`: braces at the ball |
-| 0.55 → 0.85 | Bounces up and left, slowing (`out`), its spin reversed, to (28, −12), 30° | |
-| 0.85 → 1.25 | Drops (`in`) to the ledge left of the cat (−14, 63), −60° | At 1.35, `attend 1`: keeps watching |
+| 0.55 → 0.85 | Bounces up and left. The rise slows and the ball keeps moving left and turning to (28, −12), 30° | |
+| 0.85 → 1.25 | Continues left, still turning, and accelerates downward to the ledge (−14, 63), −60° | At 1.35, `attend 1`: keeps watching |
 | 1.25 → 2.4 | Rolls left along the ledge, slowing (`out`), to (−110, 63), −707° | |
 | 2.4 → 2.8 | Rolls on to (−140, 63), −909°, and fades out | |
 | 3.2 | — | `release`: back to its own life |
+
+Across the bounce, intermediate keys every 0.05 s keep horizontal movement and rotation going through the
+peak. The rise slows vertically and the fall accelerates vertically.
 
 While it rolls it turns one degree per 8.5 / 57.3 ≈ 0.148 units travelled, the way a ball of radius 8.5 rolls
 without slipping. These values were tuned by play-testing on macOS on 2026-12-03, the rotation on 2026-12-04. Any change goes through a shared PR, and
