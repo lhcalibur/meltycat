@@ -58,7 +58,8 @@ bool Matches(const ScriptedFrame& frame, const JsonObject& expected) {
     const auto pos = asset.GetObject();
     return std::abs(frame.asset->x - pos.GetNamedNumber(L"x")) <= 0.01 &&
            std::abs(frame.asset->y - pos.GetNamedNumber(L"y")) <= 0.01 &&
-           std::abs(frame.asset->opacity - pos.GetNamedNumber(L"opacity")) <= 0.001;
+           std::abs(frame.asset->opacity - pos.GetNamedNumber(L"opacity")) <= 0.001 &&
+           std::abs(frame.asset->rotation - pos.GetNamedNumber(L"rotation", 0)) <= 0.01;
 }
 
 void CheckSharedFiles() {
@@ -111,8 +112,8 @@ void CheckSharedFiles() {
           nativeError.find(L"trigger.idle.rounds[1]:") == 0, L"native idle validation names the invalid pair item");
     const auto ball = LoadBuiltInEncounter(ID_PAPER_BALL);
     Check(crab && crab->crab && crab->metadata.id == L"crab" && !crab->scripted, L"built-in native crab");
-    Check(ball && ball->scripted && ball->metadata.id == L"paper-ball" && ball->scripted->top == 159,
-          L"built-in Paper Ball requires 159 units of room above the cat box");
+    Check(ball && ball->scripted && ball->metadata.id == L"paper-ball" && std::abs(ball->scripted->top - (150 + std::hypot(9.0f, 9.0f))) < 0.01f,
+          L"the rotating Paper Ball reserves its half-diagonal at the start");
 }
 
 class TestFolder {
@@ -266,6 +267,24 @@ void CheckVectorFade() {
           L"opacity fades overlapping vector shapes as one composited asset");
 }
 
+void CheckClockwiseVectorRotation() {
+    std::wstring error;
+    const auto path = cat::ParseVectorPath(L"M 12 7 H 16 V 11 H 12 Z", error);
+    if (!path) throw std::runtime_error("could not prepare rotation marker");
+    const VectorAsset asset{L"marker", 18, 18, {{*path, Gdiplus::Color(255, 0, 0, 255), {}, 0}}};
+    Gdiplus::Bitmap bitmap(32, 32, PixelFormat32bppPARGB);
+    {
+        Gdiplus::Graphics graphics(&bitmap);
+        graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
+        DrawVectorAsset(graphics, asset, {16, 16, 0.5f, 90});
+    }
+    Gdiplus::Color below, right;
+    Check(bitmap.GetPixel(16, 21, &below) == Gdiplus::Ok &&
+          bitmap.GetPixel(21, 16, &right) == Gdiplus::Ok &&
+          below.GetAlpha() >= 126 && below.GetAlpha() <= 128 && right.GetAlpha() == 0,
+          L"positive rotation turns a fading asset clockwise around its centre");
+}
+
 void CheckNativeStage() {
     auto ballFile = LoadBuiltInEncounter(ID_PAPER_BALL);
     if (!ballFile || !ballFile->scripted) return;
@@ -275,10 +294,10 @@ void CheckNativeStage() {
     cat::Pose pose{};
     const Placement clipped{nullptr, {500, 25}, 1.5f, 1, 12, 485, {0, 0, 1700, 900}};
     DisplayedFrame frame{clipped, pose, skin, false, 255, {}, ball, ball->scripted->Sample(0).asset};
-    Check(frame.TopOutset() == 25 && frame.LeftOutset() == 224,
+    Check(frame.TopOutset() == 25 && frame.LeftOutset() == 230,
           L"the scripted overlay clips vertically at the work area and retains the roll beside a narrow window");
     Surface stage;
-    Check(RenderCat(stage, frame) && stage.Size().cx == 560 && stage.Size().cy == 322,
+    Check(RenderCat(stage, frame) && stage.Size().cx == 566 && stage.Size().cy == 322,
           L"the actual layered surface preserves the cat box at 150 percent");
     const auto placement = frame.placement;
     frame.asset = ball->scripted->Sample(0.55).asset;
@@ -304,8 +323,8 @@ void CheckNativeStage() {
     Check(frame.LeftOutset() == 55, L"the scripted overlay respects the monitor's left work-area edge");
     frame.placement = {nullptr, {-800, 315}, 1.0f, 1, 16, -1100, {-1200, 0, 0, 900}};
     frame.asset = ball->scripted->Sample(0).asset;
-    Check(frame.TopOutset() == 143 && frame.LeftOutset() == 149 && RenderCat(stage, frame),
-          L"negative-coordinate display retains the full 159-unit start and the roll");
+    Check(frame.TopOutset() == 147 && frame.LeftOutset() == 153 && RenderCat(stage, frame),
+          L"negative-coordinate display retains the full rotated start and the roll");
     const auto instance = GetModuleHandleW(nullptr);
     const WNDCLASSW type{0, WindowProc, 0, 0, instance, nullptr, nullptr, nullptr, nullptr, windowClass};
     const bool registered = RegisterClassW(&type) != 0;
@@ -338,6 +357,7 @@ int main() {
         CheckLibraryAndStage();
         CheckNativeStage();
         CheckVectorFade();
+        CheckClockwiseVectorRotation();
         CheckScriptedPeek();
         Gdiplus::GdiplusShutdown(graphics);
         winrt::uninit_apartment();

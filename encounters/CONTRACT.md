@@ -763,8 +763,9 @@ To be settled for v0.4 and written back here:
   A failed pass emits nothing; a different fixed-drive mask takes a new baseline. Mapped, removable and
   unlettered volumes are outside this implementation's measured scope.
 - **Stage above the cat** (3.6), Windows. The ball's centre starts at -150 cat units, so its full box extends
-  159 units above the cat's box. The Windows layered surface grows upward to the work area boundary and preserves
-  the cat's original position. The native test renders a 150% case with 25 pixels of available upward growth,
+  150 plus half the Asset's diagonal (about 163 units) above the cat's box. The Windows layered surface grows
+  upward to the work area boundary and preserves the cat's original position. The native test renders a 150%
+  case with 25 pixels of available upward growth,
   checks the scaled landing at (56, 17), and samples the roll beyond a narrow foreground window while preserving
   the monitor's left work-area boundary. It also checks a negative-coordinate monitor rectangle and that overlapping
   vector shapes fade as a single Asset. Win32 accepts the expanded hidden overlay and returns `HTTRANSPARENT`; interactive display and
@@ -779,3 +780,5 @@ To be settled for v0.4 and written back here:
   The operator also confirmed that a second deletion during Paper Ball did not cause a second play or replay.
   A later 30-second Codex command brought the crab into view during a real turn.
   The operator confirmed that deletion with both trash listeners off and re-enabling Paper Ball stayed quiet.
+  Manual lock mid-play was skipped with the maintainer's approval. The automated stage test covers
+  cancellation and verifies that blocked playback does not resume.

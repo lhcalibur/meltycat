@@ -434,11 +434,25 @@ ScriptedEncounter ReadScripted(const JsonArray& assets, const EncounterFields& m
         const float x = static_cast<float>(entry.Number(L"x", -400, 400));
         const float y = static_cast<float>(entry.Number(L"y", -400, 400));
         const float opacity = entry.Get(L"opacity") ? static_cast<float>(entry.Number(L"opacity", 0, 1)) : 1;
-        result.keys.push_back({time, {x, y, opacity}, ReadEase(entry)});
-        result.left = std::max(result.left, result.asset->width / 2 - x);
-        result.top = std::max(result.top, result.asset->height / 2 - y);
-        result.right = std::max(result.right, x + result.asset->width / 2);
-        result.bottom = std::max(result.bottom, y + result.asset->height / 2);
+        const float rotation = entry.Get(L"rotation")
+            ? static_cast<float>(entry.Number(L"rotation", -3600, 3600)) : 0;
+        result.keys.push_back({time, {x, y, opacity, rotation}, ReadEase(entry)});
+    }
+    if (result.keys.empty()) return result;
+
+    float halfWidth = result.asset->width / 2;
+    float halfHeight = result.asset->height / 2;
+    if (std::any_of(result.keys.begin(), result.keys.end(), [](const AssetKey& key) {
+        return key.position.rotation != 0;
+    })) {
+        halfWidth = halfHeight = std::hypot(halfWidth, halfHeight);
+    }
+    for (const auto& key : result.keys) {
+        const auto& position = key.position;
+        result.left = std::max(result.left, halfWidth - position.x);
+        result.top = std::max(result.top, halfHeight - position.y);
+        result.right = std::max(result.right, position.x + halfWidth);
+        result.bottom = std::max(result.bottom, position.y + halfHeight);
     }
     return result;
 }

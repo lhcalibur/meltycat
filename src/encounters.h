@@ -97,9 +97,10 @@ enum class Ease { Linear, In, Out, InOut };
 
 struct AssetPosition {
     float x, y, opacity;
+    float rotation = 0; // Clockwise on screen, in degrees.
 
     bool operator==(const AssetPosition& other) const {
-        return x == other.x && y == other.y && opacity == other.opacity;
+        return x == other.x && y == other.y && opacity == other.opacity && rotation == other.rotation;
     }
 };
 

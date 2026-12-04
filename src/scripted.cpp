@@ -57,6 +57,7 @@ ScriptedFrame ScriptedEncounter::Sample(double elapsed) const {
             position.x += (key->position.x - position.x) * progress;
             position.y += (key->position.y - position.y) * progress;
             position.opacity += (key->position.opacity - position.opacity) * progress;
+            position.rotation += (key->position.rotation - position.rotation) * progress;
         }
     }
     return frame;
@@ -71,7 +72,9 @@ void ScriptedFrame::ApplyRequest(cat::Animation& animation) const {
 void DrawVectorAsset(Gdiplus::Graphics& graphics, const VectorAsset& asset, const AssetPosition& position) {
     if (position.opacity <= 0) return;
     const auto saved = graphics.Save();
-    graphics.TranslateTransform(position.x - asset.width / 2, position.y - asset.height / 2);
+    graphics.TranslateTransform(position.x, position.y);
+    graphics.RotateTransform(position.rotation);
+    graphics.TranslateTransform(-asset.width / 2, -asset.height / 2);
     graphics.SetClip(Gdiplus::RectF(0, 0, asset.width, asset.height), Gdiplus::CombineModeIntersect);
     if (position.opacity >= 1) {
         DrawShapes(graphics, asset);
