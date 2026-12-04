@@ -40,7 +40,12 @@
 
 在菜单里打开「际遇…」，小猫睡着时，偶尔会有只小螃蟹悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。打开纸团，每扔掉一个文件，就有个纸团砸到小猫头上。你还可以导入别人做的际遇，或者让 AI 帮你做一个。
 
-<p align="center"><img src="assets/preview-encounters.gif" width="480" alt="一只螃蟹悄悄靠近睡着的奶牛猫，猫一睁眼它就定住、憋住气，猫跳起来时它溜回了家"></p>
+<table>
+  <tr>
+    <td align="center"><img src="assets/preview-encounters.gif" width="380" alt="一只螃蟹悄悄靠近睡着的奶牛猫，猫一睁眼它就定住、憋住气，猫跳起来时它溜回了家"><br>螃蟹 · Uni</td>
+    <td align="center"><img src="assets/preview-paper-ball.gif" width="380" alt="一个文件被拖进废纸篓，一个纸团砸到狸花猫头上，弹开后沿着窗口滚走了"><br>纸团 · 狸花</td>
+  </tr>
+</table>
 
 怎么玩、怎么接上你的 AI：[际遇](encounters/README.md)（英文）。
 

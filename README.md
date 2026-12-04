@@ -42,7 +42,12 @@ Turn on **Encounters…** in the menu, and a little crab sometimes sneaks over w
 Code or Codex, and it also visits while your AI works on your request. Turn on the Paper Ball, and every file you
 throw away drops onto the cat's head. You can add Encounters others made, or have your AI make one.
 
-<p align="center"><img src="assets/preview-encounters.gif" width="480" alt="A crab creeps toward a sleeping tuxedo cat, freezes when the cat peeks, holds its breath, and bolts home once the cat springs up"></p>
+<table>
+  <tr>
+    <td align="center"><img src="assets/preview-encounters.gif" width="380" alt="A crab creeps toward a sleeping tuxedo cat, freezes when the cat peeks, holds its breath, and bolts home once the cat springs up"><br>Crab · Uni</td>
+    <td align="center"><img src="assets/preview-paper-ball.gif" width="380" alt="A file is dragged to the trash and a paper ball drops onto a tabby's head, bounces off and rolls away along the window"><br>Paper Ball · Li Hua</td>
+  </tr>
+</table>
 
 How it plays, and how to connect your AI: [Encounters](encounters/README.md).
 
