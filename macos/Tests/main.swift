@@ -158,7 +158,7 @@ do {
 
     let light = d.still(40)
     check(abs(light[4 * 60].tailMotion - 1) < 1e-6, "tail keeps swinging for the first 5 s of sleep")
-    check(abs(light.last!.tailMotion - 0.35) < 1e-6, "a light sleeper's tail slows to a lazy swing by 12.5 s")
+    check(abs(light.last!.tailMotion - 0.5) < 1e-6, "a light sleeper's tail slows to a lazy swing by 12.5 s")
     check(!d.animation.deepAsleep && light.allSatisfy { $0.dreamCount == 0 && $0.earTwitch == 0 },
           "light sleep: no Zs, ears still")
     check(light.allSatisfy { $0.eyeOpen == 0 && $0.alert == 0 }, "eyes stay shut while asleep")
@@ -204,13 +204,17 @@ do {
         seconds += 1
     }
     let deepFrom = seconds
+    var lastSecond: [Pose] = []
     while d.animation.deepAsleep && seconds < 300 {
-        _ = d.still(1)
+        lastSecond = d.still(1)
         seconds += 1
     }
     check((45...46).contains(deepFrom), "the first light sleep lasts 45 s, got \(deepFrom) s")
     check((120...181).contains(seconds - deepFrom), "deep sleep lasts 2 to 3 minutes, got \(seconds - deepFrom) s")
-    check(d.still(1).last!.dreamCount == 0, "back in light sleep the Zs stop")
+    let stir = lastSecond + d.still(3)
+    check(stir.contains { $0.tailWave > 0.2 } && stir.filter { $0.earTwitch != 0 }.count > 10,
+          "coming up from deep sleep the cat stirs: a tail ripple and a double ear flick")
+    check(stir.suffix(30).allSatisfy { $0.dreamCount == 0 }, "back in light sleep the Zs stop")
     check(d.jiggle(0.5).last!.alert == 1, "and ordinary input wakes it again")
 }
 

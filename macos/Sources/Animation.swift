@@ -40,7 +40,7 @@ final class Animation {
     private static let firstLightSleep: TimeInterval = 45
     private static let deepSleep: ClosedRange<CGFloat> = 120...180
     private static let lightSleep: ClosedRange<CGFloat> = 25...40
-    private static let lightSleepTail: CGFloat = 0.35
+    private static let lightSleepTail: CGFloat = 0.5
     private static let stirTwitchSpacing: TimeInterval = 3
     private static let earTwitchDuration: CGFloat = 0.15
     private static let earTwitchSpacing: CGFloat = 0.22
@@ -83,6 +83,7 @@ final class Animation {
     private var sleepPhaseEnds: TimeInterval = 0
     private var lastStir = longAgo
     private var stirTwitch = false
+    private var surfacing = false
     private var lastFrame: TimeInterval?
     private var previousInputTime: TimeInterval?
     private var previousCursor = CGPoint.zero
@@ -193,6 +194,7 @@ final class Animation {
     private func advanceSleepCycle(_ now: TimeInterval) {
         while now >= sleepPhaseEnds {
             deepAsleep.toggle()
+            surfacing = !deepAsleep
             sleepPhaseEnds += TimeInterval(uniform(deepAsleep ? Self.deepSleep : Self.lightSleep))
         }
     }
@@ -490,7 +492,9 @@ final class Animation {
             let deep = deepAsleep || dozing
             let settle = clamp01((sleepAge - Self.tailFadeStarts) / (Self.tailStops - Self.tailFadeStarts))
             let rest = deep ? 0 : Self.lightSleepTail
-            tailMotion = approach(tailMotion, 1 - (1 - rest) * settle * settle * (3 - 2 * settle), dt / 4)
+            let settled = 1 - (1 - rest) * settle * settle * (3 - 2 * settle)
+            // The tail settles slowly but picks up again within half a second as the cat surfaces.
+            tailMotion = approach(tailMotion, settled, dt / (settled > tailMotion ? 1 : 4))
             tuckPaws = sleepAge >= pawTuckAt
             if !deep {
                 nextDream = max(nextDream, sleepAge + 4)
@@ -499,6 +503,17 @@ final class Animation {
             if stirTwitch {
                 stirTwitch = false
                 if deep { nextEarTwitch = sleepAge }
+            }
+            // Coming up from deep sleep, the cat stirs where it can be seen: a tail ripple and a double ear flick.
+            if surfacing {
+                surfacing = false
+                if !deep {
+                    earTwitchStarted = sleepAge
+                    earTwitchCount = 2
+                    earTwitchSide = chance(0.5) ? 1 : -1
+                    waveCycles = 1
+                    tailPoseStarted = animationTime
+                }
             }
             if sleepAge >= nextDream {
                 dreamStarted = nextDream
