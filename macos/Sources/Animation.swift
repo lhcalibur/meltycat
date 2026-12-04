@@ -80,6 +80,11 @@ final class Animation {
     var asleep: Bool { lastActivity == nil }
     // Only a shake wakes a deep sleeper; ordinary input stirs an ear.
     private(set) var deepAsleep = false
+    // Music is the cat's own activity, not a guest's: its start wakes the cat, and while it plays the cat only dozes.
+    private(set) var musicPlaying = false
+    // Woken by something a guest's doze can't hold (the player's hunt, a song starting) until the cat sleeps again.
+    // A guest that needs a sleeping cat leaves on it.
+    private(set) var roused = false
     // The player is shaking the pointer to hunt, which sends a crab home.
     var playerHunting: Bool { huntStage != .ordinary }
     private var sleepPhaseEnds: TimeInterval = 0
@@ -196,7 +201,22 @@ final class Animation {
         sleepPhaseEnds = start + Self.firstLightSleep
     }
 
+    func hearMusic(_ playing: Bool, now: TimeInterval) {
+        if playing && !musicPlaying && (asleep || guestDoze) {
+            lastActivity = now
+            deepAsleep = false
+            roused = true
+        }
+        musicPlaying = playing
+    }
+
     private func advanceSleepCycle(_ now: TimeInterval) {
+        // Held in light sleep while music plays, so a full light phase follows the last of it.
+        if musicPlaying {
+            deepAsleep = false
+            sleepPhaseEnds = max(sleepPhaseEnds, now + Self.firstLightSleep)
+            return
+        }
         while now >= sleepPhaseEnds {
             deepAsleep.toggle()
             surfacing = !deepAsleep
@@ -350,7 +370,9 @@ final class Animation {
                 if !guestDoze { beginSleep(lastActivity + Self.idleDuration) }
                 beginSleepCycle(lastActivity + Self.idleDuration)
                 self.lastActivity = nil
+                roused = false
             }
+            if huntStage != .ordinary { roused = true }
             if lastActivity == nil { advanceSleepCycle(now) }
             let mouseBurst = distance > 0 && mouseTravel >= Self.mouseWakeDistance
             let stirs = petting || mouseBurst || inputBurst

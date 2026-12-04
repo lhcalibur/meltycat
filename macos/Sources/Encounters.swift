@@ -630,22 +630,27 @@ struct GuestChoreography {
     }
 }
 
-// What lets the crab on stage: it comes only to a deeply sleeping cat, stays while it is wanted, and a shake from the
-// player sends it home until the cat next sleeps deeply. It reads the cat's sleep and never moves it.
+// What lets the crab on stage: it comes only to a deeply sleeping cat, stays while it is wanted, and goes home once
+// the cat is roused, until the cat next sleeps deeply. Whatever roused the cat is the cat's business; only a cat
+// hunting the pointer makes the crab freeze first. It reads the cat's sleep and never moves it.
 struct VisitGate {
     private var admitted = false
-    // The player shooed the guest on this update.
+    // The cat was roused and the guest sent home on this update.
+    private(set) var woken = false
+    // And the player's hunt did it, so the guest freezes before it goes.
     private(set) var shooed = false
 
     // `home`: the guest is hidden or walking home. `onStage`: it is out and playing.
     mutating func update(_ presence: EncounterTrigger.Presence, deepAsleep: Bool, home: Bool, onStage: Bool,
-                         playerHunting: Bool) -> EncounterTrigger.Presence {
+                         playerHunting: Bool, roused: Bool = false) -> EncounterTrigger.Presence {
+        woken = false
         shooed = false
         if presence == .absent {
             admitted = false
-        } else if admitted && onStage && playerHunting {
+        } else if admitted && onStage && (roused || playerHunting) {
             admitted = false
-            shooed = true
+            woken = true
+            shooed = playerHunting
         } else if !admitted && deepAsleep && home {
             admitted = true
         }
@@ -742,7 +747,8 @@ struct EncounterRuntime {
     // `now` is the frame clock; signal times are wall-clock seconds since 1970.
     // While the session is locked everything holds where it is.
     mutating func advance(now: TimeInterval, wallClock: TimeInterval, asleep: Bool, deepAsleep: Bool,
-                          playerHunting: Bool, locked: Bool, catLooking: Bool, attentionOnGuest: Bool,
+                          playerHunting: Bool, roused: Bool = false, locked: Bool, catLooking: Bool,
+                          attentionOnGuest: Bool,
                           bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool)
         -> (guest: Guest?, ask: GuestChoreography.Ask?) {
         if now >= nextPoll && !locked {
@@ -763,11 +769,9 @@ struct EncounterRuntime {
         let home = loop.phase == .hidden || loop.phase == .leaving
         let onStage = !home && loop.phase != .frozen
         presence = gate.update(presence, deepAsleep: deepAsleep, home: home, onStage: onStage,
-                               playerHunting: playerHunting)
-        if gate.shooed {
-            loop.shoo()
-            idle?.shooed()
-        }
+                               playerHunting: playerHunting, roused: roused)
+        if gate.shooed { loop.shoo() }
+        if gate.woken { idle?.shooed() }
         let rounds = loop.rounds
         let frame = loop.advance(dt: dt, presence: presence, catLooking: catLooking, attentionOnGuest: attentionOnGuest,
                                  bracedAtGuest: bracedAtGuest, room: room, reduceMotion: reduceMotion)

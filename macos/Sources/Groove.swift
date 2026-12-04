@@ -75,6 +75,18 @@ struct MusicMood {
     }
 }
 
+// Whether music is playing, for the cat's life rather than its head: held through a track change, a seek or a short
+// pause, so a cut neither wakes the cat again nor lets it sink into deep sleep.
+struct MusicPresence {
+    static let hold = 5.0
+    private var lastHeard: Double?
+
+    mutating func update(now: Double, audible: Bool) -> Bool {
+        if audible { lastHeard = now }
+        return lastHeard.map { now - $0 <= Self.hold } ?? false
+    }
+}
+
 // The head's motion, from -1 to 1: a dip on each beat with a lean that swaps sides, or a slow sway of its own.
 struct Groove {
     static let swayPeriod = 2.6

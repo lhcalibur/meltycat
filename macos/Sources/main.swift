@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let music = MusicListener()
     var musicOn = Settings.musicTest
     var mood = MusicMood()
+    var musicPresence = MusicPresence()
     var groove = Groove()
     lazy var encountersWindow: EncountersWindowController = {
         let controller = EncountersWindowController()
@@ -583,16 +584,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                           overCat: overCat)
         let heard = music.take()
         groove.add(beats: heard.beats)
-        let mode = !musicOn || reduceMotion || sessionLocked ? GrooveMode.off
+        let heardMode = !musicOn || sessionLocked ? GrooveMode.off
             : mood.mode(now: now, lastSound: heard.lastSound, certainty: heard.certainty,
                         tempo: heard.tempo, lastBeat: heard.lastBeat)
-        animation.groove = groove.update(now: now, mode: mode)
+        let playing = musicPresence.update(now: now, audible: heardMode != .off)
+        animation.hearMusic(playing, now: now)
+        animation.groove = groove.update(now: now, mode: reduceMotion ? .off : heardMode)
         var guest: EncounterRuntime.Guest?
         let show = advanceScripted(now: now, perched: perch != nil)
         if scripted == nil && encounters != nil {
             let step = encounters!.advance(now: now, wallClock: Date().timeIntervalSince1970,
                                            asleep: animation.asleep, deepAsleep: animation.deepAsleep,
-                                           playerHunting: animation.playerHunting, locked: sessionLocked,
+                                           playerHunting: animation.playerHunting, roused: animation.roused,
+                                           locked: sessionLocked,
                                            catLooking: animation.catLooking,
                                            attentionOnGuest: animation.attentionOnGuest,
                                            bracedAtGuest: animation.bracedAtGuest,
