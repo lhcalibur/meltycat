@@ -21,11 +21,13 @@ public:
 private:
     struct Row {
         encounters::InstalledEncounter entry;
-        HWND icon, toggle, by, description, trigger, attempt, update, remove, status, signal, guide;
+        HWND icon, title, toggle, by, description, trigger, attempt, update, remove, status, signal, guide;
         int top;
     };
 
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK ListProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
+                                     UINT_PTR, DWORD_PTR context);
     LRESULT OnMessage(UINT message, WPARAM wParam, LPARAM lParam);
     void BuildRows();
     void RefreshFont();
@@ -33,6 +35,7 @@ private:
     void LayoutRows();
     void Scroll(int position);
     void Paint();
+    void PaintList(HDC dc) const;
     void RefreshStatus();
     void RefreshCopyLabel();
     void CopyGuide();
@@ -53,7 +56,7 @@ private:
     std::function<void(encounters::InstalledEncounter)> tryPlay_;
     HWND window_ = nullptr, returnTo_ = nullptr;
     HWND list_ = nullptr, intro_ = nullptr, hint_ = nullptr, choose_ = nullptr, paste_ = nullptr, status_ = nullptr;
-    HFONT font_ = nullptr;
+    HFONT font_ = nullptr, titleFont_ = nullptr;
     std::vector<Row> rows_;
     std::filesystem::path pendingDrop_;
     RECT dropBox_{};

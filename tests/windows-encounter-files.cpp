@@ -246,6 +246,26 @@ void CheckScriptedPeek() {
     Check(changed > 0 && changed < 150, L"moving the aimed peek changes pupil pixels only");
 }
 
+void CheckVectorFade() {
+    std::wstring error;
+    const auto path = cat::ParseVectorPath(L"M 1 1 H 17 V 17 H 1 Z", error);
+    if (!path) throw std::runtime_error("could not prepare vector fade check");
+    const VectorAsset asset{L"overlap", 18, 18, {
+        {*path, Gdiplus::Color(255, 255, 0, 0), {}, 0},
+        {*path, Gdiplus::Color(255, 0, 0, 255), {}, 0},
+    }};
+    Gdiplus::Bitmap bitmap(24, 24, PixelFormat32bppPARGB);
+    {
+        Gdiplus::Graphics graphics(&bitmap);
+        graphics.Clear(Gdiplus::Color(0, 0, 0, 0));
+        DrawVectorAsset(graphics, asset, {12, 12, 0.5f});
+    }
+    Gdiplus::Color pixel;
+    Check(bitmap.GetPixel(12, 12, &pixel) == Gdiplus::Ok && pixel.GetAlpha() >= 126 &&
+          pixel.GetAlpha() <= 128 && pixel.GetRed() == 0 && pixel.GetBlue() >= 253,
+          L"opacity fades overlapping vector shapes as one composited asset");
+}
+
 void CheckNativeStage() {
     auto ballFile = LoadBuiltInEncounter(ID_PAPER_BALL);
     if (!ballFile || !ballFile->scripted) return;
@@ -255,9 +275,10 @@ void CheckNativeStage() {
     cat::Pose pose{};
     const Placement clipped{nullptr, {500, 25}, 1.5f, 1, 12, 485, {0, 0, 1700, 900}};
     DisplayedFrame frame{clipped, pose, skin, false, 255, {}, ball, ball->scripted->Sample(0).asset};
-    Check(frame.TopOutset() == 25 && frame.LeftOutset() == 15, L"scaled overlay clips at work area and narrow ledge");
+    Check(frame.TopOutset() == 25 && frame.LeftOutset() == 224,
+          L"the scripted overlay clips vertically at the work area and retains the roll beside a narrow window");
     Surface stage;
-    Check(RenderCat(stage, frame) && stage.Size().cx == 351 && stage.Size().cy == 322,
+    Check(RenderCat(stage, frame) && stage.Size().cx == 560 && stage.Size().cy == 322,
           L"the actual layered surface preserves the cat box at 150 percent");
     const auto placement = frame.placement;
     frame.asset = ball->scripted->Sample(0.55).asset;
@@ -269,6 +290,18 @@ void CheckNativeStage() {
         const auto y = frame.TopOutset() + placement.topPadding + std::lround(17 * placement.scale);
         Check((pixels[y * stage.Size().cx + x] >> 24) == 255, L"the ball draws at the scaled head location");
     }
+    frame.asset = ball->scripted->Sample(2.0).asset;
+    if (frame.asset && RenderCat(stage, frame)) {
+        const auto pixels = reinterpret_cast<const std::uint32_t*>(stage.Pixels());
+        const auto x = frame.LeftOutset() + std::lround(frame.asset->x * placement.scale);
+        const auto y = frame.TopOutset() + placement.topPadding + std::lround(frame.asset->y * placement.scale);
+        Check(placement.origin.x + std::lround(frame.asset->x * placement.scale) < placement.leftEdge &&
+              (pixels[y * stage.Size().cx + x] >> 24) > 0, L"the Paper Ball remains visible past a narrow ledge");
+    } else {
+        Check(false, L"render the Paper Ball during its roll");
+    }
+    frame.placement.origin.x = 55;
+    Check(frame.LeftOutset() == 55, L"the scripted overlay respects the monitor's left work-area edge");
     frame.placement = {nullptr, {-800, 315}, 1.0f, 1, 16, -1100, {-1200, 0, 0, 900}};
     frame.asset = ball->scripted->Sample(0).asset;
     Check(frame.TopOutset() == 143 && frame.LeftOutset() == 149 && RenderCat(stage, frame),
@@ -304,6 +337,7 @@ int main() {
         CheckSharedFiles();
         CheckLibraryAndStage();
         CheckNativeStage();
+        CheckVectorFade();
         CheckScriptedPeek();
         Gdiplus::GdiplusShutdown(graphics);
         winrt::uninit_apartment();

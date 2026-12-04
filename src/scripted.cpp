@@ -1,4 +1,5 @@
 #include "encounters.h"
+#include "poof.h"
 #include "vector_path.h"
 
 #include <algorithm>
@@ -18,9 +19,23 @@ double Progress(Ease ease, double t) {
     return t;
 }
 
-Gdiplus::Color Fade(Gdiplus::Color color, float opacity) {
-    return {static_cast<BYTE>(std::lround(color.GetAlpha() * opacity)),
-            color.GetRed(), color.GetGreen(), color.GetBlue()};
+void DrawShapes(Gdiplus::Graphics& graphics, const VectorAsset& asset) {
+    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    for (const auto& shape : asset.shapes) {
+        Gdiplus::GraphicsPath path(Gdiplus::FillModeWinding);
+        cat::BuildVectorPath(path, shape.path, [&](std::size_t i, std::size_t j) { return shape.path[i].points[j]; });
+        if (shape.fill) {
+            Gdiplus::SolidBrush fill(*shape.fill);
+            graphics.FillPath(&fill, &path);
+        }
+        if (shape.stroke && shape.lineWidth > 0) {
+            Gdiplus::Pen stroke(*shape.stroke, shape.lineWidth);
+            stroke.SetLineJoin(Gdiplus::LineJoinRound);
+            stroke.SetStartCap(Gdiplus::LineCapRound);
+            stroke.SetEndCap(Gdiplus::LineCapRound);
+            graphics.DrawPath(&stroke, &path);
+        }
+    }
 }
 
 } // namespace
@@ -56,23 +71,27 @@ void ScriptedFrame::ApplyRequest(cat::Animation& animation) const {
 void DrawVectorAsset(Gdiplus::Graphics& graphics, const VectorAsset& asset, const AssetPosition& position) {
     if (position.opacity <= 0) return;
     const auto saved = graphics.Save();
-    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     graphics.TranslateTransform(position.x - asset.width / 2, position.y - asset.height / 2);
     graphics.SetClip(Gdiplus::RectF(0, 0, asset.width, asset.height), Gdiplus::CombineModeIntersect);
-    for (const auto& shape : asset.shapes) {
-        Gdiplus::GraphicsPath path(Gdiplus::FillModeWinding);
-        cat::BuildVectorPath(path, shape.path, [&](std::size_t i, std::size_t j) { return shape.path[i].points[j]; });
-        if (shape.fill) {
-            Gdiplus::SolidBrush fill(Fade(*shape.fill, position.opacity));
-            graphics.FillPath(&fill, &path);
+    if (position.opacity >= 1) {
+        DrawShapes(graphics, asset);
+    } else {
+        // Fade the composited asset so overlapping fills and creases fade at the same rate.
+        Gdiplus::Matrix transform;
+        graphics.GetTransform(&transform);
+        Gdiplus::REAL elements[6]{};
+        transform.GetElements(elements);
+        const auto scale = std::clamp(std::hypot(elements[0], elements[1]), 1.0f, 4.0f);
+        const auto width = static_cast<INT>(std::ceil(asset.width * scale));
+        const auto height = static_cast<INT>(std::ceil(asset.height * scale));
+        Gdiplus::Bitmap layer(width, height, PixelFormat32bppPARGB);
+        {
+            Gdiplus::Graphics target(&layer);
+            target.Clear(Gdiplus::Color(0, 0, 0, 0));
+            target.ScaleTransform(width / asset.width, height / asset.height);
+            DrawShapes(target, asset);
         }
-        if (shape.stroke && shape.lineWidth > 0) {
-            Gdiplus::Pen stroke(Fade(*shape.stroke, position.opacity), shape.lineWidth);
-            stroke.SetLineJoin(Gdiplus::LineJoinRound);
-            stroke.SetStartCap(Gdiplus::LineCapRound);
-            stroke.SetEndCap(Gdiplus::LineCapRound);
-            graphics.DrawPath(&stroke, &path);
-        }
+        DrawWithOpacity(graphics, layer, {0, 0, asset.width, asset.height}, position.opacity);
     }
     graphics.Restore(saved);
 }

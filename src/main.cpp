@@ -308,7 +308,9 @@ struct DisplayedFrame {
 
     LONG LeftOutset() const {
         const float extent = scripted ? scripted->scripted->left : guest.visible ? guest.leftExtent : 0;
-        return std::clamp(Pixels(extent), 0L, std::max(0L, placement.origin.x - placement.leftEdge));
+        // A scripted path needs room for its keys even when the foreground window is narrow.
+        const LONG edge = scripted ? placement.work.left : placement.leftEdge;
+        return std::clamp(Pixels(extent), 0L, std::max(0L, placement.origin.x - edge));
     }
 
     LONG TopOutset() const {

@@ -12,6 +12,9 @@
 #include <algorithm>
 #include <utility>
 
+#include <initguid.h>
+#include <oleacc.h>
+
 namespace {
 
 constexpr wchar_t windowClass[] = L"MeltyCat.Encounters";
@@ -19,6 +22,7 @@ constexpr UINT_PTR statusTimer = 1, copyTimer = 2;
 constexpr UINT copiedDurationMs = 2000;
 constexpr UINT overDropMessage = WM_APP + 1, importDropMessage = WM_APP + 2;
 constexpr int chooseId = 301, pasteId = 302;
+constexpr int crabRowHeight = 138, scriptedRowHeight = 106;
 
 struct Labels {
     const wchar_t *intro, *builtIn, *trash, *tryPlay, *remove, *removeConfirm, *removed,
@@ -134,16 +138,24 @@ private:
     bool acceptable_ = false;
 };
 
-LRESULT CALLBACK ListProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR) {
-    switch (message) {
-    case WM_COMMAND:
-    case WM_DRAWITEM:
-    case WM_CTLCOLORSTATIC:
-    case WM_VSCROLL:
-    case WM_MOUSEWHEEL:
-        return SendMessageW(GetParent(window), message, wParam, lParam);
+struct ChildPlacement {
+    HWND window;
+    int x, y, width, height;
+};
+
+void SetChildPositions(const std::vector<ChildPlacement>& controls) {
+    constexpr UINT flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS;
+    if (controls.empty()) return;
+    auto batch = BeginDeferWindowPos(static_cast<int>(controls.size()));
+    for (const auto& control : controls) {
+        if (!batch) break;
+        batch = DeferWindowPos(batch, control.window, nullptr, control.x, control.y,
+                               control.width, control.height, flags);
     }
-    return DefSubclassProc(window, message, wParam, lParam);
+    if (batch && EndDeferWindowPos(batch)) return;
+    for (const auto& control : controls) {
+        SetWindowPos(control.window, nullptr, control.x, control.y, control.width, control.height, flags);
+    }
 }
 
 void PaintIcon(const DRAWITEMSTRUCT& item, const encounters::EncounterFile& entry) {
@@ -212,8 +224,8 @@ void EncountersWindow::Show(const std::filesystem::path& file) {
         const auto& work = info.rcWork;
         UINT dpi = returnTo_ ? GetDpiForWindow(returnTo_) : GetDpiForSystem();
         if (!dpi) dpi = 96;
-        const auto width = std::min(work.right - work.left, static_cast<LONG>(MulDiv(620, dpi, 96)));
-        const auto height = std::min(work.bottom - work.top, static_cast<LONG>(MulDiv(565, dpi, 96)));
+        const auto width = std::min(work.right - work.left, static_cast<LONG>(MulDiv(570, dpi, 96)));
+        const auto height = std::min(work.bottom - work.top, static_cast<LONG>(MulDiv(460, dpi, 96)));
         CreateWindowExW(WS_EX_CONTROLPARENT, windowClass, menu_.EncountersLabels().title,
                         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN,
                         work.left + (work.right - work.left - width) / 2,
@@ -263,13 +275,16 @@ void EncountersWindow::BuildRows() {
                                right.data(), static_cast<int>(right.size()), nullptr, nullptr, 0) == CSTR_LESS_THAN;
     });
     const auto control = [&](const wchar_t* kind, std::wstring_view text, DWORD style = 0) {
-        auto item = CreateWindowExW(0, kind, std::wstring(text).c_str(), WS_CHILD | WS_VISIBLE | style,
+        auto item = CreateWindowExW(0, kind, std::wstring(text).c_str(), WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | style,
                                     0, 0, 0, 0, list_, nullptr, nullptr, nullptr);
         SendMessageW(item, WM_SETFONT, reinterpret_cast<WPARAM>(font_ ? font_ : GetStockObject(DEFAULT_GUI_FONT)),
                      FALSE);
         return item;
     };
-    int top = 6;
+    winrt::com_ptr<IAccPropServices> accessibility;
+    CoCreateInstance(CLSID_AccPropServices, nullptr, CLSCTX_INPROC_SERVER,
+                     IID_PPV_ARGS(accessibility.put()));
+    int top = 0;
     for (const auto& entry : entries) {
         const auto& meta = entry->metadata;
         const bool crab = static_cast<bool>(entry->crab);
@@ -277,11 +292,18 @@ void EncountersWindow::BuildRows() {
         Row row{};
         row.entry = entry;
         row.top = top;
+        row.title = control(L"STATIC", meta.Name(language), SS_NOPREFIX | SS_ENDELLIPSIS);
+        if (titleFont_) SendMessageW(row.title, WM_SETFONT, reinterpret_cast<WPARAM>(titleFont_), FALSE);
         row.icon = control(L"STATIC", L"", SS_OWNERDRAW);
-        row.toggle = control(L"BUTTON", meta.Name(language), BS_AUTOCHECKBOX | WS_TABSTOP | BS_NOTIFY);
+        row.toggle = control(L"BUTTON", L"", BS_AUTOCHECKBOX | WS_TABSTOP | BS_NOTIFY);
+        if (accessibility) {
+            const std::wstring name(meta.Name(language));
+            accessibility->SetHwndPropStr(row.toggle, static_cast<DWORD>(OBJID_CLIENT), CHILDID_SELF,
+                                          PROPID_ACC_NAME, name.c_str());
+        }
         row.by = control(L"STATIC", builtIn ? std::wstring(label.builtIn) : meta.author + L" · " + meta.version,
                          SS_NOPREFIX | SS_ENDELLIPSIS);
-        row.description = control(L"STATIC", meta.Description(language), SS_NOPREFIX | SS_WORDELLIPSIS);
+        row.description = control(L"STATIC", meta.Description(language), SS_NOPREFIX);
         if (crab) {
             row.status = control(L"STATIC", L"", SS_NOPREFIX);
             row.signal = control(L"STATIC", L"", SS_NOPREFIX);
@@ -298,7 +320,7 @@ void EncountersWindow::BuildRows() {
         const bool on = crab ? menu_.EncountersEnabled() : library_.Enabled(meta.id);
         SendMessageW(row.toggle, BM_SETCHECK, on ? BST_CHECKED : BST_UNCHECKED, 0);
         rows_.push_back(std::move(row));
-        top += crab ? 154 : 123;
+        top += crab ? crabRowHeight : scriptedRowHeight;
     }
     Layout();
     RefreshCopyLabel();
@@ -312,22 +334,27 @@ void EncountersWindow::SetTryAvailable(bool available) {
 }
 
 void EncountersWindow::RefreshFont() {
-    const auto previous = font_;
+    const auto previous = font_, previousTitle = titleFont_;
     const auto dpi = GetDpiForWindow(window_);
     NONCLIENTMETRICSW metrics{sizeof(metrics)};
     font_ = SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi)
         ? CreateFontIndirectW(&metrics.lfMessageFont) : nullptr;
     const auto font = font_ ? font_ : GetStockObject(DEFAULT_GUI_FONT);
+    auto title = metrics.lfMessageFont;
+    title.lfWeight = FW_SEMIBOLD;
+    titleFont_ = font_ ? CreateFontIndirectW(&title) : nullptr;
     for (const auto control : {intro_, hint_, choose_, paste_, status_}) {
-        SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+        SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
     }
     for (const auto& row : rows_) {
+        SendMessageW(row.title, WM_SETFONT, reinterpret_cast<WPARAM>(titleFont_ ? titleFont_ : font), FALSE);
         for (const auto control : {row.toggle, row.by, row.description, row.trigger, row.attempt,
                                    row.update, row.remove, row.status, row.signal, row.guide}) {
-            if (control) SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+            if (control) SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         }
     }
     if (previous) DeleteObject(previous);
+    if (previousTitle) DeleteObject(previousTitle);
 }
 
 void EncountersWindow::Layout() {
@@ -336,17 +363,19 @@ void EncountersWindow::Layout() {
     GetClientRect(window_, &bounds);
     const UINT dpi = GetDpiForWindow(window_);
     const auto px = [dpi](int x) { return MulDiv(x, dpi, 96); };
-    const auto width = std::max(0L, bounds.right - px(24));
+    const auto width = std::max(0L, bounds.right - px(36));
     const int dropTop = std::max(px(86), static_cast<int>(bounds.bottom) - px(116));
-    MoveWindow(intro_, px(12), px(12), width, px(45), TRUE);
-    MoveWindow(list_, px(12), px(57), width, dropTop - px(61), TRUE);
-    dropBox_ = {px(12), dropTop, bounds.right - px(12), dropTop + px(73)};
-    MoveWindow(hint_, px(22), dropTop + px(7), std::max(0L, width - px(18)), px(22), TRUE);
-    MoveWindow(choose_, px(22), dropTop + px(34), px(130), px(29), TRUE);
-    MoveWindow(paste_, px(160), dropTop + px(34), px(105), px(29), TRUE);
-    MoveWindow(status_, px(12), dropTop + px(80), width, px(35), TRUE);
+    dropBox_ = {px(18), dropTop, bounds.right - px(18), dropTop + px(73)};
+    SetChildPositions({
+        {intro_, px(18), px(12), static_cast<int>(width), px(38)},
+        {list_, px(18), px(48), static_cast<int>(width), dropTop - px(55)},
+        {hint_, px(28), dropTop + px(7), std::max(0, static_cast<int>(width) - px(18)), px(22)},
+        {choose_, px(28), dropTop + px(34), px(130), px(29)},
+        {paste_, px(166), dropTop + px(34), px(105), px(29)},
+        {status_, px(18), dropTop + px(80), static_cast<int>(width), px(35)},
+    });
     LayoutRows();
-    InvalidateRect(window_, nullptr, TRUE);
+    RedrawWindow(window_, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
 void EncountersWindow::LayoutRows() {
@@ -354,39 +383,99 @@ void EncountersWindow::LayoutRows() {
     GetClientRect(list_, &bounds);
     const UINT dpi = GetDpiForWindow(window_);
     const auto px = [dpi](int x) { return MulDiv(x, dpi, 96); };
-    const int content = rows_.empty() ? 0 : px(rows_.back().top + (rows_.back().entry->crab ? 154 : 123));
+    const int content = rows_.empty() ? 0 : px(rows_.back().top +
+        (rows_.back().entry->crab ? crabRowHeight : scriptedRowHeight));
     scroll_ = std::clamp(scroll_, 0, std::max(0, content - static_cast<int>(bounds.bottom)));
     SCROLLINFO state{sizeof(state), SIF_RANGE | SIF_PAGE | SIF_POS, 0, std::max(0, content - 1),
                      static_cast<UINT>(bounds.bottom), scroll_, 0};
-    SetScrollInfo(list_, SB_VERT, &state, TRUE);
+    SetScrollInfo(list_, SB_VERT, &state, FALSE);
     GetClientRect(list_, &bounds);
+    const auto language = menu_.Language();
+    const HDC dc = GetDC(list_);
+    const auto old = dc && titleFont_ ? SelectObject(dc, titleFont_) : nullptr;
+    std::vector<ChildPlacement> controls;
+    controls.reserve(rows_.size() * 9);
     for (const auto& row : rows_) {
         const auto place = [&](HWND control, int x, int y, int width, int height) {
-            if (control) MoveWindow(control, px(x), px(row.top + y) - scroll_, width, px(height), TRUE);
+            if (control) controls.push_back({control, x, px(row.top + y) - scroll_, std::max(0, width), px(height)});
         };
-        const auto width = std::max(0L, bounds.right - px(80));
-        place(row.icon, 8, 3, px(57), 51);
-        place(row.toggle, 72, 0, width, 21);
-        place(row.by, 72, 21, width, 19);
-        place(row.description, 72, 40, width, 36);
+        const int right = bounds.right - px(12);
+        const int textX = px(76), switchX = right - px(22), actionX = switchX - px(75);
+        const int textRight = row.attempt ? actionX - px(10) : switchX - px(12);
+        const int textWidth = std::max(0, textRight - textX);
+        const auto name = row.entry->metadata.Name(language);
+        SIZE size{px(120), 0};
+        if (dc) GetTextExtentPoint32W(dc, name.data(), static_cast<int>(name.size()), &size);
+        const int titleWidth = std::min(static_cast<int>(size.cx) + px(3), 3 * textWidth / 5);
+        const int tagX = textX + titleWidth + px(5);
+        place(row.icon, px(13), 22, px(48), 48);
+        place(row.title, textX, 11, titleWidth, 20);
+        place(row.by, tagX, 11, textRight - tagX, 20);
+        place(row.description, textX, 34, textWidth, 43);
+        place(row.toggle, switchX, row.guide ? 49 : 40, px(22), 23);
         if (row.guide) {
-            place(row.status, 72, 77, width, 21);
-            place(row.signal, 72, 98, width, 20);
-            place(row.guide, 72, 120, px(178), 27);
+            place(row.status, textX, 78, textWidth, 18);
+            place(row.signal, textX, 95, textWidth, 18);
+            place(row.guide, textX, 113, px(164), 21);
         } else {
-            place(row.trigger, 72, 75, width, 18);
-            place(row.attempt, 72, 93, px(78), 25);
-            place(row.update, 158, 93, px(85), 25);
-            place(row.remove, 251, 93, px(85), 25);
+            place(row.trigger, textX, 79, textWidth, 24);
+            place(row.attempt, actionX, row.remove ? 9 : 38, px(67), 24);
+            place(row.update, actionX, 39, px(67), 24);
+            place(row.remove, actionX, 69, px(67), 24);
         }
     }
-    InvalidateRect(list_, nullptr, TRUE);
+    if (old) SelectObject(dc, old);
+    if (dc) ReleaseDC(list_, dc);
+    // Preserve no pixels from the old rows. Repaint the viewport and its controls after every move is in place.
+    SetChildPositions(controls);
+    RedrawWindow(list_, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
 
 void EncountersWindow::Scroll(int position) {
     if (scroll_ == position) return;
     scroll_ = position;
     LayoutRows();
+}
+
+LRESULT CALLBACK EncountersWindow::ListProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
+                                           UINT_PTR, DWORD_PTR context) {
+    const auto self = reinterpret_cast<EncountersWindow*>(context);
+    switch (message) {
+    case WM_ERASEBKGND:
+        return TRUE;
+    case WM_PAINT: {
+        PAINTSTRUCT paint{};
+        const auto dc = BeginPaint(window, &paint);
+        self->PaintList(dc);
+        EndPaint(window, &paint);
+        return 0;
+    }
+    case WM_PRINTCLIENT:
+        self->PaintList(reinterpret_cast<HDC>(wParam));
+        return 0;
+    case WM_COMMAND:
+    case WM_DRAWITEM:
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLORBTN:
+    case WM_VSCROLL:
+    case WM_MOUSEWHEEL:
+        return SendMessageW(GetParent(window), message, wParam, lParam);
+    }
+    return DefSubclassProc(window, message, wParam, lParam);
+}
+
+void EncountersWindow::PaintList(HDC dc) const {
+    RECT bounds{};
+    GetClientRect(list_, &bounds);
+    FillRect(dc, &bounds, GetSysColorBrush(COLOR_WINDOW));
+    const UINT dpi = GetDpiForWindow(window_);
+    for (const auto& row : rows_) {
+        if (row.top == 0) continue;
+        const int y = MulDiv(row.top, dpi, 96) - scroll_;
+        if (y < 0 || y >= bounds.bottom) continue;
+        const RECT line{MulDiv(76, dpi, 96), y, bounds.right, y + 1};
+        FillRect(dc, &line, GetSysColorBrush(COLOR_3DSHADOW));
+    }
 }
 
 void EncountersWindow::Paint() {
@@ -577,14 +666,14 @@ LRESULT EncountersWindow::OnMessage(UINT message, WPARAM wParam, LPARAM lParam) 
     switch (message) {
     case WM_CREATE: {
         const auto control = [&](const wchar_t* kind, DWORD ex, DWORD style, int id = 0) {
-            auto handle = CreateWindowExW(ex, kind, L"", WS_CHILD | WS_VISIBLE | style,
+            auto handle = CreateWindowExW(ex, kind, L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | style,
                                           0, 0, 0, 0, window_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
                                           nullptr, nullptr);
             return handle;
         };
         intro_ = control(L"STATIC", 0, SS_NOPREFIX);
         list_ = control(L"STATIC", WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT, WS_VSCROLL | WS_CLIPCHILDREN);
-        SetWindowSubclass(list_, ListProc, 1, 0);
+        SetWindowSubclass(list_, ListProc, 1, reinterpret_cast<DWORD_PTR>(this));
         hint_ = control(L"STATIC", 0, SS_NOPREFIX);
         choose_ = control(L"BUTTON", 0, WS_TABSTOP, chooseId);
         paste_ = control(L"BUTTON", 0, WS_TABSTOP, pasteId);
@@ -632,12 +721,15 @@ LRESULT EncountersWindow::OnMessage(UINT message, WPARAM wParam, LPARAM lParam) 
     case WM_PAINT:
         Paint();
         return 0;
-    case WM_CTLCOLORSTATIC:
-        if (GetParent(reinterpret_cast<HWND>(lParam)) == list_) {
+    case WM_CTLCOLORBTN:
+    case WM_CTLCOLORSTATIC: {
+        const auto control = reinterpret_cast<HWND>(lParam);
+        if (GetParent(control) == list_) {
             SetBkColor(reinterpret_cast<HDC>(wParam), GetSysColor(COLOR_WINDOW));
             return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
         }
         break;
+    }
     case WM_DRAWITEM: {
         const auto& item = *reinterpret_cast<const DRAWITEMSTRUCT*>(lParam);
         for (const auto& row : rows_) {
@@ -716,6 +808,7 @@ LRESULT EncountersWindow::OnMessage(UINT message, WPARAM wParam, LPARAM lParam) 
         rows_.clear();
         pendingDrop_.clear();
         if (font_) DeleteObject(std::exchange(font_, nullptr));
+        if (titleFont_) DeleteObject(std::exchange(titleFont_, nullptr));
         scroll_ = 0;
         dragOver_ = false;
         copiedUntil_ = 0;

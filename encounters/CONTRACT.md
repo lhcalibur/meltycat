@@ -764,12 +764,18 @@ To be settled for v0.4 and written back here:
   unlettered volumes are outside this implementation's measured scope.
 - **Stage above the cat** (3.6), Windows. The ball's centre starts at -150 cat units, so its full box extends
   159 units above the cat's box. The Windows layered surface grows upward to the work area boundary and preserves
-  the cat's original position. The native test renders a 150% case with 25 pixels between the overlay and work
-  area top, checks the scaled landing at (56, 17), and checks a narrow ledge and a negative-coordinate monitor
-  rectangle. Win32 accepts the expanded hidden overlay and returns `HTTRANSPARENT`; interactive display and
+  the cat's original position. The native test renders a 150% case with 25 pixels of available upward growth,
+  checks the scaled landing at (56, 17), and samples the roll beyond a narrow foreground window while preserving
+  the monitor's left work-area boundary. It also checks a negative-coordinate monitor rectangle and that overlapping
+  vector shapes fade as a single Asset. Win32 accepts the expanded hidden overlay and returns `HTTRANSPARENT`; interactive display and
   click-through cases are checked separately.
 - **Windows desktop smoke check**, 2026-12-03. With the v0.3 switch file set to `on`, the test build showed
   the crab on a real Codex signal and disabled Paper Ball's Try while the crab held the stage. The Paper Ball
   switch began off. Opening a fixture with the Windows file association imported and enabled it through the
   same running instance. A version-2 fixture showed the `formatVersion` refusal in the window. The operator
   confirmed one Paper Ball play through Try and one after moving a dummy file to the Recycle Bin.
+  The operator then restored that file without a new play, and it returned to its original path.
+  Moving three dummy files to the Recycle Bin in one Explorer action also produced exactly one play.
+  The operator also confirmed that a second deletion during Paper Ball did not cause a second play or replay.
+  A later 30-second Codex command brought the crab into view during a real turn.
+  The operator confirmed that deletion with both trash listeners off and re-enabling Paper Ball stayed quiet.
