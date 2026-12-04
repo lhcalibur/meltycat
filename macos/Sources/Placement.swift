@@ -54,6 +54,44 @@ func perchWindow(in windows: [FrontWindow], app pid: pid_t, previous: CGWindowID
     return windows.first.flatMap { front(of: $0.pid) }
 }
 
+// An ordinary window on screen, from the window server's description; titles are never read, so no screen recording
+// prompt. Minimised windows and those on other Spaces carry no on-screen flag.
+func listedWindow(_ info: [String: Any]) -> FrontWindow? {
+    guard info[kCGWindowIsOnscreen as String] as? Bool == true,
+          let owner = info[kCGWindowOwnerPID as String] as? pid_t,
+          info[kCGWindowLayer as String] as? Int == 0,
+          (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+          let id = info[kCGWindowNumber as String] as? CGWindowID,
+          let bounds = info[kCGWindowBounds as String],
+          let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary), !frame.isEmpty else { return nil }
+    return FrontWindow(pid: owner, id: id, frame: frame)
+}
+
+// Listing every window on screen each frame kept the window server busy in proportion to how many were open. The
+// cat follows the one window it sits on, which is cheap to ask for, and lists them all only a few times a second
+// (for windows that come to cover it), when another app comes forward, or when the followed window has gone.
+struct WindowLookup {
+    enum Query: Equatable {
+        case all
+        case one(CGWindowID)
+    }
+
+    static let fullInterval = 0.25
+    private var app: pid_t?
+    private var lastFull = -Double.infinity
+
+    mutating func next(now: Double, app pid: pid_t, tracked: FrontWindow?) -> Query {
+        guard let tracked, pid == app, now - lastFull < Self.fullInterval else {
+            app = pid
+            lastFull = now
+            return .all
+        }
+        return .one(tracked.id)
+    }
+
+    mutating func lost() { lastFull = -.infinity }
+}
+
 func findPlacement(frame: CGRect, screen: CGRect, work: CGRect) -> Placement? {
     // Zoomed Mac windows fill the work area rather than the whole display.
     if covers(frame, screen) || covers(frame, work) { return nil }

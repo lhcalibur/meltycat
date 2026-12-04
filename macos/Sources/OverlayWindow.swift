@@ -129,16 +129,13 @@ var primaryScreenHeight: CGFloat { NSScreen.screens.first?.frame.height ?? 0 }
 func queryFrontWindow(of pid: pid_t, previous: CGWindowID?) -> FrontWindow? {
     guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] else { return nil }
-    let listed = windows.compactMap { info -> FrontWindow? in
-        guard let owner = info[kCGWindowOwnerPID as String] as? pid_t,
-              info[kCGWindowLayer as String] as? Int == 0,
-              (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-              let id = info[kCGWindowNumber as String] as? CGWindowID,
-              let bounds = info[kCGWindowBounds as String],
-              let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary), !frame.isEmpty else { return nil }
-        return FrontWindow(pid: owner, id: id, frame: frame)
-    }
-    return perchWindow(in: listed, app: pid, previous: previous)
+    return perchWindow(in: windows.compactMap(listedWindow), app: pid, previous: previous)
+}
+
+// The one window the cat sits on, where it is now; nil once it is closed, minimised or moved to another Space.
+func queryWindow(_ id: CGWindowID) -> FrontWindow? {
+    guard let described = CGWindowListCreateDescriptionFromArray([id] as CFArray) as? [[String: Any]] else { return nil }
+    return described.first.flatMap(listedWindow)
 }
 
 func findPerch(on window: FrontWindow) -> Perch? {

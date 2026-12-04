@@ -288,6 +288,35 @@ do {
           "stays on the previous window when the front app has none, as Finder after a click on the desktop")
     check(perchWindow(in: [editor], app: 1, previous: nil) == editor, "takes the top window with none before")
     check(perchWindow(in: [], app: 1, previous: 20) == nil, "finds nothing on an empty screen")
+
+    // Between full window lists only the window the cat sits on is asked for, which costs the window server far less.
+    var lookup = WindowLookup()
+    check(lookup.next(now: 0, app: 1, tracked: nil) == .all, "lookup: the first look lists every window")
+    check(lookup.next(now: 0.02, app: 1, tracked: editor) == .one(20), "lookup: then follows just the window it sits on")
+    check(lookup.next(now: 0.24, app: 1, tracked: editor) == .one(20), "lookup: frame after frame")
+    check(lookup.next(now: 0.26, app: 1, tracked: editor) == .all,
+          "lookup: a full list a few times a second, for windows that come to cover it")
+    check(lookup.next(now: 0.28, app: 2, tracked: editor) == .all, "lookup: and at once when another app comes forward")
+    check(lookup.next(now: 0.30, app: 2, tracked: nil) == .all, "lookup: with no window to follow, the full list")
+    check(lookup.next(now: 0.32, app: 2, tracked: editor) == .one(20), "lookup: following again")
+    lookup.lost()
+    check(lookup.next(now: 0.34, app: 2, tracked: editor) == .all,
+          "lookup: a followed window that has gone brings the full list back at once")
+
+    // One window's description as the window server gives it.
+    let info: [String: Any] = [
+        kCGWindowOwnerPID as String: Int32(4), kCGWindowLayer as String: 0, kCGWindowAlpha as String: 1.0,
+        kCGWindowNumber as String: UInt32(40), kCGWindowIsOnscreen as String: true,
+        kCGWindowBounds as String: CGRect(x: 10, y: 20, width: 300, height: 200).dictionaryRepresentation,
+    ]
+    check(listedWindow(info) == FrontWindow(pid: 4, id: 40, frame: CGRect(x: 10, y: 20, width: 300, height: 200)),
+          "reads a window's owner, number and frame")
+    var away = info
+    away.removeValue(forKey: kCGWindowIsOnscreen as String)
+    check(listedWindow(away) == nil, "skips a window that is minimised or on another Space")
+    var menu = info
+    menu[kCGWindowLayer as String] = 25
+    check(listedWindow(menu) == nil, "skips menus and panels above ordinary windows")
 }
 
 do {

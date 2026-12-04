@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var lastFrameTime: TimeInterval = 0
     let windowQueue = DispatchQueue(label: "io.github.viztopia.meltycat.windows", qos: .userInteractive)
     var frontWindow: FrontWindow?
+    var windowLookup = WindowLookup()
     var presence = PerchPresence()
     var poofs: [PoofWindow] = []
     var appearStart: TimeInterval?
@@ -447,13 +448,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lookingUp = true
         let pid = app.processIdentifier
         let previous = frontWindow?.id
+        let query = windowLookup.next(now: CACurrentMediaTime(), app: pid, tracked: frontWindow)
         windowQueue.async { [weak self] in
-            let window = queryFrontWindow(of: pid, previous: previous)
+            let window: FrontWindow?
+            switch query {
+            case .all: window = queryFrontWindow(of: pid, previous: previous)
+            case .one(let id): window = queryWindow(id)
+            }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.lookingUp = false
                 // An answer for an app that has since lost focus is stale.
                 guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+                // The followed window has gone: keep the cat where it is until the full list says where it goes.
+                if case .one = query, window == nil {
+                    self.windowLookup.lost()
+                    return
+                }
                 let moved = window?.id != self.frontWindow?.id
                 self.frontWindow = window
                 if moved && !self.screensAsleep { self.frame() }
