@@ -51,6 +51,7 @@ FLAGS=(
     -framework QuartzCore
     -framework CoreAudio
     -import-objc-header "$ROOT/BTTBridge.h"
+    -Xlinker -weak-lswiftCoreAudio
 )
 
 TMP="$(mktemp -d)"
@@ -71,6 +72,13 @@ swiftc "${FLAGS[@]}" -target "x86_64-apple-macos$MIN_MACOS" "${SOURCES[@]}" "${B
 
 echo "==> Creating universal binary"
 lipo -create "$TMP/${APP_NAME}_arm64" "$TMP/${APP_NAME}_x86_64" -output "$MACOS_DIR/$APP_NAME"
+# Music needs macOS 14.2; below it libswiftCoreAudio may be missing, and a strong link would stop the app launching.
+for arch in arm64 x86_64; do
+    if ! otool -arch "$arch" -l "$MACOS_DIR/$APP_NAME" | grep -A2 LC_LOAD_WEAK_DYLIB | grep -q libswiftCoreAudio; then
+        echo "libswiftCoreAudio is not weakly linked ($arch)" >&2
+        exit 1
+    fi
+done
 lipo -info "$MACOS_DIR/$APP_NAME"
 
 # Apple Silicon refuses to run unsigned binaries. Releases are signed with the MeltyCat certificate, so macOS keeps a
