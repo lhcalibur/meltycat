@@ -39,7 +39,8 @@ Nine built-in skins, 15 interface languages.
 ## Encounters
 
 Turn on **Encounters…** in the menu, and a little crab sometimes sneaks over while your cat naps. Connect Claude
-Code or Codex, and it also visits while your AI works on your request.
+Code or Codex, and it also visits while your AI works on your request. Turn on the Paper Ball, and every file you
+throw away drops onto the cat's head. You can add Encounters others made, or have your AI make one.
 
 <p align="center"><img src="assets/preview-encounters.gif" width="480" alt="A crab creeps toward a sleeping tuxedo cat, freezes when the cat peeks, holds its breath, and bolts home once the cat springs up"></p>
 
