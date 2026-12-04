@@ -156,12 +156,62 @@ do {
     check(d.still(5.5).last!.alert == 1, "stays awake for 6 s after the last activity")
     check(d.still(1).last!.alert == 0, "falls asleep after 6 s idle")
 
-    let sleep = d.still(40)
-    check(abs(sleep[4 * 60].tailMotion - 1) < 1e-6, "tail keeps swinging for the first 5 s of sleep")
-    check(sleep.last!.tailMotion == 0, "tail settles by 12.5 s of sleep")
-    check(sleep.contains { $0.dreamCount > 0 }, "dreams float up once asleep")
-    check(sleep.contains { $0.earTwitch != 0 }, "ears twitch during sleep")
-    check(sleep.allSatisfy { $0.eyeOpen == 0 && $0.alert == 0 }, "eyes stay shut while asleep")
+    let light = d.still(40)
+    check(abs(light[4 * 60].tailMotion - 1) < 1e-6, "tail keeps swinging for the first 5 s of sleep")
+    check(abs(light.last!.tailMotion - 0.35) < 1e-6, "a light sleeper's tail slows to a lazy swing by 12.5 s")
+    check(!d.animation.deepAsleep && light.allSatisfy { $0.dreamCount == 0 && $0.earTwitch == 0 },
+          "light sleep: no Zs, ears still")
+    check(light.allSatisfy { $0.eyeOpen == 0 && $0.alert == 0 }, "eyes stay shut while asleep")
+
+    let deep = d.still(40)
+    check(d.animation.deepAsleep, "sleeps deeply after 45 s of light sleep")
+    check(deep.last!.tailMotion == 0, "a deep sleeper's tail rests")
+    check(deep.contains { $0.dreamCount > 0 }, "Zs float up in deep sleep")
+    check(deep.contains { $0.earTwitch != 0 }, "ears twitch now and then in deep sleep")
+}
+
+do {
+    var d = Driver(seed: 17)
+    _ = d.still(30)
+    check(!d.animation.deepAsleep && d.jiggle(0.5).last!.alert == 1, "ordinary input wakes a light sleeper")
+
+    _ = d.still(6.5 + 46)
+    check(d.animation.deepAsleep, "deep asleep again")
+    let stirred = d.jiggle(0.5) + d.still(0.6)
+    check(stirred.allSatisfy { $0.alert == 0 } && d.animation.deepAsleep, "ordinary mouse travel doesn't wake a deep sleeper")
+    check(stirred.contains { $0.earTwitch != 0 }, "but twitches an ear")
+    _ = d.still(3)
+    _ = d.step(to: d.cursor, input: true)
+    _ = d.still(0.3)
+    _ = d.step(to: d.cursor, input: true)
+    check(d.still(0.5).last!.alert == 0, "nor do two key presses, as when switching windows")
+
+    let petted = d.stroke(12)
+    check(petted.allSatisfy { $0.alert == 0 } && petted.contains { $0.petSymbolCount > 0 },
+          "petting a deep sleeper draws hearts without waking it")
+
+    _ = d.still(2)
+    let shaken = d.shake(0.5)
+    check(shaken.last!.alert > 0.5 && shaken.last!.hunt > 0.5 && !d.animation.deepAsleep,
+          "a shake wakes a deep sleeper straight into the hunt")
+}
+
+do {
+    var d = Driver(seed: 19)
+    var seconds = 0
+    while !d.animation.deepAsleep && seconds < 60 {
+        _ = d.still(1)
+        seconds += 1
+    }
+    let deepFrom = seconds
+    while d.animation.deepAsleep && seconds < 300 {
+        _ = d.still(1)
+        seconds += 1
+    }
+    check((45...46).contains(deepFrom), "the first light sleep lasts 45 s, got \(deepFrom) s")
+    check((120...181).contains(seconds - deepFrom), "deep sleep lasts 2 to 3 minutes, got \(seconds - deepFrom) s")
+    check(d.still(1).last!.dreamCount == 0, "back in light sleep the Zs stop")
+    check(d.jiggle(0.5).last!.alert == 1, "and ordinary input wakes it again")
 }
 
 do {
