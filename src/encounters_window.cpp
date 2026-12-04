@@ -481,14 +481,20 @@ void EncountersWindow::PaintList(HDC dc) const {
 void EncountersWindow::Paint() {
     PAINTSTRUCT paint{};
     const auto dc = BeginPaint(window_, &paint);
-    const auto color = dragOver_ ? GetSysColor(COLOR_HIGHLIGHT) : GetSysColor(COLOR_3DSHADOW);
-    const auto pen = CreatePen(PS_DASH, 1, color);
-    const auto oldPen = SelectObject(dc, pen);
-    const auto oldBrush = SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
-    Rectangle(dc, dropBox_.left, dropBox_.top, dropBox_.right, dropBox_.bottom);
-    SelectObject(dc, oldBrush);
-    SelectObject(dc, oldPen);
-    DeleteObject(pen);
+    if (dragOver_) {
+        FillRect(dc, &dropBox_, GetSysColorBrush(COLOR_HIGHLIGHT));
+        auto outline = dropBox_;
+        InflateRect(&outline, -1, -1);
+        FrameRect(dc, &outline, GetSysColorBrush(COLOR_HIGHLIGHTTEXT));
+    } else {
+        const auto pen = CreatePen(PS_DASH, 1, GetSysColor(COLOR_3DSHADOW));
+        const auto oldPen = SelectObject(dc, pen);
+        const auto oldBrush = SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
+        Rectangle(dc, dropBox_.left, dropBox_.top, dropBox_.right, dropBox_.bottom);
+        SelectObject(dc, oldBrush);
+        SelectObject(dc, oldPen);
+        DeleteObject(pen);
+    }
     EndPaint(window_, &paint);
 }
 
@@ -724,6 +730,12 @@ LRESULT EncountersWindow::OnMessage(UINT message, WPARAM wParam, LPARAM lParam) 
     case WM_CTLCOLORBTN:
     case WM_CTLCOLORSTATIC: {
         const auto control = reinterpret_cast<HWND>(lParam);
+        if (control == hint_ && dragOver_) {
+            const auto dc = reinterpret_cast<HDC>(wParam);
+            SetTextColor(dc, GetSysColor(COLOR_HIGHLIGHTTEXT));
+            SetBkColor(dc, GetSysColor(COLOR_HIGHLIGHT));
+            return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_HIGHLIGHT));
+        }
         if (GetParent(control) == list_) {
             SetBkColor(reinterpret_cast<HDC>(wParam), GetSysColor(COLOR_WINDOW));
             return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
@@ -747,10 +759,13 @@ LRESULT EncountersWindow::OnMessage(UINT message, WPARAM wParam, LPARAM lParam) 
             RefreshCopyLabel();
         }
         return 0;
-    case overDropMessage:
-        dragOver_ = wParam != 0;
-        InvalidateRect(window_, &dropBox_, TRUE);
+    case overDropMessage: {
+        const bool over = wParam != 0;
+        if (dragOver_ == over) return 0;
+        dragOver_ = over;
+        RedrawWindow(window_, &dropBox_, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
         return 0;
+    }
     case importDropMessage: {
         auto path = std::exchange(pendingDrop_, {});
         if (!path.empty()) ImportFile(path);

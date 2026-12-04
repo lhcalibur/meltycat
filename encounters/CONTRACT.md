@@ -782,3 +782,9 @@ To be settled for v0.4 and written back here:
   The operator confirmed that deletion with both trash listeners off and re-enabling Paper Ball stayed quiet.
   Manual lock mid-play was skipped with the maintainer's approval. The automated stage test covers
   cancellation and verifies that blocked playback does not resume.
+  On 2026-12-04 the operator confirmed in Windows Try that the revised bounce continued smoothly through the apex.
+  Moving a disposable file to the Windows Recycle Bin then played the revised bounce once, smoothly.
+  Choose File imported and enabled the bounce comparison Encounter at version 1.
+  The Windows Update dialog replaced that Encounter with version 2 and preserved its off switch.
+  The Windows Remove dialog removed the comparison Encounter and cleared its saved switch.
+  Explorer drag and drop imported the Windows QA Encounter and enabled it.
