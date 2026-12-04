@@ -788,3 +788,7 @@ To be settled for v0.4 and written back here:
   The Windows Update dialog replaced that Encounter with version 2 and preserved its off switch.
   The Windows Remove dialog removed the comparison Encounter and cleared its saved switch.
   Explorer drag and drop imported the Windows QA Encounter and enabled it.
+  The operator confirmed that the full drop-zone highlight was clearly visible during a file drag.
+  Paste imported the Windows QA Encounter from clipboard JSON and enabled it.
+  The operator confirmed that Windows sleep and wake produced no play and the next disposable file triggered one play.
+  The operator verified that Win+D hid the cat on the desktop and restoring the windows returned it to a visible perch.
