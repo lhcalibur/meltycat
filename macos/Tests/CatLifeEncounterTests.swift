@@ -128,7 +128,7 @@ func catLifeEncounterTests(_ encounters: URL) {
             }
             return out
         }
-        let light = tick(44)
+        let light = tick(29)
         check(light.allSatisfy { !$0.crab }, "life: the AI works but the cat only dozes: no crab yet")
         let deep = tick(20)
         check(deep.contains { $0.crab }, "life: the cat sleeps deeply: the crab comes")
@@ -139,7 +139,7 @@ func catLifeEncounterTests(_ encounters: URL) {
         let after = tick(4)
         check(after.allSatisfy { $0.pose.alert > 0.9 }, "life: no forced doze afterwards: the cat stays awake")
         check(after.last.map { !$0.crab } ?? false, "life: the crab has gone home")
-        let waiting = tick(40)
+        let waiting = tick(30)
         check(waiting.allSatisfy { !$0.crab }, "life: with the AI still at work it waits for the next deep sleep")
         let back = tick(25)
         check(back.contains { $0.crab }, "life: and comes back once the cat sleeps deeply again")

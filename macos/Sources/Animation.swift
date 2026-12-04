@@ -37,7 +37,7 @@ final class Animation {
     private static let tailFadeStarts: CGFloat = 5
     private static let tailStops: CGFloat = 12.5
     // Provisional, for play-testing: a nap starts light, deepens after 45 s, then cycles deep and light.
-    private static let firstLightSleep: TimeInterval = 45
+    private static let firstLightSleep: TimeInterval = 30
     private static let deepSleep: ClosedRange<CGFloat> = 120...180
     private static let lightSleep: ClosedRange<CGFloat> = 25...40
     private static let lightSleepTail: CGFloat = 0.5
