@@ -262,6 +262,32 @@ do {
     let twins = [CGRect(x: 100, y: 100, width: 800, height: 500), CGRect(x: 100, y: 100, width: 800, height: 500)]
     check(perchWindowIndex(twins) == 0, "keeps the front of two windows with the same frame")
     check(perchWindowIndex([]) == nil, "finds nothing without windows")
+
+    // Every app's windows, front to back. Clicking the desktop brings Finder forward without raising its windows.
+    let editor = FrontWindow(pid: 2, id: 20, frame: CGRect(x: 200, y: 100, width: 1000, height: 700))
+    let buried = FrontWindow(pid: 1, id: 10, frame: CGRect(x: 300, y: 200, width: 800, height: 500))
+    let open = FrontWindow(pid: 1, id: 11, frame: CGRect(x: 1300, y: 200, width: 400, height: 300))
+    check(perchWindow(in: [editor, buried], app: 1, previous: 20) == editor,
+          "stays on the previous window when the front app's window is buried under it")
+    check(perchWindow(in: [editor, buried], app: 1, previous: 99) == editor,
+          "takes the top window when the previous one is gone")
+    check(perchWindow(in: [editor, buried], app: 1, previous: 10) == editor,
+          "never stays on a previous window that is now buried, as after the desktop was shown and hidden again")
+    let small = FrontWindow(pid: 3, id: 30, frame: CGRect(x: 1100, y: 50, width: 200, height: 200))
+    check(perchWindow(in: [small, editor, buried], app: 1, previous: 20) == small,
+          "nor on one whose corner another window now covers")
+    check(perchWindow(in: [editor, open, buried], app: 1, previous: 20) == open,
+          "moves to the front app's window when nothing covers its corner")
+    let beside = FrontWindow(pid: 2, id: 21, frame: CGRect(x: 0, y: 600, width: 400, height: 300))
+    check(perchWindow(in: [beside, buried], app: 1, previous: 21) == buried,
+          "moves when another app's window overlaps away from the corner")
+    let field = FrontWindow(pid: 1, id: 12, frame: CGRect(x: 1000, y: 210, width: 90, height: 20))
+    check(perchWindow(in: [field, buried], app: 1, previous: 20) == buried,
+          "the app's own small windows don't count as covering it")
+    check(perchWindow(in: [editor], app: 1, previous: 20) == editor,
+          "stays on the previous window when the front app has none, as Finder after a click on the desktop")
+    check(perchWindow(in: [editor], app: 1, previous: nil) == editor, "takes the top window with none before")
+    check(perchWindow(in: [], app: 1, previous: 20) == nil, "finds nothing on an empty screen")
 }
 
 do {

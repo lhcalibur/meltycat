@@ -31,6 +31,29 @@ func perchWindowIndex(_ frames: [CGRect]) -> Int? {
     }
 }
 
+struct FrontWindow: Equatable {
+    var pid: pid_t
+    var id: CGWindowID
+    var frame: CGRect
+}
+
+// Every app's windows, front to back. Clicking the desktop brings Finder forward without raising its windows: it may
+// have none on screen, or its front one may lie under another app's, where the cat would float over that one. Then
+// the cat stays on the window it was on if that one's corner still shows, or else takes the top window.
+func perchWindow(in windows: [FrontWindow], app pid: pid_t, previous: CGWindowID?) -> FrontWindow? {
+    func front(of pid: pid_t) -> FrontWindow? {
+        let own = windows.filter { $0.pid == pid }
+        return perchWindowIndex(own.map(\.frame)).map { own[$0] }
+    }
+    func shows(_ window: FrontWindow) -> Bool {
+        let corner = CGPoint(x: window.frame.maxX - 2, y: window.frame.minY + 2)
+        return !windows.prefix { $0.id != window.id }.contains { $0.pid != window.pid && $0.frame.contains(corner) }
+    }
+    if let chosen = front(of: pid), shows(chosen) { return chosen }
+    if let kept = windows.first(where: { $0.id == previous }), shows(kept) { return kept }
+    return windows.first.flatMap { front(of: $0.pid) }
+}
+
 func findPlacement(frame: CGRect, screen: CGRect, work: CGRect) -> Placement? {
     // Zoomed Mac windows fill the work area rather than the whole display.
     if covers(frame, screen) || covers(frame, work) { return nil }
