@@ -1,4 +1,5 @@
 #include "cat.h"
+#include "vector_path.h"
 
 #include <algorithm>
 #include <array>
@@ -55,52 +56,20 @@ template <typename Transform>
 void DrawMark(Graphics& g, const Mark& mark, bool mirrored, float settle, float brace,
               const Transform& transform) {
     GraphicsPath path;
-    PointF current, start;
-    for (std::size_t i = 0; i < mark.path.size(); ++i) {
-        const auto& command = mark.path[i];
-        const auto point = [&](std::size_t j) {
-            const auto base = command.points[j];
-            auto p = base;
-            if (!mark.asleep.empty()) {
-                p.X += (mark.asleep[i].points[j].X - base.X) * settle;
-                p.Y += (mark.asleep[i].points[j].Y - base.Y) * settle;
-            }
-            if (!mark.braced.empty()) {
-                p.X += (mark.braced[i].points[j].X - base.X) * brace;
-                p.Y += (mark.braced[i].points[j].Y - base.Y) * brace;
-            }
-            if (mirrored) p.X = -p.X;
-            return transform(mark, mirrored, p);
-        };
-        switch (command.kind) {
-        case PathKind::Move:
-            path.StartFigure();
-            current = start = point(0);
-            break;
-        case PathKind::Line: {
-            const auto end = point(0);
-            path.AddLine(current, end);
-            current = end;
-            break;
+    BuildVectorPath(path, mark.path, [&](std::size_t i, std::size_t j) {
+        const auto base = mark.path[i].points[j];
+        auto p = base;
+        if (!mark.asleep.empty()) {
+            p.X += (mark.asleep[i].points[j].X - base.X) * settle;
+            p.Y += (mark.asleep[i].points[j].Y - base.Y) * settle;
         }
-        case PathKind::Quad: {
-            const auto control = point(0), end = point(1);
-            path.AddBezier(current, Lerp(current, control, 2.0f / 3), Lerp(end, control, 2.0f / 3), end);
-            current = end;
-            break;
+        if (!mark.braced.empty()) {
+            p.X += (mark.braced[i].points[j].X - base.X) * brace;
+            p.Y += (mark.braced[i].points[j].Y - base.Y) * brace;
         }
-        case PathKind::Cubic: {
-            const auto end = point(2);
-            path.AddBezier(current, point(0), point(1), end);
-            current = end;
-            break;
-        }
-        case PathKind::Close:
-            path.CloseFigure();
-            current = start;
-            break;
-        }
-    }
+        if (mirrored) p.X = -p.X;
+        return transform(mark, mirrored, p);
+    });
     Fill(g, path, mark.color);
 }
 
@@ -276,7 +245,8 @@ HeadPosition PositionHead(const Pose& pose, float lift, bool longhair) {
             -4.0f * gaze.x - 17.0f * droop, settle};
 }
 
-void DrawEye(Graphics& g, float side, const Gaze& gaze, const Pose& pose, const SkinSpec& skin) {
+void DrawEye(Graphics& g, float side, const Gaze& gaze, const Gaze& pupilAim, const Pose& pose,
+             const SkinSpec& skin) {
     const PointF center = gaze.Project(side * 13.6f, -1.0f, 15.0f);
     const float radiusX = 9.7f * (1.0f - side * gaze.x * 0.17f);
     const float radiusY = 9.1f * (1.0f - std::abs(gaze.y) * 0.14f);
@@ -307,8 +277,8 @@ void DrawEye(Graphics& g, float side, const Gaze& gaze, const Pose& pose, const 
         SolidBrush iris(fade(skin.iris));
         g.FillEllipse(&iris, -radiusX, -radiusY, 2 * radiusX, 2 * radiusY);
 
-        const float pupilX = gaze.x * (2.1f - 1.0f * pose.hunt);
-        const float pupilY = gaze.y * (1.65f - 0.72f * pose.hunt);
+        const float pupilX = pupilAim.x * (2.1f - 1.0f * pose.hunt);
+        const float pupilY = pupilAim.y * (1.65f - 0.72f * pose.hunt);
         const float huntPupil = std::min(radiusX, radiusY) - std::hypot(pupilX, pupilY) - 1.65f;
         const float slitX = radiusX * 0.24f;
         const float slitY = radiusY * 0.72f;
@@ -529,8 +499,9 @@ void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift = 
     else DrawFurOutline(g, face, skin);
 
     DrawChatterMouth(g, gaze, pose, skin);
+    const auto pupilAim = pose.peekTarget ? Gaze(*pose.peekTarget, head.center, 1.0f) : gaze;
     for (const float side : {-1.0f, 1.0f}) {
-        DrawEye(g, side, gaze, pose, skin);
+        DrawEye(g, side, gaze, pupilAim, pose, skin);
         if (longhair) {
             for (float row : {0.0f, 1.0f}) {
                 const auto w = [side, &gaze](float x, float y) { return gaze.Project(side * x, y, 10); };

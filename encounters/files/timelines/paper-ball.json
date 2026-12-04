@@ -35,10 +35,20 @@
   {
    "t": 0.7,
    "asset": {
-    "x": 35.0,
+    "x": 42,
     "y": -4.75,
     "opacity": 1.0,
-    "rotation": 52.5
+    "rotation": 75
+   },
+   "cat": "attend 2"
+  },
+  {
+   "t": 0.825,
+   "asset": {
+    "x": 30.333333,
+    "y": -11.597222,
+    "opacity": 1,
+    "rotation": 37.5
    },
    "cat": "attend 2"
   },
@@ -53,12 +63,22 @@
    "cat": "attend 2"
   },
   {
+   "t": 0.875,
+   "asset": {
+    "x": 25.375,
+    "y": -11.4140625,
+    "opacity": 1,
+    "rotation": 24.375
+   },
+   "cat": "attend 2"
+  },
+  {
    "t": 1.0,
    "asset": {
-    "x": 22.0937,
-    "y": -1.4531,
+    "x": 12.25,
+    "y": -1.453125,
     "opacity": 1.0,
-    "rotation": 17.3437
+    "rotation": -3.75
    },
    "cat": "attend 2"
   },

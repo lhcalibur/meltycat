@@ -27,6 +27,11 @@ Gdiplus::PointF GuestFrame::Target() const {
 }
 
 void GuestFrame::ApplyRequest(cat::Animation& animation) const {
+    ApplyGuestRequest(animation, request, Target());
+}
+
+void ApplyGuestRequest(cat::Animation& animation, std::optional<GuestRequest> request,
+                       Gdiplus::PointF target, bool aimPeek) {
     if (!request) {
         animation.ReleaseGuest();
         return;
@@ -34,10 +39,12 @@ void GuestFrame::ApplyRequest(cat::Animation& animation) const {
     using Level = cat::Animation::GuestHuntLevel;
     switch (*request) {
     case GuestRequest::Doze: animation.DozeForGuest(false); break;
-    case GuestRequest::Peek: animation.DozeForGuest(true); break;
-    case GuestRequest::AttendZero: animation.AttendGuest(Target(), Level::LevelZero); break;
-    case GuestRequest::AttendOne: animation.AttendGuest(Target(), Level::LevelOne); break;
-    case GuestRequest::AttendTwo: animation.AttendGuest(Target(), Level::LevelTwo); break;
+    case GuestRequest::Peek:
+        animation.DozeForGuest(true, aimPeek ? std::optional<Gdiplus::PointF>(target) : std::nullopt);
+        break;
+    case GuestRequest::AttendZero: animation.AttendGuest(target, Level::LevelZero); break;
+    case GuestRequest::AttendOne: animation.AttendGuest(target, Level::LevelOne); break;
+    case GuestRequest::AttendTwo: animation.AttendGuest(target, Level::LevelTwo); break;
     }
 }
 

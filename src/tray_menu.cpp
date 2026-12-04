@@ -304,17 +304,19 @@ std::size_t LoadLanguage(const std::filesystem::path& path) {
     return PreferredLanguage(languages.c_str());
 }
 
-void SaveSetting(const std::filesystem::path& path, std::string_view setting) {
-    if (path.empty()) return;
+bool SaveSetting(const std::filesystem::path& path, std::string_view setting) {
+    if (path.empty()) return false;
     auto temporary = path;
     temporary += L".tmp";
     std::ofstream config(temporary, std::ios::binary | std::ios::trunc);
-    if (!config) return;
+    if (!config) return false;
     config << setting << '\n';
     config.close();
     if (!config || !MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
         DeleteFileW(temporary.c_str());
+        return false;
     }
+    return true;
 }
 
 } // namespace
@@ -377,10 +379,16 @@ const SkinText& TrayMenu::Text() const { return skinTexts[languageIndex_]; }
 const UpdateText& TrayMenu::UpdateLabels() const { return updateTexts[languageIndex_]; }
 const EncountersText& TrayMenu::EncountersLabels() const { return encountersTexts[languageIndex_]; }
 
-void TrayMenu::SetEncountersEnabled(bool enabled) {
-    if (encountersEnabled_ == enabled) return;
+bool TrayMenu::SetEncountersEnabled(bool enabled) {
+    if (encountersEnabled_ == enabled) return true;
+    if (!SaveSetting(encountersSettings_, enabled ? "on" : "off")) return false;
     encountersEnabled_ = enabled;
-    SaveSetting(encountersSettings_, enabled ? "on" : "off");
+    return true;
+}
+
+std::wstring TrayMenu::Language() const {
+    const std::string_view code = languageChoices[languageIndex_].setting;
+    return {code.begin(), code.end()};
 }
 
 void TrayMenu::SetAutoCheckUpdates(bool enabled) {

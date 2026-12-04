@@ -9,7 +9,6 @@ this folder takes a PR that both sides review, as for the root.
 | File | What it is |
 | --- | --- |
 | `crab.meltyencounter` | The Crab's Encounter file both builds load |
-| `crab.scene.json` | v0.3's Scene with the same values, kept until both builds read `crab.meltyencounter`; the last platform PR of v0.4 deletes it |
 | `CONTRACT.md` | This file: the trigger it uses, pattern `sneak`, the look, the window text |
 | `ACCEPTANCE.md` | The crab's scenarios both builds must pass, numbered in the root's sequence |
 | `moon.png`, `moon-breath.png`, `moon-pop.png` | Native references for the standing crab, its held breath and the burst (3) |
@@ -19,7 +18,7 @@ this folder takes a PR that both sides review, as for the root.
 `crab.meltyencounter` holds every value; this file says what they mean. The crab comes on a `claude-code` or
 `codex` signal in either state, and on idle visits (root 3.2, 3.3). Its one Asset is the native look `crab` (root
 3.4), drawn by each platform's renderer (section 3). Its choreography is `back-and-forth` with pattern `sneak`
-(root 3.5); the fields below are the ones `sneak` defines, unchanged from v0.3's `crab.scene.json`.
+(root 3.5); the fields below are the ones `sneak` defines.
 
 ## 2. Pattern `sneak`
 

@@ -755,7 +755,40 @@ To be settled for v0.4 and written back here:
   wakes nothing fires, and one item moved in 20 s after waking fires once. With reduce motion on, Try is greyed and
   a trashed item doesn't play. A lock during the play was not tested by hand, with the maintainers' approval: the
   build cancels on `com.apple.screenIsLocked` as for reduce motion, and neither cancellation has an automated test.
-- **Recycle Bin on Windows** (3.2.1): which call reads the current user's item count without a listing or extra
-  permission, how soon a change is seen, and the same cases as on macOS.
-- **Stage above the cat** (3.6): the Paper Ball starts 150 cat units above the cat's box. Windows checks that its
-  overlay can grow upwards the same way, and what is cut off at the top of the work area.
+- **Recycle Bin on Windows** (3.2.1), measured 2026-12-03 on Windows build 26300, x64. A normal user can call
+  `SHQueryRecycleBinW` on each lettered fixed drive and use `i64NumItems`. No item is listed, and MeltyCat ignores
+  the size field. The four fixed drives on the test machine returned `S_OK`; an invalid root returned
+  `0x80070003`. In 40 calls per drive, median latency was 0.10–4.69 ms and p95 was 0.18–5.12 ms. One call
+  took 681 ms. The build checks counts on a worker at a 300 ms interval while there is an enabled listener.
+  A failed pass emits nothing; a different fixed-drive mask takes a new baseline. Mapped, removable and
+  unlettered volumes are outside this implementation's measured scope.
+- **Stage above the cat** (3.6), Windows. The ball's centre starts at -150 cat units, so its full box extends
+  150 plus half the Asset's diagonal (about 163 units) above the cat's box. The Windows layered surface grows
+  upward to the work area boundary and preserves the cat's original position. The native test renders a 150%
+  case with 25 pixels of available upward growth,
+  checks the scaled landing at (56, 17), and samples the roll beyond a narrow foreground window while preserving
+  the monitor's left work-area boundary. It also checks a negative-coordinate monitor rectangle and that overlapping
+  vector shapes fade as a single Asset. Win32 accepts the expanded hidden overlay and returns `HTTRANSPARENT`; interactive display and
+  click-through cases are checked separately.
+- **Windows desktop smoke check**, 2026-12-03. With the v0.3 switch file set to `on`, the test build showed
+  the crab on a real Codex signal and disabled Paper Ball's Try while the crab held the stage. The Paper Ball
+  switch began off. Opening a fixture with the Windows file association imported and enabled it through the
+  same running instance. A version-2 fixture showed the `formatVersion` refusal in the window. The operator
+  confirmed one Paper Ball play through Try and one after moving a dummy file to the Recycle Bin.
+  The operator then restored that file without a new play, and it returned to its original path.
+  Moving three dummy files to the Recycle Bin in one Explorer action also produced exactly one play.
+  The operator also confirmed that a second deletion during Paper Ball did not cause a second play or replay.
+  A later 30-second Codex command brought the crab into view during a real turn.
+  The operator confirmed that deletion with both trash listeners off and re-enabling Paper Ball stayed quiet.
+  Manual lock mid-play was skipped with the maintainer's approval. The automated stage test covers
+  cancellation and verifies that blocked playback does not resume.
+  On 2026-12-04 the operator confirmed in Windows Try that the revised bounce continued smoothly through the apex.
+  Moving a disposable file to the Windows Recycle Bin then played the revised bounce once, smoothly.
+  Choose File imported and enabled the bounce comparison Encounter at version 1.
+  The Windows Update dialog replaced that Encounter with version 2 and preserved its off switch.
+  The Windows Remove dialog removed the comparison Encounter and cleared its saved switch.
+  Explorer drag and drop imported the Windows QA Encounter and enabled it.
+  The operator confirmed that the full drop-zone highlight was clearly visible during a file drag.
+  Paste imported the Windows QA Encounter from clipboard JSON and enabled it.
+  The operator confirmed that Windows sleep and wake produced no play and the next disposable file triggered one play.
+  The operator verified that Win+D hid the cat on the desktop and restoring the windows returned it to a visible perch.

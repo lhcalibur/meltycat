@@ -633,7 +633,7 @@ void CheckIdleRules(int& failures) {
 }
 
 void CheckIdleScene(int& failures) {
-    std::ifstream stream(L"encounters/crab/crab.scene.json", std::ios::binary);
+    std::ifstream stream(L"encounters/crab/crab.meltyencounter", std::ios::binary);
     const std::string data(std::istreambuf_iterator<char>{stream}, {});
     auto json = JsonObject::Parse(winrt::to_hstring(data));
     auto trigger = json.GetNamedObject(L"trigger");
@@ -813,7 +813,7 @@ int main() {
         CheckReplays(L"encounters/replays/idle", RunIdleReplay, "Shared idle replay", failures);
         CheckConcurrentPublication(failures);
         const auto scene = LoadCrabScene();
-        Check(scene.has_value(), "the executable resource contains a valid shared Crab Scene", failures);
+        Check(scene.has_value(), "the executable resource contains a valid shared Crab Encounter", failures);
         if (scene) {
             CheckPeeking(*scene, failures);
             CheckNearAndReturn(*scene, failures);

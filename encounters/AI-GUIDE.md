@@ -202,12 +202,96 @@ cat back with the mouse; that is intended.
     "level": 2
    },
    {
+    "at": 0.6,
+    "asset": "ball",
+    "x": 51.333333,
+    "y": 8.138889,
+    "rotation": 105.0
+   },
+   {
+    "at": 0.65,
+    "asset": "ball",
+    "x": 46.666667,
+    "y": 0.888889,
+    "rotation": 90.0
+   },
+   {
+    "at": 0.7,
+    "asset": "ball",
+    "x": 42.0,
+    "y": -4.75,
+    "rotation": 75.0
+   },
+   {
+    "at": 0.75,
+    "asset": "ball",
+    "x": 37.333333,
+    "y": -8.777778,
+    "rotation": 60.0
+   },
+   {
+    "at": 0.8,
+    "asset": "ball",
+    "x": 32.666667,
+    "y": -11.194444,
+    "rotation": 45.0
+   },
+   {
     "at": 0.85,
     "asset": "ball",
     "x": 28,
     "y": -12,
     "rotation": 30,
-    "ease": "out"
+    "ease": "linear"
+   },
+   {
+    "at": 0.9,
+    "asset": "ball",
+    "x": 22.75,
+    "y": -10.828125,
+    "rotation": 18.75
+   },
+   {
+    "at": 0.95,
+    "asset": "ball",
+    "x": 17.5,
+    "y": -7.3125,
+    "rotation": 7.5
+   },
+   {
+    "at": 1.0,
+    "asset": "ball",
+    "x": 12.25,
+    "y": -1.453125,
+    "rotation": -3.75
+   },
+   {
+    "at": 1.05,
+    "asset": "ball",
+    "x": 7.0,
+    "y": 6.75,
+    "rotation": -15.0
+   },
+   {
+    "at": 1.1,
+    "asset": "ball",
+    "x": 1.75,
+    "y": 17.296875,
+    "rotation": -26.25
+   },
+   {
+    "at": 1.15,
+    "asset": "ball",
+    "x": -3.5,
+    "y": 30.1875,
+    "rotation": -37.5
+   },
+   {
+    "at": 1.2,
+    "asset": "ball",
+    "x": -8.75,
+    "y": 45.421875,
+    "rotation": -48.75
    },
    {
     "at": 1.25,
@@ -215,7 +299,7 @@ cat back with the mouse; that is intended.
     "x": -14,
     "y": 63,
     "rotation": -60,
-    "ease": "in"
+    "ease": "linear"
    },
    {
     "at": 1.35,

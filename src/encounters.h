@@ -1,11 +1,13 @@
 #pragma once
 
 #include "animation.h"
+#include "skin_spec.h"
 
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <map>
 #include <random>
 #include <set>
 #include <string>
@@ -19,6 +21,9 @@ using WallClock = std::chrono::system_clock;
 enum class WorkState { Working, Waiting };
 enum class Presence { Absent, Present, Lingering };
 enum class GuestRequest { Doze, Peek, AttendZero, AttendOne, AttendTwo };
+
+void ApplyGuestRequest(cat::Animation& animation, std::optional<GuestRequest> request,
+                       Gdiplus::PointF target, bool aimPeek = false);
 
 struct CatResponse {
     bool looking = false;
@@ -64,6 +69,80 @@ struct Scene {
     float settle = 0;
     float resume = 0;
 };
+
+inline constexpr std::size_t maxEncounterBytes = 64 * 1024;
+
+struct EncounterMetadata {
+    using Translations = std::map<std::wstring, std::wstring, std::less<>>;
+    std::wstring id, version, author, homepage, license;
+    Translations names, descriptions;
+
+    std::wstring_view Name(std::wstring_view language) const;
+    std::wstring_view Description(std::wstring_view language) const;
+};
+
+struct VectorShape {
+    cat::MarkPath path;
+    std::optional<Gdiplus::Color> fill, stroke;
+    float lineWidth;
+};
+
+struct VectorAsset {
+    std::wstring id;
+    float width, height;
+    std::vector<VectorShape> shapes;
+};
+
+enum class Ease { Linear, In, Out, InOut };
+
+struct AssetPosition {
+    float x, y, opacity;
+    float rotation = 0; // Clockwise on screen, in degrees.
+
+    bool operator==(const AssetPosition& other) const {
+        return x == other.x && y == other.y && opacity == other.opacity && rotation == other.rotation;
+    }
+};
+
+struct AssetKey {
+    double at;
+    AssetPosition position;
+    Ease ease;
+};
+
+struct CatCue {
+    double at;
+    std::optional<GuestRequest> request;
+};
+
+struct ScriptedFrame {
+    bool ended = false;
+    std::optional<AssetPosition> asset;
+    std::optional<GuestRequest> request;
+
+    void ApplyRequest(cat::Animation& animation) const;
+};
+
+struct ScriptedEncounter {
+    std::optional<VectorAsset> asset;
+    std::vector<AssetKey> keys;
+    std::vector<CatCue> cues;
+    double duration = 0;
+    float left = 0, top = 0, right = 0, bottom = 0;
+
+    ScriptedFrame Sample(double elapsed) const;
+};
+
+struct EncounterFile {
+    EncounterMetadata metadata;
+    std::optional<Scene> crab;
+    std::optional<ScriptedEncounter> scripted;
+};
+
+bool IsEncounterId(std::wstring_view id);
+std::optional<EncounterFile> ParseEncounter(std::string_view bytes, std::wstring& error, bool builtIn = false);
+std::optional<EncounterFile> LoadBuiltInEncounter(int resourceId);
+void DrawVectorAsset(Gdiplus::Graphics& graphics, const VectorAsset& asset, const AssetPosition& position);
 
 std::optional<WallClock::time_point> ParseUtc(std::wstring_view text);
 std::optional<IdleRules> ParseIdleRules(std::string_view json);
@@ -198,7 +277,8 @@ public:
     void SetEnabled(bool enabled, bool userInitiated = false);
     void SetPaused(bool paused);
     GuestFrame Frame(Clock::time_point now, std::optional<float> room, bool reduceMotion,
-                     CatResponse cat, bool asleepFromInput);
+                     CatResponse cat, bool asleepFromInput, bool stageFree = true);
+    bool HoldsStage() const { return choreography_ && !choreography_->Hidden(); }
     VisitStatus Status(Clock::time_point now) const;
 
 private:

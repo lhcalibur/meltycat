@@ -1,5 +1,6 @@
 #include "animation.h"
 #include "encounters.h"
+#include "encounter_stage.h"
 #include "poof.h"
 #include "skin_window.h"
 #include "encounters_window.h"
@@ -16,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <deque>
 #include <cwchar>
 #include <future>
 #include <iterator>
@@ -31,7 +33,8 @@ constexpr UINT trayMessage = WM_APP + 1;
 constexpr UINT_PTR trayTimer = 2;
 constexpr UINT_PTR updateTimer = 3;
 constexpr UINT updateIntervalMs = 60 * 60 * 1000;
-constexpr ULONG_PTR importSkinMessage = 1;
+constexpr ULONG_PTR importSkinMessage = 1, importEncounterMessage = 2;
+constexpr UINT openEncounterMessage = WM_APP + 2;
 using Clock = cat::Animation::Clock;
 constexpr auto frameInterval = std::chrono::nanoseconds(1000000000) / 60;
 constexpr auto noPerchInterval = std::chrono::milliseconds(250);
@@ -213,10 +216,12 @@ struct Placement {
     float tailDirection = 1.0f;
     LONG topPadding = 0;
     LONG leftEdge = 0;
+    RECT work{};
 
     bool operator==(const Placement& other) const {
         return target == other.target && origin.x == other.origin.x && origin.y == other.origin.y &&
-               scale == other.scale && tailDirection == other.tailDirection && topPadding == other.topPadding;
+               scale == other.scale && tailDirection == other.tailDirection && topPadding == other.topPadding &&
+               leftEdge == other.leftEdge && EqualRect(&work, &other.work);
     }
 
     Gdiplus::PointF LocalCursor(POINT cursor) const {
@@ -285,7 +290,7 @@ bool FindPlacement(HWND foreground, HWND overlay, Placement& placement) {
     const LONG topPadding = std::clamp(normalTop - work.top, 0L, pixels(cat::topPadding));
     placement = {target,
                  {std::clamp(desiredX, work.left, rightLimit), normalTop - topPadding},
-                 scale, tailOutside ? 1.0f : -1.0f, topPadding, std::max(work.left, frame.left)};
+                 scale, tailOutside ? 1.0f : -1.0f, topPadding, std::max(work.left, frame.left), work};
     return true;
 }
 
@@ -296,27 +301,55 @@ struct DisplayedFrame {
     bool resting;
     BYTE opacity;
     encounters::GuestFrame guest;
+    encounters::InstalledEncounter scripted;
+    std::optional<encounters::AssetPosition> asset;
+
+    LONG Pixels(float units) const { return static_cast<LONG>(std::ceil(units * placement.scale)); }
 
     LONG LeftOutset() const {
-        if (!guest.visible) return 0;
-        return std::min(placement.origin.x - placement.leftEdge,
-                        static_cast<LONG>(std::ceil(guest.leftExtent * placement.scale)));
+        const float extent = scripted ? scripted->scripted->left : guest.visible ? guest.leftExtent : 0;
+        // A scripted path needs room for its keys even when the foreground window is narrow.
+        const LONG edge = scripted ? placement.work.left : placement.leftEdge;
+        return std::clamp(Pixels(extent), 0L, std::max(0L, placement.origin.x - edge));
+    }
+
+    LONG TopOutset() const {
+        if (!scripted) return 0;
+        const LONG rise = Pixels(scripted->scripted->top) - placement.topPadding;
+        return std::clamp(rise, 0L, std::max(0L, placement.origin.y - placement.work.top));
+    }
+
+    LONG RightOutset(LONG width) const {
+        if (!scripted) return 0;
+        const LONG extra = Pixels(scripted->scripted->right) - width;
+        return std::clamp(extra, 0L, std::max(0L, placement.work.right - placement.origin.x - width));
+    }
+
+    LONG BottomOutset(LONG height) const {
+        if (!scripted) return 0;
+        const LONG extra = placement.topPadding + Pixels(scripted->scripted->bottom) - height;
+        return std::clamp(extra, 0L, std::max(0L, placement.work.bottom - placement.origin.y - height));
     }
 };
 
 bool RenderCat(Surface& surface, const DisplayedFrame& frame) {
     const auto& placement = frame.placement;
-    const auto leftOutset = frame.LeftOutset();
-    const LONG width = std::lround(cat::width * placement.scale) + leftOutset;
-    const LONG height = std::lround(cat::height * placement.scale) + placement.topPadding;
+    const LONG left = frame.LeftOutset(), top = frame.TopOutset();
+    const LONG catWidth = std::lround(cat::width * placement.scale);
+    const LONG catHeight = std::lround(cat::height * placement.scale) + placement.topPadding;
+    const LONG width = catWidth + left + frame.RightOutset(catWidth);
+    const LONG height = catHeight + top + frame.BottomOutset(catHeight);
     if (!surface.Resize(width, height)) return false;
     Gdiplus::Bitmap bitmap(width, height, width * 4, PixelFormat32bppPARGB, surface.Pixels());
     Gdiplus::Graphics g(&bitmap);
     g.Clear(Gdiplus::Color(0, 0, 0, 0));
-    g.TranslateTransform(static_cast<float>(leftOutset), static_cast<float>(placement.topPadding));
+    g.TranslateTransform(static_cast<float>(left), static_cast<float>(placement.topPadding + top));
     g.ScaleTransform(placement.scale, placement.scale);
     encounters::DrawCrab(g, frame.guest);
     cat::Draw(g, frame.pose, *frame.skin, placement.topPadding / placement.scale);
+    if (frame.asset && frame.scripted && frame.scripted->scripted->asset) {
+        encounters::DrawVectorAsset(g, *frame.scripted->scripted->asset, *frame.asset);
+    }
     return true;
 }
 
@@ -339,6 +372,8 @@ public:
             opacity_ = leaving->opacity;
             auto catOnly = *leaving;
             catOnly.guest = {};
+            catOnly.scripted.reset();
+            catOnly.asset.reset();
             RenderCat(snapshot_, catOnly);
         }
     }
@@ -404,6 +439,10 @@ struct App {
     Surface surface;
     cat::Animation animation;
     encounters::Runtime encounters;
+    encounters::Library encounterLibrary;
+    encounters::ScriptedStage scriptedStage;
+    encounters::TrashWatcher trashWatcher;
+    std::deque<std::filesystem::path> pendingEncounterFiles;
     HPOWERNOTIFY displayNotification = nullptr;
     bool sessionNotification = false;
     bool displayOff = false;
@@ -413,11 +452,15 @@ struct App {
     SkinLibrary skins;
     TrayMenu trayMenu{skins};
     SkinWindow skinWindow{skins, trayMenu, [this] { RefreshTrayIcon(); }};
-    EncountersWindow encountersWindow{trayMenu, encounters, [this](bool enabled) {
-        trayMenu.SetEncountersEnabled(enabled);
-        encounters.SetEnabled(enabled, true);
-        Frame(GetForegroundWindow());
-    }};
+    EncountersWindow encountersWindow{
+        trayMenu, encounters, encounterLibrary,
+        [this] {
+            encounters.SetEnabled(trayMenu.EncountersEnabled(), true);
+            Frame(GetForegroundWindow());
+        },
+        [this](std::wstring_view id) { scriptedStage.Cancel(id); },
+        [this](encounters::InstalledEncounter encounter) { TryEncounter(std::move(encounter)); }
+    };
     std::future<std::optional<std::wstring>> updateRequest;
     std::wstring availableUpdate;
     bool showUpdateResult = false;
@@ -456,13 +499,31 @@ struct App {
         return foreground;
     }
 
+    bool Paused() const { return displayOff || systemSuspended || sessionLocked; }
+
+    void PowerStateChanged() {
+        encounters.SetPaused(Paused());
+        if (Paused()) {
+            scriptedStage.Cancel();
+            trashWatcher.Poll(Clock::now(), false, false);
+        }
+        Frame(GetForegroundWindow());
+    }
+
+    void TryEncounter(encounters::InstalledEncounter encounter) {
+        const auto foreground = GetForegroundWindow();
+        Frame(foreground);
+        if (foreground != encountersWindow.Handle() || !displayed || displayed->placement.target != foreground ||
+            Paused() || ReduceMotion() || menuOpen || encounters.HoldsStage()) return;
+        if (scriptedStage.Start(std::move(encounter), true, Clock::now())) Frame(foreground);
+    }
+
     Clock::duration Frame(HWND foreground) {
-        if (menuOpen) return frameInterval;
+        if (menuOpen && !Paused()) return frameInterval;
         foreground = PerchForeground(foreground);
         Placement placement{};
         const bool encountersFocused = foreground && foreground == encountersWindow.Handle();
-        const bool observed = !encountersFocused && foreground != skinWindow.Handle() &&
-                              FindPlacement(foreground, overlay, placement);
+        const bool observed = foreground != skinWindow.Handle() && FindPlacement(foreground, overlay, placement);
         const auto now = Clock::now();
         const int primaryButton = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
         const bool holding = observed && !presence.Shown() && (GetAsyncKeyState(primaryButton) & 0x8000) != 0;
@@ -498,14 +559,29 @@ struct App {
         const auto inputTick = GetLastInputInfo(&input) ? std::optional<DWORD>(input.dwTime) : std::nullopt;
         animation.Observe(now, cursor, inputTick, placement.scale, overCat);
 
-        const bool enabled = trayMenu.EncountersEnabled();
-        encounters.SetEnabled(enabled);
-        encounters.SetPaused(displayOff || systemSuspended || sessionLocked);
-        const auto room = hasPerch && !encountersFocused ? std::optional<float>(placement.GuestRoom()) : std::nullopt;
-        const auto guest = encounters.Frame(now, room, enabled && ReduceMotion(),
+        const bool crabEnabled = trayMenu.EncountersEnabled();
+        encounters.SetEnabled(crabEnabled);
+        const bool paused = Paused();
+        encounters.SetPaused(paused);
+        const auto listener = encounterLibrary.FirstTrashListener();
+        const bool scriptedWasActive = static_cast<bool>(scriptedStage.Active());
+        const bool crabWasActive = encounters.HoldsStage();
+        const bool reduceMotion = (crabEnabled || listener || scriptedWasActive || encountersFocused) && ReduceMotion();
+        const bool available = observed && hasPerch && !paused && !reduceMotion;
+        auto scripted = scriptedStage.Frame(now, available, encounterLibrary);
+        const auto room = hasPerch ? std::optional<float>(placement.GuestRoom()) : std::nullopt;
+        const auto guest = encounters.Frame(now, room, reduceMotion,
                                             {animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest()},
-                                            animation.AsleepFromInput());
-        guest.ApplyRequest(animation);
+                                            animation.AsleepFromInput(), !scriptedStage.Active());
+        const bool free = available && !scriptedStage.Active() && !encounters.HoldsStage() && !guest.visible;
+        const bool eventFree = free && !scriptedWasActive && !crabWasActive;
+        if (trashWatcher.Poll(now, static_cast<bool>(listener) && !paused, eventFree)) {
+            scriptedStage.Start(listener, false, now);
+            scripted = scriptedStage.Frame(now, available, encounterLibrary);
+        }
+        if (scriptedStage.Active()) scripted.ApplyRequest(animation);
+        else guest.ApplyRequest(animation);
+        encountersWindow.SetTryAvailable(encountersFocused && free && !scriptedStage.Active());
 
         if (!hasPerch) {
             if (displayed) ShowWindow(overlay, SW_HIDE);
@@ -522,9 +598,11 @@ struct App {
             opacity = static_cast<BYTE>(std::lround(255 * PoofCatOpacity(true, arrival->reduceMotion, progress)));
             if (progress >= 1) arrival.reset();
         }
-        const bool guestChanged = !displayed || !guest.SameDrawing(displayed->guest);
+        const bool guestChanged = !displayed || !guest.SameDrawing(displayed->guest) ||
+                                  scriptedStage.Active() != displayed->scripted || !(scripted.asset == displayed->asset);
         const bool guestAnimating = guest.visible && (guestChanged || pose.eyeOpen != displayed->pose.eyeOpen);
-        const auto nextFrame = (presence.Settling() || arrival || !poofs.empty() || guestAnimating) ? frameInterval
+        const auto nextFrame = (presence.Settling() || arrival || !poofs.empty() || guestAnimating ||
+                                scriptedStage.Active()) ? frameInterval
             : PerchFrameInterval(pose, inputTick && GetTickCount() - *inputTick < 800);
         const bool resting = pose.alert == 0 && pose.eyeOpen == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 &&
                              pose.earTwitch == 0 && pose.squint == 0 && pose.petSymbolCount == 0;
@@ -535,9 +613,9 @@ struct App {
             return nextFrame;
         }
 
-        const DisplayedFrame frame{placement, pose, skin, resting, opacity, guest};
+        const DisplayedFrame frame{placement, pose, skin, resting, opacity, guest, scriptedStage.Active(), scripted.asset};
         if (!RenderCat(surface, frame)) return nextFrame;
-        const POINT overlayOrigin{placement.origin.x - frame.LeftOutset(), placement.origin.y};
+        const POINT overlayOrigin{placement.origin.x - frame.LeftOutset(), placement.origin.y - frame.TopOutset()};
         if (!Present(overlay, surface, overlayOrigin, opacity, newPerch)) return nextFrame;
         if (event == PerchEvent::Appear && style == PoofStyle::Cloud) {
             // The arrival cloud is above the main overlay.
@@ -712,16 +790,32 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     switch (message) {
     case WM_COPYDATA: {
         const auto data = reinterpret_cast<const COPYDATASTRUCT*>(lParam);
-        if (!data || data->dwData != importSkinMessage || !data->lpData ||
+        if (!data || (data->dwData != importSkinMessage && data->dwData != importEncounterMessage) || !data->lpData ||
             data->cbData < 2 * sizeof(wchar_t) || data->cbData > 32768 * sizeof(wchar_t) ||
             data->cbData % sizeof(wchar_t) != 0) return FALSE;
         const auto text = static_cast<const wchar_t*>(data->lpData);
         const auto length = data->cbData / sizeof(wchar_t);
         if (std::wmemchr(text, L'\0', length) != text + length - 1) return FALSE;
         const std::filesystem::path file(text);
-        if (!IsSkinFile(file)) return FALSE;
-        app->skinWindow.Show(file);
+        if (data->dwData == importEncounterMessage) {
+            if (!encounters::IsEncounterFile(file)) return FALSE;
+            app->pendingEncounterFiles.push_back(file);
+            if (!PostMessageW(window, openEncounterMessage, 0, 0)) {
+                app->pendingEncounterFiles.pop_back();
+                return FALSE;
+            }
+        } else {
+            if (!IsSkinFile(file)) return FALSE;
+            app->skinWindow.Show(file);
+        }
         return TRUE;
+    }
+    case openEncounterMessage: {
+        if (app->pendingEncounterFiles.empty()) return 0;
+        auto file = std::move(app->pendingEncounterFiles.front());
+        app->pendingEncounterFiles.pop_front();
+        app->encountersWindow.Show(file);
+        return 0;
     }
     case WM_TIMER:
         if (wParam == trayTimer) app->RegisterTrayIcon();
@@ -738,12 +832,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 app->displayOff = state == 0;
             }
         }
-        app->encounters.SetPaused(app->displayOff || app->systemSuspended || app->sessionLocked);
+        app->PowerStateChanged();
         return TRUE;
     case WM_WTSSESSION_CHANGE:
         if (wParam == WTS_SESSION_LOCK || wParam == WTS_SESSION_UNLOCK) {
             app->sessionLocked = wParam == WTS_SESSION_LOCK;
-            app->encounters.SetPaused(app->displayOff || app->systemSuspended || app->sessionLocked);
+            app->PowerStateChanged();
         }
         return 0;
     case trayMessage:
@@ -763,7 +857,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     }
 }
 
-int Run(HINSTANCE instance, const std::filesystem::path& skinFile) {
+int Run(HINSTANCE instance, const std::filesystem::path& file) {
     App app;
     // Keep tray commands available even when the cat overlay itself is hidden.
     app.menuOwner = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, L"STATIC", L"", WS_POPUP,
@@ -796,7 +890,9 @@ int Run(HINSTANCE instance, const std::filesystem::path& skinFile) {
     SetTimer(app.overlay, updateTimer, updateIntervalMs, nullptr);
     app.StartUpdateCheck(false);
     RegisterSkinAssociation();
-    if (!skinFile.empty()) app.skinWindow.Show(skinFile);
+    RegisterDocumentAssociation(encounters::encounterExtension, L"meltycat.encounter", L"meltycat encounter");
+    if (encounters::IsEncounterFile(file)) app.encountersWindow.Show(file);
+    else if (!file.empty()) app.skinWindow.Show(file);
     FrameTimer timer;
     const auto start = Clock::now();
     auto nextFrame = app.Frame(GetForegroundWindow());
@@ -824,12 +920,12 @@ int Run(HINSTANCE instance, const std::filesystem::path& skinFile) {
     return 1;
 }
 
-std::filesystem::path SkinFileArgument() {
+std::filesystem::path DocumentArgument() {
     int count = 0;
     const auto arguments = CommandLineToArgvW(GetCommandLineW(), &count);
     if (!arguments) return {};
     std::filesystem::path file;
-    if (count == 2 && IsSkinFile(arguments[1])) {
+    if (count == 2 && (IsSkinFile(arguments[1]) || encounters::IsEncounterFile(arguments[1]))) {
         std::error_code ec;
         file = std::filesystem::absolute(arguments[1], ec);
         if (ec) file.clear();
@@ -838,7 +934,7 @@ std::filesystem::path SkinFileArgument() {
     return file;
 }
 
-void ForwardSkinFile(const std::filesystem::path& file) {
+void ForwardDocument(const std::filesystem::path& file) {
     if (file.empty()) return;
     HWND overlay = nullptr;
     for (int attempt = 0; attempt < 80 && !overlay; ++attempt) {
@@ -850,19 +946,20 @@ void ForwardSkinFile(const std::filesystem::path& file) {
     if (GetWindowThreadProcessId(overlay, &pid)) AllowSetForegroundWindow(pid);
     auto path = file.native();
     if (path.size() >= 32768) return;
-    COPYDATASTRUCT data{importSkinMessage, static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t)), path.data()};
+    const auto type = encounters::IsEncounterFile(file) ? importEncounterMessage : importSkinMessage;
+    COPYDATASTRUCT data{type, static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t)), path.data()};
     SendMessageTimeoutW(overlay, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG, 3000, nullptr);
 }
 
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    const auto file = SkinFileArgument();
+    const auto file = DocumentArgument();
     const HANDLE singleInstance = CreateMutexW(nullptr, FALSE, L"Local\\MeltyCat.Prototype");
     const DWORD mutexError = GetLastError();
     if (!singleInstance) return 1;
     if (mutexError == ERROR_ALREADY_EXISTS) {
-        ForwardSkinFile(file);
+        ForwardDocument(file);
         CloseHandle(singleInstance);
         return 0;
     }

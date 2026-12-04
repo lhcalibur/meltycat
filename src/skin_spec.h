@@ -25,6 +25,9 @@ struct PathCommand {
 
 using MarkPath = std::vector<PathCommand>;
 
+std::optional<Gdiplus::Color> ParsePaint(std::wstring_view text);
+std::optional<MarkPath> ParseVectorPath(std::wstring_view path, std::wstring& error);
+
 struct Mark {
     Part part;
     Space space;

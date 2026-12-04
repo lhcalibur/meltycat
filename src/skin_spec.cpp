@@ -9,6 +9,26 @@
 #include <cwctype>
 
 namespace cat {
+
+std::optional<Gdiplus::Color> ParsePaint(std::wstring_view text) {
+    if ((text.size() != 7 && text.size() != 9) || text[0] != L'#') {
+        return std::nullopt;
+    }
+    unsigned int rgba = 0;
+    for (uint32_t i = 1; i < text.size(); ++i) {
+        const auto c = text[i];
+        unsigned int digit;
+        if (c >= L'0' && c <= L'9') digit = c - L'0';
+        else if (c >= L'a' && c <= L'f') digit = c - L'a' + 10;
+        else if (c >= L'A' && c <= L'F') digit = c - L'A' + 10;
+        else return std::nullopt;
+        rgba = (rgba << 4) | digit;
+    }
+    if (text.size() == 7) rgba = (rgba << 8) | 0xFF;
+    return Gdiplus::Color(static_cast<BYTE>(rgba), static_cast<BYTE>(rgba >> 24),
+                 static_cast<BYTE>(rgba >> 16), static_cast<BYTE>(rgba >> 8));
+}
+
 namespace {
 
 using namespace winrt::Windows::Data::Json;
@@ -63,22 +83,9 @@ public:
         const auto value = Value(key, JsonValueType::String, L"must be a string", required);
         if (!value) return std::nullopt;
         const auto text = value.GetString();
-        if ((text.size() != 7 && text.size() != 9) || text[0] != L'#') {
-            Fail(key, L"expected #RRGGBB or #RRGGBBAA");
-        }
-        unsigned int rgba = 0;
-        for (uint32_t i = 1; i < text.size(); ++i) {
-            const auto c = text[i];
-            unsigned int digit;
-            if (c >= L'0' && c <= L'9') digit = c - L'0';
-            else if (c >= L'a' && c <= L'f') digit = c - L'a' + 10;
-            else if (c >= L'A' && c <= L'F') digit = c - L'A' + 10;
-            else Fail(key, L"expected #RRGGBB or #RRGGBBAA");
-            rgba = (rgba << 4) | digit;
-        }
-        if (text.size() == 7) rgba = (rgba << 8) | 0xFF;
-        return Color(static_cast<BYTE>(rgba), static_cast<BYTE>(rgba >> 24),
-                     static_cast<BYTE>(rgba >> 16), static_cast<BYTE>(rgba >> 8));
+        const auto color = ParsePaint(text);
+        if (!color) Fail(key, L"expected #RRGGBB or #RRGGBBAA");
+        return color;
     }
 
     template <typename T, std::size_t N>
@@ -104,9 +111,10 @@ constexpr int maxCommands = 400;
 constexpr double coordinateLimit = 500;
 
 // Parse SVG path numbers and normalize shorthand into moves, lines, and curves.
-MarkPath ParsePath(const std::wstring& path, const Fields& fields, std::wstring_view key) {
-    if (path.size() > maxPathLength) fields.Fail(key, L"longer than 8000 characters");
-    const auto text = winrt::to_string(path);
+template <typename Fail>
+MarkPath ReadPath(std::wstring_view path, Fail fail) {
+    if (path.size() > maxPathLength) fail(L"longer than 8000 characters");
+    const auto text = winrt::to_string(winrt::hstring(path));
     const char* next = text.data();
     const char* end = next + text.size();
     const auto skip = [&] {
@@ -118,7 +126,7 @@ MarkPath ParsePath(const std::wstring& path, const Fields& fields, std::wstring_
         if (next != end && *next == '+') ++next;
         double number = 0;
         const auto parsed = std::from_chars(next, end, number, std::chars_format::general);
-        if (parsed.ec != std::errc{} || !std::isfinite(number)) fields.Fail(key, L"expected a number");
+        if (parsed.ec != std::errc{} || !std::isfinite(number)) fail(L"expected a number");
         next = parsed.ptr;
         return std::clamp(number, -coordinateLimit, coordinateLimit);
     };
@@ -132,7 +140,7 @@ MarkPath ParsePath(const std::wstring& path, const Fields& fields, std::wstring_
         if ((*next >= 'A' && *next <= 'Z') || (*next >= 'a' && *next <= 'z')) active = *next++;
         const bool relative = active >= 'a' && active <= 'z';
         const char type = relative ? static_cast<char>(active - ('a' - 'A')) : active;
-        if ((commands.empty() && type != 'M') || !active) fields.Fail(key, L"expected a move command");
+        if ((commands.empty() && type != 'M') || !active) fail(L"expected a move command");
         const auto point = [&] {
             const float x = coordinate((relative ? current.X : 0) + value());
             const float y = coordinate((relative ? current.Y : 0) + value());
@@ -174,13 +182,17 @@ MarkPath ParsePath(const std::wstring& path, const Fields& fields, std::wstring_
             active = 0;
             break;
         default:
-            fields.Fail(key, L"unsupported command (use M, L, H, V, C, Q, Z)");
+            fail(L"unsupported command (use M, L, H, V, C, Q, Z)");
         }
-        if (commands.size() > maxCommands) fields.Fail(key, L"more than 400 commands");
+        if (commands.size() > maxCommands) fail(L"more than 400 commands");
     }
-    if (commands.empty()) fields.Fail(key, L"must start with M");
+    if (commands.empty()) fail(L"must start with M");
     return commands;
 }
+MarkPath ParsePath(const std::wstring& path, const Fields& fields, std::wstring_view key) {
+    return ReadPath(path, [&](std::wstring_view reason) { fields.Fail(key, reason); });
+}
+
 
 Mark ParseMark(const Fields& fields, bool longhair) {
     constexpr std::pair<std::wstring_view, Part> parts[]{
@@ -335,6 +347,15 @@ SkinSpec ParseObject(const JsonObject& object) {
 }
 
 } // namespace
+
+std::optional<MarkPath> ParseVectorPath(std::wstring_view path, std::wstring& error) {
+    try {
+        return ReadPath(path, [](std::wstring_view reason) { throw SkinError{std::wstring(reason)}; });
+    } catch (const SkinError& failure) {
+        error = failure.message;
+        return std::nullopt;
+    }
+}
 
 std::optional<SkinSpec> ParseSkin(std::string_view bytes, std::wstring& error) {
     error.clear();
