@@ -78,6 +78,7 @@ front of the cat.
 | `asset` | The Asset's `id` |
 | `x`, `y` | Its centre in cat units |
 | `opacity` | 0 to 1, default 1. Use 0 on the last key to fade it out. |
+| `rotation` | Degrees clockwise about its centre, −3600 to 3600, default 0. Not wrapped: −720 after 0 is two turns anticlockwise. For a ball of radius r rolling a distance d, turn d ÷ r × 57.3 degrees. |
 | `ease` | How it arrives here from the previous key: `linear` (default), `in` (speeding up, like falling), `out` (slowing down, like rolling to a stop) or `inOut` |
 
 The Asset is not shown before its first key, and stays at its last key until the end. Two keys at the same moment
@@ -100,7 +101,8 @@ cat back with the mouse; that is intended.
 
 1. `format`, `formatVersion` 1, a new `id`, `version`, `name`, `author`, `trigger` `{"event": "trash"}`.
 2. At most one Asset; every key names it; every path starts with M and uses only M L H V C Q Z.
-3. `at` never goes down and stays within 30; `x` and `y` within −400 to 400; `opacity` 0 to 1.
+3. `at` never goes down and stays within 30; `x` and `y` within −400 to 400; `opacity` 0 to 1;
+   `rotation` within −3600 to 3600.
 4. Every `attend` has a `level`; the last entry comes after the Asset has gone, usually a `release`.
 5. The file is one JSON object, with nothing before or after it.
 
@@ -191,6 +193,7 @@ cat back with the mouse; that is intended.
     "asset": "ball",
     "x": 56,
     "y": 17,
+    "rotation": 120,
     "ease": "in"
    },
    {
@@ -203,6 +206,7 @@ cat back with the mouse; that is intended.
     "asset": "ball",
     "x": 28,
     "y": -12,
+    "rotation": 30,
     "ease": "out"
    },
    {
@@ -210,6 +214,7 @@ cat back with the mouse; that is intended.
     "asset": "ball",
     "x": -14,
     "y": 63,
+    "rotation": -60,
     "ease": "in"
    },
    {
@@ -222,6 +227,7 @@ cat back with the mouse; that is intended.
     "asset": "ball",
     "x": -110,
     "y": 63,
+    "rotation": -707,
     "ease": "out"
    },
    {
@@ -229,6 +235,7 @@ cat back with the mouse; that is intended.
     "asset": "ball",
     "x": -140,
     "y": 63,
+    "rotation": -909,
     "opacity": 0
    },
    {

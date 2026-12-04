@@ -381,10 +381,10 @@ actions (section 4). Time is seconds since the Encounter started.
 ```json
 "choreography": { "style": "scripted", "sequence": [
   { "at": 0,    "asset": "ball", "x": 56, "y": -150 },
-  { "at": 0.55, "asset": "ball", "x": 56, "y": 17, "ease": "in" },
+  { "at": 0.55, "asset": "ball", "x": 56, "y": 17, "rotation": 120, "ease": "in" },
   { "at": 0.55, "cat": "attend", "level": 2 },
   { "at": 1.35, "cat": "attend", "level": 1 },
-  { "at": 2.8,  "asset": "ball", "x": -140, "y": 63, "opacity": 0 },
+  { "at": 2.8,  "asset": "ball", "x": -140, "y": 63, "rotation": -909, "opacity": 0 },
   { "at": 3.2,  "cat": "release" }
 ] }
 ```
@@ -393,15 +393,16 @@ actions (section 4). Time is seconds since the Encounter started.
 
 | Entry | Fields |
 | --- | --- |
-| Key | `asset`: the Asset's id. `x`, `y`: where its **centre** is, in cat units, −400 to 400 each. `opacity`: 0–1, default 1. `ease`: `linear` (default), `in`, `out` or `inOut`. |
+| Key | `asset`: the Asset's id. `x`, `y`: where its **centre** is, in cat units, −400 to 400 each. `opacity`: 0–1, default 1. `rotation`: degrees clockwise about its centre, −3600 to 3600, default 0. `ease`: `linear` (default), `in`, `out` or `inOut`. |
 | Cue | `cat`: `doze`, `peek`, `attend` or `release`. `level`: 0, 1 or 2, required with `attend` only. |
 
 **Playing it.**
 
-- **Keys.** The Asset is not drawn before the first key. Between two keys, position and opacity move from the earlier
-  to the later with the later key's `ease`, where `t` runs 0 → 1 over the gap: `linear` t, `in` t², `out`
-  1 − (1 − t)², `inOut` 2t² below one half and 1 − 2(1 − t)² from there. Keys at the same moment jump to the last
-  of them. After the last key the Asset holds there.
+- **Keys.** The Asset is not drawn before the first key. Between two keys, position, opacity and rotation move from
+  the earlier to the later with the later key's `ease`, where `t` runs 0 → 1 over the gap: `linear` t, `in` t²,
+  `out` 1 − (1 − t)², `inOut` 2t² below one half and 1 − 2(1 − t)² from there. Rotation is not wrapped: from 0 to
+  −720 is two turns anticlockwise. Keys at the same moment jump to the last of them. After the last key the Asset
+  holds there.
 - **Cues.** Before the first cue nothing is asked. A cue holds until the next one. `peek` and `attend` look at the
   Asset's centre as it moves; while no Asset is drawn they look at the point (−20, 72), just ahead of the cat.
   `release` asks nothing.
@@ -410,7 +411,9 @@ actions (section 4). Time is seconds since the Encounter started.
 - **Clock.** Active time only, advanced each frame by at most 0.1 s, so a stalled frame never skips a beat.
 - **Stage.** The Asset is drawn in front of the cat, at the cat's scale, and lets clicks through like any guest.
   Before it starts, the build makes room on the stage for every key: leftwards as for a guest (5.1), and upwards
-  above the cat's box as far as the screen's work area allows; what lies beyond is cut off. Whether a perch fits
+  above the cat's box as far as the screen's work area allows; what lies beyond is cut off. The room around a key's
+  centre is half the Asset's width and height, or half its diagonal both ways if any key has a `rotation` other
+  than 0. Whether a perch fits
   only depends on the cat being shown (5.5).
 
 ### 3.7 Checking a file
@@ -437,7 +440,8 @@ Both builds test against [`files/`](files/):
 - `files/accept/*.meltyencounter` must load;
 - `files/refuse/*.meltyencounter` must be refused, each naming the field given for it in `files/refuse.json`;
 - `files/timelines/*.json` name a Scripted file and list moments with what must be shown then: the Asset's centre
-  and opacity (or none) and the cue in force. Positions match within 0.01 cat units.
+  opacity and rotation (or none) and the cue in force; a missing `rotation` is 0. Positions match within 0.01 cat
+  units, rotations within 0.01 degrees.
 
 ## 4. What an Encounter may ask of the cat
 
@@ -664,7 +668,7 @@ at once.
 
 ## 7. Out of scope for v0.4
 
-Wait & Go; Back & Forth or native looks in imported files; more than one Asset, several tracks, rotation or scale;
+Wait & Go; Back & Forth or native looks in imported files; more than one Asset, several tracks, scale;
 triggers other than `trash`, a signal or idle for anything but the crab (the foreground app, music); Accessories;
 an Encounter directory (Alley) or export button; paw reach; scripts, expressions or third-party code in MeltyCat;
 network access, arbitrary file paths or new permissions for an Encounter; automatic adapter installers; skeletal
@@ -746,8 +750,11 @@ To be settled for v0.4 and written back here:
 - **Trash on macOS** (3.2.1): measured with the prototype on macOS 26.4.1 without Full Disk Access: three moves to
   the Trash each noticed within about 0.3 s, and the folder's link count readable while its listing is refused.
   Checked in the built app on 2026-12-03: several items at once fire once; emptying the Trash and putting items back
-  are quiet; opening the Trash window in Finder does not fire. Still to check: after sleep, and events the system
-  merges.
+  are quiet; opening the Trash window in Finder does not fire. Checked on 2026-12-04 with empty test files moved in
+  from Terminal: five moved in one command fire once, and one more 8 s later fires once; after the Mac sleeps and
+  wakes nothing fires, and one item moved in 20 s after waking fires once. With reduce motion on, Try is greyed and
+  a trashed item doesn't play. A lock during the play was not tested by hand, with the maintainers' approval: the
+  build cancels on `com.apple.screenIsLocked` as for reduce motion, and neither cancellation has an automated test.
 - **Recycle Bin on Windows** (3.2.1): which call reads the current user's item count without a listing or extra
   permission, how soon a change is seen, and the same cases as on macOS.
 - **Stage above the cat** (3.6): the Paper Ball starts 150 cat units above the cat's box. Windows checks that its

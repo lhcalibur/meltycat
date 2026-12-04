@@ -22,14 +22,15 @@ this folder takes a PR that both sides review, as for the root.
 | Time (s) | Ball | Cat |
 | --- | --- | --- |
 | 0 | Appears 150 units above the cat's box, over its head (56, −150) | — |
-| 0 → 0.55 | Falls, speeding up (`in`), onto the head (56, 17) | At 0.55, `attend 2`: braces at the ball |
-| 0.55 → 0.85 | Bounces up and left, slowing (`out`), to (28, −12) | |
-| 0.85 → 1.25 | Drops (`in`) to the ledge left of the cat (−14, 63) | At 1.35, `attend 1`: keeps watching |
-| 1.25 → 2.4 | Rolls left along the ledge, slowing (`out`), to (−110, 63) | |
-| 2.4 → 2.8 | Rolls on to (−140, 63) and fades out | |
+| 0 → 0.55 | Falls, speeding up (`in`) and tumbling clockwise to 120°, onto the head (56, 17) | At 0.55, `attend 2`: braces at the ball |
+| 0.55 → 0.85 | Bounces up and left, slowing (`out`), its spin reversed, to (28, −12), 30° | |
+| 0.85 → 1.25 | Drops (`in`) to the ledge left of the cat (−14, 63), −60° | At 1.35, `attend 1`: keeps watching |
+| 1.25 → 2.4 | Rolls left along the ledge, slowing (`out`), to (−110, 63), −707° | |
+| 2.4 → 2.8 | Rolls on to (−140, 63), −909°, and fades out | |
 | 3.2 | — | `release`: back to its own life |
 
-These values were tuned by play-testing on macOS on 2026-12-03. Any change goes through a shared PR, and
+While it rolls it turns one degree per 8.5 / 57.3 ≈ 0.148 units travelled, the way a ball of radius 8.5 rolls
+without slipping. These values were tuned by play-testing on macOS on 2026-12-03, the rotation on 2026-12-04. Any change goes through a shared PR, and
 `../files/timelines/paper-ball.json` changes with it.
 
 ## 2. Built in

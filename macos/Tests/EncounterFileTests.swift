@@ -88,10 +88,10 @@ func encounterFileTests(_ encounters: URL) {
                     continue
                 }
                 let x = asset["x"]?.doubleValue ?? .nan, y = asset["y"]?.doubleValue ?? .nan
-                let opacity = asset["opacity"]?.doubleValue ?? .nan
+                let opacity = asset["opacity"]?.doubleValue ?? .nan, rotation = asset["rotation"]?.doubleValue ?? 0
                 check(abs(Double(shown.center.x) - x) < 0.01 && abs(Double(shown.center.y) - y) < 0.01
-                      && abs(Double(shown.opacity) - opacity) < 0.01,
-                      "\(at): asset at (\(x), \(y), \(opacity)), got \(shown)")
+                      && abs(Double(shown.opacity) - opacity) < 0.01 && abs(Double(shown.rotation) - rotation) < 0.01,
+                      "\(at): asset at (\(x), \(y), \(opacity), \(rotation)°), got \(shown)")
             } else {
                 check(frame.asset == nil, "\(at) shows no asset")
             }

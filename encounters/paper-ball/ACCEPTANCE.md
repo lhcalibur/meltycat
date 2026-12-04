@@ -7,7 +7,7 @@ root's sequence. Section numbers refer to the root's `CONTRACT.md`.
 
 34. **The play.** Turn the Paper Ball on, leave the cat awake and move one file to the Trash (Recycle Bin): within
     about half a second the ball drops from above onto the cat's head, the cat braces at it, the ball bounces off to
-    the left, rolls away along the ledge and fades, and the cat watches it before going back to its own life. The
+    the left, rolls away along the ledge, turning as a ball rolls, and fades, and the cat watches it before going back to its own life. The
     timings match `paper-ball.meltyencounter` (root 3.8). Repeat with the cat asleep: it wakes to brace. Repeat with
     the cat near the top of the screen: the ball is cut off at the top of the work area and still lands on the head.
 35. **What the Trash fires on** (3.2.1). With the Paper Ball on:
