@@ -750,8 +750,11 @@ To be settled for v0.4 and written back here:
 - **Trash on macOS** (3.2.1): measured with the prototype on macOS 26.4.1 without Full Disk Access: three moves to
   the Trash each noticed within about 0.3 s, and the folder's link count readable while its listing is refused.
   Checked in the built app on 2026-12-03: several items at once fire once; emptying the Trash and putting items back
-  are quiet; opening the Trash window in Finder does not fire. Still to check: after sleep, and events the system
-  merges.
+  are quiet; opening the Trash window in Finder does not fire. Checked on 2026-12-04 with empty test files moved in
+  from Terminal: five moved in one command fire once, and one more 8 s later fires once; after the Mac sleeps and
+  wakes nothing fires, and one item moved in 20 s after waking fires once. With reduce motion on, Try is greyed and
+  a trashed item doesn't play. A lock during the play was not tested by hand, with the maintainers' approval: the
+  build cancels on `com.apple.screenIsLocked` as for reduce motion, and neither cancellation has an automated test.
 - **Recycle Bin on Windows** (3.2.1): which call reads the current user's item count without a listing or extra
   permission, how soon a change is seen, and the same cases as on macOS.
 - **Stage above the cat** (3.6): the Paper Ball starts 150 cat units above the cat's box. Windows checks that its
