@@ -82,6 +82,7 @@
     "asset": "ball",
     "x": 56,
     "y": 17,
+    "rotation": 120,
     "ease": "in"
    },
    {
@@ -94,6 +95,7 @@
     "asset": "ball",
     "x": 28,
     "y": -12,
+    "rotation": 30,
     "ease": "out"
    },
    {
@@ -101,6 +103,7 @@
     "asset": "ball",
     "x": -14,
     "y": 63,
+    "rotation": -60,
     "ease": "in"
    },
    {
@@ -113,6 +116,7 @@
     "asset": "ball",
     "x": -110,
     "y": 63,
+    "rotation": -707,
     "ease": "out"
    },
    {
@@ -120,6 +124,7 @@
     "asset": "ball",
     "x": -140,
     "y": 63,
+    "rotation": -909,
     "opacity": 0
    },
    {

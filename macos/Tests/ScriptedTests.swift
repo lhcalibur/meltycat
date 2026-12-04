@@ -18,9 +18,9 @@ private let sample: [String: Any] = [
         "style": "scripted",
         "sequence": [
             ["at": 0.5, "asset": "ball", "x": 40, "y": -20],
-            ["at": 1.5, "asset": "ball", "x": 40, "y": 20, "ease": "in"],
+            ["at": 1.5, "asset": "ball", "x": 40, "y": 20, "rotation": 90, "ease": "in"],
             ["at": 1.5, "cat": "attend", "level": 2],
-            ["at": 2.5, "asset": "ball", "x": -60, "y": 60, "opacity": 0],
+            ["at": 2.5, "asset": "ball", "x": -60, "y": 60, "rotation": -270, "opacity": 0],
             ["at": 3.0, "cat": "release"],
         ],
     ],
@@ -82,6 +82,8 @@ func scriptedTests() {
     refused(sequence { $0[2]["level"] = 3 }, "an attention level past 2", mentioning: "level")
     refused(sequence { $0[4]["cat"] = "dance" }, "a cat action outside the menu", mentioning: "cat")
     refused(sequence { $0[0]["x"] = 5000 }, "a key far off the stage", mentioning: "x")
+    refused(sequence { $0[1]["rotation"] = 4000 }, "more than ten turns", mentioning: "rotation")
+    refused(sequence { $0[1]["rotation"] = "90" }, "a rotation that isn't a number", mentioning: "rotation")
     refused(sequence { $0[3]["at"] = 120 }, "a sequence longer than the limit", mentioning: "at")
     refused(edited { json in
         var assets = json["assets"] as! [[String: Any]]
@@ -110,7 +112,8 @@ private func playerTests(_ spec: EncounterSpec) {
     var frame = player.advance(dt: 0.25)
     check(frame.asset == nil && frame.ask == nil, "player: nothing shows before the first key")
     frame = player.advance(dt: 0.25)
-    check(frame.asset?.center == CGPoint(x: 40, y: -20) && frame.asset?.opacity == 1, "player: the first key")
+    check(frame.asset?.center == CGPoint(x: 40, y: -20) && frame.asset?.opacity == 1 && frame.asset?.rotation == 0,
+          "player: the first key, unturned")
     frame = player.advance(dt: 0.5)
     check(frame.asset.map { $0.center.y < 0 } ?? false, "player: an eased-in fall is still in its upper half midway")
     frame = player.advance(dt: 0.5)
@@ -118,10 +121,18 @@ private func playerTests(_ spec: EncounterSpec) {
     frame = player.advance(dt: 0.5)
     check(frame.asset?.center == CGPoint(x: -10, y: 40) && frame.asset?.opacity == 0.5 && frame.ask == .attend(2),
           "player: linear roll midway, the cue still held")
+    check(frame.asset?.rotation == -90, "player: rotation turns with the same ease, midway")
     frame = player.advance(dt: 1.0)
     check(frame.asset?.opacity == 0 && frame.ask == nil && player.finished, "player: released and finished")
-    check(player.extent == 72, "player: the stage reaches the leftmost key plus half the asset")
-    check(player.rise == 30, "player: the stage reaches up to the highest key plus half the asset")
+    let reach = (20 * 2.0.squareRoot()) / 2
+    check(abs(player.extent - (60 + reach + 2)) < 0.001, "player: a turning asset's stage reaches half its diagonal left")
+    check(abs(player.rise - (20 + reach)) < 0.001, "player: and half its diagonal up")
+    if let still = try? EncounterSpec.parse(sequence { list in
+        for i in list.indices { list[i]["rotation"] = nil }
+    }) {
+        let player = ScriptedPlayer(still)
+        check(player.extent == 72 && player.rise == 30, "player: an unturned asset's stage reaches half its size")
+    }
 }
 
 private func libraryTests() {

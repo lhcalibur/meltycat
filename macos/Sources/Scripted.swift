@@ -126,6 +126,7 @@ struct EncounterSpec {
         var at: Double
         var center: CGPoint
         var opacity: CGFloat
+        var rotation: CGFloat
         var ease: Ease
     }
 
@@ -136,6 +137,7 @@ struct EncounterSpec {
     }
 
     static let maxSeconds = 30.0
+    static let maxDegrees = 3600.0
     static let maxEntries = 64
     static let maxShapes = 16
     static let stageLimit: CGFloat = 400
@@ -213,9 +215,14 @@ struct EncounterSpec {
                 let center = CGPoint(x: try coordinate("x"), y: try coordinate("y"))
                 let opacity = entry["opacity"].map(number) ?? 1
                 guard let opacity, (0...1).contains(opacity) else { throw EncounterError("\(at).opacity", "0 to 1") }
+                let rotation = entry["rotation"].map(number) ?? 0
+                guard let rotation, abs(rotation) <= maxDegrees else {
+                    throw EncounterError("\(at).rotation", "-\(Int(maxDegrees)) to \(Int(maxDegrees)) degrees")
+                }
                 let ease = entry["ease"].map { ($0 as? String).flatMap(Ease.init(rawValue:)) } ?? .linear
                 guard let ease else { throw EncounterError("\(at).ease", "linear, in, out or inOut") }
-                keys.append(Key(at: time, center: center, opacity: CGFloat(opacity), ease: ease))
+                keys.append(Key(at: time, center: center, opacity: CGFloat(opacity), rotation: CGFloat(rotation),
+                                ease: ease))
             } else if let action = entry["cat"] {
                 cues.append(Cue(at: time, ask: try ask(action as? String, entry["level"], at)))
             } else {
@@ -297,6 +304,8 @@ struct ScriptedPlayer {
     struct Shown: Equatable {
         var center: CGPoint
         var opacity: CGFloat
+        // Degrees, clockwise on screen, about the asset's centre.
+        var rotation: CGFloat = 0
     }
 
     struct Frame: Equatable {
@@ -313,14 +322,24 @@ struct ScriptedPlayer {
 
     // How far left of the cat's box the overlay must reach, in cat units.
     var extent: CGFloat {
-        guard let asset = spec.asset, let left = spec.keys.map(\.center.x).min() else { return 0 }
-        return max(0, asset.size.width / 2 - left) + 2
+        guard let left = spec.keys.map(\.center.x).min() else { return 0 }
+        return max(0, reach.width - left) + 2
     }
 
     // How far above the top of the cat's box it must reach, in cat units.
     var rise: CGFloat {
-        guard let asset = spec.asset, let top = spec.keys.map(\.center.y).min() else { return 0 }
-        return max(0, asset.size.height / 2 - top)
+        guard let top = spec.keys.map(\.center.y).min() else { return 0 }
+        return max(0, reach.height - top)
+    }
+
+    // Half the asset's size, or half its diagonal every way once it turns.
+    private var reach: CGSize {
+        guard let size = spec.asset?.size else { return .zero }
+        guard spec.keys.contains(where: { $0.rotation != 0 }) else {
+            return CGSize(width: size.width / 2, height: size.height / 2)
+        }
+        let half = hypot(size.width, size.height) / 2
+        return CGSize(width: half, height: half)
     }
 
     mutating func advance(dt: Double) -> Frame {
@@ -333,13 +352,14 @@ struct ScriptedPlayer {
         guard spec.asset != nil, let first = spec.keys.first, elapsed >= first.at else { return nil }
         guard let next = spec.keys.firstIndex(where: { $0.at > elapsed }) else {
             let last = spec.keys[spec.keys.count - 1]
-            return Shown(center: last.center, opacity: last.opacity)
+            return Shown(center: last.center, opacity: last.opacity, rotation: last.rotation)
         }
         let a = spec.keys[next - 1], b = spec.keys[next]
         let p = CGFloat(Self.ease(b.ease, (elapsed - a.at) / (b.at - a.at)))
         return Shown(center: CGPoint(x: a.center.x + (b.center.x - a.center.x) * p,
                                      y: a.center.y + (b.center.y - a.center.y) * p),
-                     opacity: a.opacity + (b.opacity - a.opacity) * p)
+                     opacity: a.opacity + (b.opacity - a.opacity) * p,
+                     rotation: a.rotation + (b.rotation - a.rotation) * p)
     }
 
     private static func ease(_ ease: EncounterSpec.Ease, _ t: Double) -> Double {
@@ -443,7 +463,9 @@ enum ScriptedRenderer {
         g.saveGState()
         g.setAlpha(shown.opacity)
         g.beginTransparencyLayer(auxiliaryInfo: nil)
-        g.translateBy(x: shown.center.x - asset.size.width / 2, y: shown.center.y - asset.size.height / 2)
+        g.translateBy(x: shown.center.x, y: shown.center.y)
+        g.rotate(by: shown.rotation * .pi / 180)
+        g.translateBy(x: -asset.size.width / 2, y: -asset.size.height / 2)
         for shape in asset.shapes {
             let path = CGMutablePath()
             for command in shape.path {

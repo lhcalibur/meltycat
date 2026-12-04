@@ -7,7 +7,8 @@
    "asset": {
     "x": 56.0,
     "y": -150.0,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": 0.0
    },
    "cat": null
   },
@@ -16,7 +17,8 @@
    "asset": {
     "x": 56.0,
     "y": -100.314,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": 35.7025
    },
    "cat": null
   },
@@ -25,7 +27,8 @@
    "asset": {
     "x": 56.0,
     "y": 17.0,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": 120.0
    },
    "cat": "attend 2"
   },
@@ -34,7 +37,8 @@
    "asset": {
     "x": 35.0,
     "y": -4.75,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": 52.5
    },
    "cat": "attend 2"
   },
@@ -43,7 +47,8 @@
    "asset": {
     "x": 28.0,
     "y": -12.0,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": 30.0
    },
    "cat": "attend 2"
   },
@@ -52,7 +57,8 @@
    "asset": {
     "x": 22.0937,
     "y": -1.4531,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": 17.3437
    },
    "cat": "attend 2"
   },
@@ -61,7 +67,8 @@
    "asset": {
     "x": -14.0,
     "y": 63.0,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": -60.0
    },
    "cat": "attend 2"
   },
@@ -70,7 +77,8 @@
    "asset": {
     "x": -22.1664,
     "y": 63.0,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": -115.0378
    },
    "cat": "attend 2"
   },
@@ -79,7 +87,8 @@
    "asset": {
     "x": -29.9698,
     "y": 63.0,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": -167.6295
    },
    "cat": "attend 1"
   },
@@ -88,7 +97,8 @@
    "asset": {
     "x": -98.3856,
     "y": 63.0,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": -628.724
    },
    "cat": "attend 1"
   },
@@ -97,7 +107,8 @@
    "asset": {
     "x": -110.0,
     "y": 63.0,
-    "opacity": 1.0
+    "opacity": 1.0,
+    "rotation": -707.0
    },
    "cat": "attend 1"
   },
@@ -106,7 +117,8 @@
    "asset": {
     "x": -125.0,
     "y": 63.0,
-    "opacity": 0.5
+    "opacity": 0.5,
+    "rotation": -808.0
    },
    "cat": "attend 1"
   },
@@ -115,7 +127,8 @@
    "asset": {
     "x": -140,
     "y": 63,
-    "opacity": 0
+    "opacity": 0,
+    "rotation": -909
    },
    "cat": "attend 1"
   },
@@ -124,7 +137,8 @@
    "asset": {
     "x": -140,
     "y": 63,
-    "opacity": 0
+    "opacity": 0,
+    "rotation": -909
    },
    "cat": "attend 1"
   },

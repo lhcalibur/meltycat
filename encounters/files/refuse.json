@@ -23,6 +23,7 @@
   "number-as-string": "choreography.sequence[0].at",
   "opacity": "choreography.sequence[1].opacity",
   "out-of-order": "choreography.sequence[1].at",
+  "rotation": "choreography.sequence[1].rotation",
   "style-back-and-forth": "choreography.style",
   "style-wait-and-go": "choreography.style",
   "too-large": "",
