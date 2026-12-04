@@ -446,8 +446,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if lookingUp { return }
         lookingUp = true
         let pid = app.processIdentifier
+        let previous = frontWindow?.id
         windowQueue.async { [weak self] in
-            let window = queryFrontWindow(of: pid)
+            let window = queryFrontWindow(of: pid, previous: previous)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.lookingUp = false

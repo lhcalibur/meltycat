@@ -124,27 +124,21 @@ struct Perch {
 
 var primaryScreenHeight: CGFloat { NSScreen.screens.first?.frame.height ?? 0 }
 
-struct FrontWindow: Equatable {
-    var pid: pid_t
-    var id: CGWindowID
-    var frame: CGRect
-}
-
 // Reads only window bounds, owner and layer; window titles would trigger the screen recording prompt.
 // Safe off the main thread, which matters: the window server can take several milliseconds to answer while busy.
-func queryFrontWindow(of pid: pid_t) -> FrontWindow? {
+func queryFrontWindow(of pid: pid_t, previous: CGWindowID?) -> FrontWindow? {
     guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] else { return nil }
-    let candidates = windows.compactMap { info -> FrontWindow? in
-        guard info[kCGWindowOwnerPID as String] as? pid_t == pid,
+    let listed = windows.compactMap { info -> FrontWindow? in
+        guard let owner = info[kCGWindowOwnerPID as String] as? pid_t,
               info[kCGWindowLayer as String] as? Int == 0,
               (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
               let id = info[kCGWindowNumber as String] as? CGWindowID,
               let bounds = info[kCGWindowBounds as String],
               let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary), !frame.isEmpty else { return nil }
-        return FrontWindow(pid: pid, id: id, frame: frame)
+        return FrontWindow(pid: owner, id: id, frame: frame)
     }
-    return perchWindowIndex(candidates.map(\.frame)).map { candidates[$0] }
+    return perchWindow(in: listed, app: pid, previous: previous)
 }
 
 func findPerch(on window: FrontWindow) -> Perch? {
