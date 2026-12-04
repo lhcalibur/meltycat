@@ -80,6 +80,8 @@ final class Animation {
     var asleep: Bool { lastActivity == nil }
     // Only a shake wakes a deep sleeper; ordinary input stirs an ear.
     private(set) var deepAsleep = false
+    // The player is shaking the pointer to hunt, which sends a crab home.
+    var playerHunting: Bool { huntStage != .ordinary }
     private var sleepPhaseEnds: TimeInterval = 0
     private var lastStir = longAgo
     private var stirTwitch = false

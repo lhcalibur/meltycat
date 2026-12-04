@@ -552,7 +552,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let show = advanceScripted(now: now, perched: perch != nil)
         if scripted == nil && encounters != nil {
             let step = encounters!.advance(now: now, wallClock: Date().timeIntervalSince1970,
-                                           asleep: animation.asleep, locked: sessionLocked,
+                                           asleep: animation.asleep, deepAsleep: animation.deepAsleep,
+                                           playerHunting: animation.playerHunting, locked: sessionLocked,
                                            catLooking: animation.catLooking,
                                            attentionOnGuest: animation.attentionOnGuest,
                                            bracedAtGuest: animation.bracedAtGuest,
