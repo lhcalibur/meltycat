@@ -23,7 +23,9 @@ namespace {
 using namespace std::chrono_literals;
 using Microsoft::WRL::ComPtr;
 
-constexpr int sampleRate = 44100;
+constexpr int captureRate = 44100;
+constexpr int analysisRate = captureRate / 2;
+constexpr double captureFrameMs = 1000.0 / captureRate;
 constexpr auto hold = 5s;
 constexpr auto recentSound = 200ms;
 
@@ -153,10 +155,38 @@ Clock::time_point AudioTime(UINT64 timestamp, Clock::time_point now) {
     return now - Milliseconds(std::clamp(age, -1000., 1000.));
 }
 
+class HalfRateMono {
+public:
+    void Reset() { previous_.reset(); }
+
+    template<class Emit>
+    void Consume(const short* pcm, UINT32 frames, Clock::time_point at, Emit emit) {
+        const auto mono = [pcm](UINT32 i) {
+            return pcm ? (pcm[2 * i] + pcm[2 * i + 1]) / 65536.0f : 0.0f;
+        };
+        UINT32 i = 0;
+        if (previous_ && frames) {
+            emit((previous_->mono + mono(0)) * 0.5f, previous_->at, 0.5);
+            previous_.reset();
+            i = 1;
+        }
+        // Linear interpolation at the midpoint of each pair. Keep an unpaired
+        // frame across packets so odd WASAPI packet sizes cannot shift phase.
+        for (; i + 1 < frames; i += 2)
+            emit((mono(i) + mono(i + 1)) * 0.5f, at, i + 0.5);
+        if (i < frames) previous_ = Frame{mono(i), at + Milliseconds(i * captureFrameMs)};
+    }
+
+private:
+    struct Frame { float mono; Clock::time_point at; };
+    std::optional<Frame> previous_;
+};
+
 class Tracker {
 public:
     void Gap() {
         tracker_.reset();
+        resampler_.Reset();
         audibleSince_.reset();
         stableSince_.reset();
         lastSound_.reset();
@@ -188,18 +218,23 @@ public:
             return;
         }
         if (!tracker_) {
-            tracker_.reset(btt_new_default());
-            if (!tracker_ || btt_get_sample_rate(tracker_.get()) != sampleRate) throw std::bad_alloc();
+            tracker_.reset(btt_new(512, 4, 15, 512, 512, 512, analysisRate, 429, 1098));
+            if (!tracker_) throw std::bad_alloc();
+            btt_set_gaussian_tempo_histogram_width(tracker_.get(), 2.5);
+            btt_set_gaussian_tempo_histogram_decay(tracker_.get(), 0.999 * 0.999);
+            btt_set_beat_prediction_adjustment(tracker_.get(), 5);
+            btt_set_predicted_beat_trigger_index(tracker_.get(), 10);
+            btt_set_predicted_beat_gaussian_width(tracker_.get(), 5);
             btt_set_beat_tracking_callback(tracker_.get(), OnBeat, this);
         }
-        for (UINT32 i = 0; i < frames; ++i) {
-            if (!count_) blockTime_ = at + Milliseconds(i * 1000.0 / sampleRate);
-            block_[count_++] = pcm ? (pcm[2 * i] + pcm[2 * i + 1]) / 65536.0f : 0;
-            if (count_ != block_.size()) continue;
+        resampler_.Consume(pcm, frames, at, [this](float sample, Clock::time_point origin, double offset) {
+            if (!count_) blockTime_ = origin + Milliseconds(offset * captureFrameMs);
+            block_[count_++] = sample;
+            if (count_ != block_.size()) return;
             btt_process(tracker_.get(), block_.data(), static_cast<int>(block_.size()));
             processed_ += block_.size();
             count_ = 0;
-        }
+        });
         state.beatAt = stableSince_ && beat_ && *beat_ - *stableSince_ >= 4s && now - *beat_ < 600ms
             ? beat_ : std::nullopt;
     }
@@ -211,12 +246,13 @@ private:
     void Beat(unsigned long long sample) {
         const double relative = static_cast<double>(sample) - static_cast<double>(processed_);
         const double bpm = btt_get_tempo_bpm(tracker_.get());
-        if (std::abs(relative) > sampleRate || bpm < 65 || bpm > 190 ||
+        if (std::abs(relative) > analysisRate || bpm < 65 || bpm > 190 ||
             btt_get_tempo_certainty(tracker_.get()) < .50) {
             stableSince_.reset();
             return;
         }
-        const auto at = blockTime_ + Milliseconds(relative * 1000.0 / sampleRate);
+        // BTT counts half-rate samples, while the block origin is on the capture clock.
+        const auto at = blockTime_ + Milliseconds(relative * 1000.0 / analysisRate);
         const double gap = beat_ ? std::chrono::duration<double>(at - *beat_).count() * bpm / 60.0 : 0;
         // Histogram certainty alone can be high on a weak or wrong phase. Require an ongoing stable pulse as well.
         if (!stableSince_ || std::abs(bpm - tempo_) > .04 * bpm || gap < .75 || gap > 1.25) stableSince_ = at;
@@ -225,6 +261,7 @@ private:
     }
 
     std::unique_ptr<BTT, Destroy> tracker_;
+    HalfRateMono resampler_;
     std::array<dft_sample_t, 64> block_{};
     std::size_t count_ = 0;
     unsigned long long processed_ = 0;
@@ -238,10 +275,10 @@ void ReadPackets(IAudioClient& client, HANDLE stop, HANDLE target, DWORD pid, Sn
     WAVEFORMATEX format{};
     format.wFormatTag = WAVE_FORMAT_PCM;
     format.nChannels = 2;
-    format.nSamplesPerSec = sampleRate;
+    format.nSamplesPerSec = captureRate;
     format.wBitsPerSample = 16;
     format.nBlockAlign = 4;
-    format.nAvgBytesPerSec = sampleRate * format.nBlockAlign;
+    format.nAvgBytesPerSec = captureRate * format.nBlockAlign;
     const Handle ready(CreateEventW(nullptr, FALSE, FALSE, nullptr));
     if (!ready.Get()) throw std::runtime_error("capture event unavailable");
     Check(client.Initialize(AUDCLNT_SHAREMODE_SHARED,
