@@ -4,6 +4,8 @@
    COLOUR five skies pushed past pastel with grain; ink #1d1b2e by day, #f4f0ff at night; Uni's eye yellow as accent
    TYPE Fraunces at full SOFT for headlines + Nunito text, monospace only inside the terminal
    LAYOUT laptop: story left, the window pinned right; phone: window pinned on top, story underneath */
+/* --vh is one hundredth of the screen's height, measured once by site.js: Chrome on iPhone resizes the page as
+   its toolbars slide, which moves even svh and makes the page jump while scrolling. */
 :root{color-scheme:light;--ink:#1d1b2e;--night:#f4f0ff;--eye:#F3C744;--k:1}
 *{box-sizing:border-box;min-width:0}
 html{background:#F9B9AD;scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#D58F86 #F9B9AD}
@@ -37,7 +39,7 @@ a{color:inherit}
 .pill.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
 .story{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .acts{padding-left:max(6vw,16px,env(safe-area-inset-left,0px))}
-.act{min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:110px 0 80px;max-width:560px}
+.act{min-height:calc(100*var(--vh,1svh));display:flex;flex-direction:column;justify-content:center;gap:16px;padding:110px 0 80px;max-width:560px}
 .act.n{color:var(--night)}
 h1,h2{text-wrap:balance;font-family:Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100,"WONK" 1;font-weight:850;letter-spacing:-.025em;line-height:.98;margin:0}
 h1{font-size:clamp(44px,6vw,84px);max-width:9em}
@@ -46,7 +48,7 @@ h2{font-size:clamp(40px,5vw,72px);max-width:10em}
 .act .fine{font-size:15px;opacity:.75}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .dock{position:relative}
-.pin{position:sticky;top:0;height:100svh;display:flex;align-items:center;justify-content:center;padding:90px calc(72px*var(--k) + 40px) 40px 24px}
+.pin{position:sticky;top:0;height:calc(100*var(--vh,1svh));display:flex;align-items:center;justify-content:center;padding:90px calc(72px*var(--k) + 40px) 40px 24px}
 .win{position:relative;width:clamp(300px,34vw,480px);height:clamp(250px,27vw,330px);border-radius:22px;background:rgba(255,251,246,.74);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6),0 24px 50px -30px rgba(30,15,70,.5);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background .6s,color .6s;display:flex;flex-direction:column}
 .win.dark{background:rgba(24,24,62,.62);box-shadow:inset 0 0 0 1px rgba(207,211,255,.22),0 24px 50px -30px rgba(0,0,0,.6);color:#dfe1ff}
 .bar{flex:none;height:42px;display:flex;align-items:center;gap:7px;padding:0 16px;font-weight:800;font-size:13px;opacity:.6}
@@ -103,11 +105,11 @@ footer nav a:hover{text-decoration:underline}
   .story{grid-template-columns:minmax(0,1fr)}
   /* The window shares the acts' grid cell and is as tall as it looks, so it lets go and scrolls away with the
      last act instead of hanging over the FAQ. */
-  .dock{grid-area:1/1;align-self:start;position:sticky;top:0;z-index:5;height:52svh}
-  .pin{position:absolute;top:0;left:0;right:0;height:52svh;padding:112px calc(72px*var(--k) + 22px) 10px 16px}
+  .dock{grid-area:1/1;align-self:start;position:sticky;top:0;z-index:5;height:calc(52*var(--vh,1svh))}
+  .pin{position:absolute;top:0;left:0;right:0;height:calc(52*var(--vh,1svh));padding:112px calc(72px*var(--k) + 22px) 10px 16px}
   .win{width:100%;height:100%}
   .acts{grid-area:1/1;padding-right:max(6vw,16px)}
-  .act{justify-content:flex-end;padding:55svh 0 9svh}
+  .act{justify-content:flex-end;padding:calc(55*var(--vh,1svh)) 0 calc(9*var(--vh,1svh))}
   .act p{font-size:17px}
   .faq{grid-template-columns:minmax(0,1fr)}
   .nav .lnk{display:none}
