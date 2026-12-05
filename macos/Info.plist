@@ -50,7 +50,7 @@
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>MeltyCat listens to Spotify's sound so the cat can nod along. Nothing is recorded or saved.</string>
+    <string>MeltyCat listens to Spotify so the cat can nod along. The sound is analysed on this Mac only and never recorded or saved.</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSHighResolutionCapable</key>

@@ -39,6 +39,8 @@ cp "$ROOT/../encounters/crab/crab.meltyencounter" "$RES_DIR/encounters/"
 cp "$ROOT/../encounters/paper-ball/paper-ball.meltyencounter" "$RES_DIR/encounters/"
 cp "$ROOT/../encounters/GUIDE.md" "$RES_DIR/encounters/"
 
+# The permission prompt's text, in the Mac's language.
+cp -R "$ROOT/Resources/"*.lproj "$RES_DIR/"
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
     cp "$ROOT/Resources/AppIcon.icns" "$RES_DIR/AppIcon.icns"
 fi

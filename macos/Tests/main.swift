@@ -832,6 +832,8 @@ ambientRedrawTests()
 grooveTests()
 encounterFileTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 catLifeEncounterTests(URL(fileURLWithPath: CommandLine.arguments[3]))
+usageTextTests(resources: URL(fileURLWithPath: CommandLine.arguments[2]).deletingLastPathComponent()
+    .deletingLastPathComponent().appendingPathComponent("Resources"))
 musicLifeTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 
 print(failures == 0 ? "OK" : "\(failures) failure(s)")
