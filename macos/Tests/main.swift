@@ -288,6 +288,45 @@ do {
           "stays on the previous window when the front app has none, as Finder after a click on the desktop")
     check(perchWindow(in: [editor], app: 1, previous: nil) == editor, "takes the top window with none before")
     check(perchWindow(in: [], app: 1, previous: 20) == nil, "finds nothing on an empty screen")
+
+    // Between full window lists only the window the cat sits on is asked for, which costs the window server far less.
+    var lookup = WindowLookup()
+    check(lookup.next(now: 0, app: 1, tracked: nil, holding: false) == .all, "lookup: the first look lists every window")
+    check(lookup.next(now: 0.07, app: 1, tracked: editor, holding: false) == .one(20),
+          "lookup: then follows just the window it sits on")
+    check(lookup.next(now: 0.09, app: 1, tracked: editor, holding: false) == nil,
+          "lookup: left alone, a window is asked after at most 15 times a second")
+    check(lookup.next(now: 0.09, app: 1, tracked: editor, holding: true) == .one(20),
+          "lookup: but every frame while the mouse is held, as when dragging it")
+    check(lookup.next(now: 0.11, app: 1, tracked: editor, holding: true) == .one(20), "lookup: frame after frame")
+    check(lookup.next(now: 0.26, app: 1, tracked: editor, holding: false) == .all,
+          "lookup: a full list a few times a second, for windows that come to cover it")
+    check(lookup.next(now: 0.28, app: 2, tracked: editor, holding: false) == .all,
+          "lookup: and at once when another app comes forward")
+    check(lookup.next(now: 0.30, app: 2, tracked: nil, holding: false) == .all, "lookup: with no window to follow, the full list")
+    check(lookup.next(now: 0.40, app: 2, tracked: editor, holding: false) == .one(20), "lookup: following again")
+    lookup.lost()
+    check(lookup.next(now: 0.41, app: 2, tracked: editor, holding: false) == .all,
+          "lookup: a followed window that has gone brings the full list back at once")
+
+    // One window's description as the window server gives it.
+    let info: [String: Any] = [
+        kCGWindowOwnerPID as String: Int32(4), kCGWindowLayer as String: 0, kCGWindowAlpha as String: 1.0,
+        kCGWindowNumber as String: UInt32(40), kCGWindowIsOnscreen as String: true,
+        kCGWindowBounds as String: CGRect(x: 10, y: 20, width: 300, height: 200).dictionaryRepresentation,
+    ]
+    check(listedWindow(info) == FrontWindow(pid: 4, id: 40, frame: CGRect(x: 10, y: 20, width: 300, height: 200)),
+          "reads a window's owner, number and frame")
+    var away = info
+    away.removeValue(forKey: kCGWindowIsOnscreen as String)
+    check(listedWindow(away) == nil, "skips a window that is minimised or on another Space")
+    var menu = info
+    menu[kCGWindowLayer as String] = 25
+    check(listedWindow(menu) == nil, "skips menus and panels above ordinary windows")
+    // The window server reads the ids as the array's raw values; numbers in it name no window at all.
+    let ids = windowIDArray([40, 7])
+    check(CFArrayGetCount(ids) == 2 && CFArrayGetValueAtIndex(ids, 0) == UnsafeRawPointer(bitPattern: 40)
+          && CFArrayGetValueAtIndex(ids, 1) == UnsafeRawPointer(bitPattern: 7), "window ids go in as raw values")
 }
 
 do {
@@ -722,6 +761,8 @@ guestTests()
 dozeTests()
 encounterTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 scriptedTests()
+renderCacheTests()
+ambientRedrawTests()
 encounterFileTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 
 print(failures == 0 ? "OK" : "\(failures) failure(s)")

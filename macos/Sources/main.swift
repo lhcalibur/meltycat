@@ -22,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var lastFrameTime: TimeInterval = 0
     let windowQueue = DispatchQueue(label: "io.github.viztopia.meltycat.windows", qos: .userInteractive)
     var frontWindow: FrontWindow?
+    var windowLookup = WindowLookup()
+    // Asking NSWorkspace each frame refetches the app's properties every time; the activation notice keeps this.
+    var frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
     var presence = PerchPresence()
     var poofs: [PoofWindow] = []
     var appearStart: TimeInterval?
@@ -40,7 +43,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var encountersOpened = false
     var couldPlay = false
     var trashWatcher: TrashWatcher?
-    var spec = BuiltinSkins.spec(.black)
+    // The view keeps the cat's body and head as images of this skin. A reimported skin keeps its id, so frames
+    // compare a revision too.
+    var spec = BuiltinSkins.spec(.black) {
+        didSet {
+            overlay.catView.layers = nil
+            skinRevision += 1
+        }
+    }
+    var skinRevision = 0
     lazy var encountersWindow: EncountersWindowController = {
         let controller = EncountersWindowController()
         controller.onToggle = { [weak self] in self?.toggleEncounters() }
@@ -160,7 +171,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         frame(at: link.targetTimestamp)
     }
 
-    @objc func appActivated() {
+    @objc func appActivated(_ note: Notification) {
+        let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        frontPID = app?.processIdentifier ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
         if !screensAsleep { frame() }
     }
 
@@ -434,7 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // moving window by one frame but the cat never stalls.
     func lookUpFrontWindow() {
         let me = ProcessInfo.processInfo.processIdentifier
-        guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != me else {
+        guard let pid = frontPID, pid != me else {
             // Of MeltyCat's own windows the cat sits only on the Encounters window, so Try plays right there.
             let own = encountersOpened ? encountersWindow.perchWindow : nil
             frontWindow = own.map {
@@ -444,16 +457,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if lookingUp { return }
+        let holding = CGEventSource.buttonState(.combinedSessionState, button: .left)
+        guard let query = windowLookup.next(now: CACurrentMediaTime(), app: pid, tracked: frontWindow, holding: holding)
+        else { return }
         lookingUp = true
-        let pid = app.processIdentifier
         let previous = frontWindow?.id
         windowQueue.async { [weak self] in
-            let window = queryFrontWindow(of: pid, previous: previous)
+            let window: FrontWindow?
+            switch query {
+            case .all: window = queryFrontWindow(of: pid, previous: previous)
+            case .one(let id): window = queryWindow(id)
+            }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.lookingUp = false
                 // An answer for an app that has since lost focus is stale.
-                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+                guard self.frontPID == pid else { return }
+                // The followed window has gone: keep the cat where it is until the full list says where it goes.
+                if case .one = query, window == nil {
+                    self.windowLookup.lost()
+                    return
+                }
                 let moved = window?.id != self.frontWindow?.id
                 self.frontWindow = window
                 if moved && !self.screensAsleep { self.frame() }
@@ -566,9 +590,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             || show != displayed?.scripted
         let effects = !poofs.isEmpty || appearStart != nil || encounterMoved
         schedule(effects ? 1.0 / 60 : frameInterval(perched: true, pose: pose, secondsSinceInput: idle))
-        let skinID = skin.setting
+        let skinID = "\(skin.setting)#\(skinRevision)"
         if resting && samePlacement && displayed?.resting == true && displayed?.skin == skinID && !arriving
             && !encounterMoved { return }
+        if samePlacement && !newPerch && !arriving && !encounterMoved, let shown = displayed, shown.skin == skinID,
+           !ambientRedrawNeeded(from: shown.pose, to: pose, spec: spec,
+                                pixelScale: placement.scale * overlay.backingScaleFactor) { return }
 
         let extent = (guest?.extent ?? show?.extent ?? 0) * placement.scale
         let catFrame = CGRect(origin: placement.origin, size: placement.size)

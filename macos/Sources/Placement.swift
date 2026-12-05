@@ -54,6 +54,56 @@ func perchWindow(in windows: [FrontWindow], app pid: pid_t, previous: CGWindowID
     return windows.first.flatMap { front(of: $0.pid) }
 }
 
+// An ordinary window on screen, from the window server's description; titles are never read, so no screen recording
+// prompt. Minimised windows and those on other Spaces carry no on-screen flag.
+func listedWindow(_ info: [String: Any]) -> FrontWindow? {
+    guard info[kCGWindowIsOnscreen as String] as? Bool == true,
+          let owner = info[kCGWindowOwnerPID as String] as? pid_t,
+          info[kCGWindowLayer as String] as? Int == 0,
+          (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+          let id = info[kCGWindowNumber as String] as? CGWindowID,
+          let bounds = info[kCGWindowBounds as String],
+          let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary), !frame.isEmpty else { return nil }
+    return FrontWindow(pid: owner, id: id, frame: frame)
+}
+
+// CGWindowListCreateDescriptionFromArray takes window ids as the array's raw values, not as numbers.
+func windowIDArray(_ ids: [CGWindowID]) -> CFArray {
+    var values = ids.map { UnsafeRawPointer(bitPattern: UInt($0)) }
+    return CFArrayCreate(nil, &values, values.count, nil)
+}
+
+// Listing every window on screen each frame kept the window server busy in proportion to how many were open. The
+// cat follows the one window it sits on, which is cheap to ask for: every frame while the mouse is held, as when the
+// window is dragged, and otherwise 15 times a second. It lists them all only a few times a second (for windows that
+// come to cover it), when another app comes forward, or when the followed window has gone. Nil: no need to look.
+struct WindowLookup {
+    enum Query: Equatable {
+        case all
+        case one(CGWindowID)
+    }
+
+    static let fullInterval = 0.25
+    static let followInterval = 1.0 / 15
+    private var app: pid_t?
+    private var lastFull = -Double.infinity
+    private var lastLook = -Double.infinity
+
+    mutating func next(now: Double, app pid: pid_t, tracked: FrontWindow?, holding: Bool) -> Query? {
+        guard let tracked, pid == app, now - lastFull < Self.fullInterval else {
+            app = pid
+            lastFull = now
+            lastLook = now
+            return .all
+        }
+        guard holding || now - lastLook >= Self.followInterval else { return nil }
+        lastLook = now
+        return .one(tracked.id)
+    }
+
+    mutating func lost() { lastFull = -.infinity }
+}
+
 func findPlacement(frame: CGRect, screen: CGRect, work: CGRect) -> Placement? {
     // Zoomed Mac windows fill the work area rather than the whole display.
     if covers(frame, screen) || covers(frame, work) { return nil }
