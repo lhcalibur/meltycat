@@ -30,11 +30,6 @@ function spec(id) {
 }
 spec(skin);
 const $ = id => document.getElementById(id);
-const lang = $('lang'), langButton = lang.querySelector('button');
-function showLanguages(open) { lang.classList.toggle('open', open); langButton.setAttribute('aria-expanded', open); }
-langButton.addEventListener('click', () => showLanguages(!lang.classList.contains('open')));
-addEventListener('click', e => { if (!lang.contains(e.target)) showLanguages(false); });
-addEventListener('keydown', e => { if (e.key === 'Escape') showLanguages(false); });
 const cat = $('cat'), crab = $('crab'), bubble = $('bubble'), win = $('win'), nav = $('nav');
 const acts = [...document.querySelectorAll('.act')], panes = [...document.querySelectorAll('.pane')], skies = [...$('sky').children];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
