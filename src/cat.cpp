@@ -838,6 +838,29 @@ void Draw(Graphics& g, const Pose& pose, const SkinSpec& skin, float headroom) {
     DrawPetSymbols(g, pose);
 }
 
+bool Pose::SameDrawing(const Pose& other) const {
+    if (swing != other.swing || curl != other.curl || eyeOpen != other.eyeOpen ||
+        tailDirection != other.tailDirection || alert != other.alert || tailMotion != other.tailMotion ||
+        hunt != other.hunt || brace != other.brace || tailTwitch != other.tailTwitch ||
+        chatter != other.chatter || earTwitch != other.earTwitch || squint != other.squint ||
+        pawTuckLeft != other.pawTuckLeft || pawTuckRight != other.pawTuckRight ||
+        tailWave != other.tailWave || blendDozeEyes != other.blendDozeEyes) return false;
+    if (alert != 0 && (cursor.X != other.cursor.X || cursor.Y != other.cursor.Y)) return false;
+    if (tailWave != 0 && tailWavePhase != other.tailWavePhase) return false;
+    if (chatter != 0 && (chatterAge != other.chatterAge || chatterCode != other.chatterCode)) return false;
+    if (dreamCount != other.dreamCount || (dreamCount != 0 && dreamAge != other.dreamAge)) return false;
+    if (petSymbolCount != other.petSymbolCount ||
+        (petSymbolCount != 0 && (petSymbolAge != other.petSymbolAge || petIsNote != other.petIsNote))) return false;
+    return peekTarget.has_value() == other.peekTarget.has_value() &&
+           (!peekTarget || (peekTarget->X == other.peekTarget->X && peekTarget->Y == other.peekTarget->Y));
+}
+
+void DrawDreamOverlay(Graphics& g, const Pose& pose) {
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetPixelOffsetMode(PixelOffsetModeHalf);
+    DrawDreams(g, pose);
+}
+
 void DrawTrayIcon(Graphics& g, const SkinSpec& skin) {
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     const bool longhair = skin.longhair;
