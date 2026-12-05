@@ -239,7 +239,7 @@ void CheckCatLife(int& failures) {
           "life: a hidden light phase can wake underneath a guest's doze", failures);
     covered.animation.ReleaseGuest();
     pose = covered.Hold(125, 40);
-    Check(pose.eyeOpen > 0.9f, "life: signal-end release reveals the real awake state", failures);
+    Check(pose.alert > 0.9f, "life: signal-end release reveals the real awake state", failures);
 }
 
 void CheckDozeAndPeek(int& failures) {
