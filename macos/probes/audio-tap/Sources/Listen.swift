@@ -27,10 +27,13 @@ final class BeatListener {
     private var leads: [Double] = []
     private var observations: [(t: Double, audible: Bool, tempo: Double, certainty: Double)] = []
     private let started = Date()
+    // `record` mode: the mono capture-rate stream BTT is fed, as raw float32, for offline comparison.
+    private let recording: FileHandle?
 
-    init(delay: Double, indicator: BeatIndicator?) {
+    init(delay: Double, indicator: BeatIndicator?, recordTo path: String? = nil) {
         self.delay = delay
         self.indicator = indicator
+        recording = path.flatMap { FileManager.default.createFile(atPath: $0, contents: nil) ? FileHandle(forWritingAtPath: $0) : nil }
     }
 
     func configure(rate: Double, channels: Int) {
@@ -59,6 +62,7 @@ final class BeatListener {
             sum += Double(v * v)
         }
         mono.withUnsafeBufferPointer { tracker.process($0) }
+        if let recording { mono.withUnsafeBytes { recording.write(Data($0)) } }
         frames += Double(n)
         os_unfair_lock_lock(&lock)
         tempo = tracker.tempo

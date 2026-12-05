@@ -220,7 +220,7 @@ var keepAlive: [AnyObject] = []
 
 @available(macOS 14.2, *)
 func runCapture() -> Never {
-    let beat = mode == "beat" || mode == "beat-headless"
+    let beat = mode == "beat" || mode == "beat-headless" || mode == "record"
     let usage = CPUUsage()
     let targets = spotifyProcesses()
     guard !targets.isEmpty else {
@@ -232,7 +232,9 @@ func runCapture() -> Never {
     if beat {
         let latency = outputLatencySeconds()
         log(String(format: "output device latency %.1f ms, extra offset %.0f ms", latency * 1000, offsetMs))
-        tap.listener = BeatListener(delay: latency + offsetMs / 1000, indicator: indicator)
+        let path = mode == "record" ? arguments.dropFirst(3).first : nil
+        tap.listener = BeatListener(delay: latency + offsetMs / 1000, indicator: indicator, recordTo: path)
+        if let path { log("recording the mono capture stream to \(path)") }
     }
     var finished = false
     func finish(_ reason: String) {
