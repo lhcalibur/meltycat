@@ -878,6 +878,17 @@ void CheckSleepGame(int& failures) {
     Check(idleInterrupted.visible && !idleInterrupted.request && !idle.HoldsStage() &&
           !idle.Frame(now + 36s, 300.0f, false, light).visible,
           "idle: interruption ends all remaining rounds and prevents a light-sleep return", failures);
+
+    signals.Write(filename, snapshot, WallClock::now());
+    Runtime music(signals.Path());
+    music.SetEnabled(true);
+    const auto beforeMusic = music.Frame(now, 300.0f, false, deep);
+    auto song = interrupt;
+    song.musicInterrupted = true;
+    const auto atMusic = music.Frame(now + 20ms, 300.0f, false, song);
+    const auto leavingWithMusic = music.Frame(now + 40ms, 300.0f, false, awake);
+    Check(beforeMusic.visible && atMusic.visible && !atMusic.request && leavingWithMusic.visible &&
+          leavingWithMusic.distance > beforeMusic.distance, "music: the crab walks home immediately without freezing", failures);
 }
 
 } // namespace

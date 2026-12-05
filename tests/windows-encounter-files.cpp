@@ -379,6 +379,20 @@ void CheckPerchRasterReuse() {
     Check(moved && actual.left == origin.x && actual.top == origin.y &&
           actual.right - actual.left == reused.Size().cx && actual.bottom - actual.top == reused.Size().cy,
           L"moving a perch with identical pixels only changes the layer position");
+    auto musicFrame = frame;
+    const auto provesRedraw = [&](const DisplayedFrame& before, const DisplayedFrame& after) {
+        if (!window || !RenderCat(full, after) || !PresentCat(window, reused, cache, before, std::nullopt, false)) return false;
+        const auto size = full.Size();
+        const auto bytes = static_cast<std::size_t>(size.cx) * size.cy * 4;
+        return std::memcmp(full.Pixels(), reused.Pixels(), bytes) != 0 &&
+            PresentCat(window, reused, cache, after, before, false) &&
+            std::memcmp(full.Pixels(), reused.Pixels(), bytes) == 0;
+    };
+    musicFrame.pose.musicX = 1.0f;
+    Check(provesRedraw(frame, musicFrame), L"a sway-only pose change redraws the Win32 layer");
+    musicFrame.pose.musicX = 0;
+    musicFrame.pose.musicY = 2.0f;
+    Check(provesRedraw(frame, musicFrame), L"a nod-only pose change redraws the Win32 layer");
     if (window) DestroyWindow(window);
     frame.pose.eyeOpen = 0.6f;
     frame.pose.peekTarget = Gdiplus::PointF{60, 160};

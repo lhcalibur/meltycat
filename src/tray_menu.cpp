@@ -1,4 +1,5 @@
 #include "tray_menu.h"
+#include "music.h"
 
 #include <algorithm>
 #include <charconv>
@@ -14,6 +15,7 @@ constexpr UINT exitCommand = 1;
 constexpr UINT changeSkinCommand = 25;
 constexpr UINT checkForUpdatesCommand = 30;
 constexpr UINT encountersCommand = 31;
+constexpr UINT musicCommand = 32;
 constexpr UINT firstCustomCommand = 1000;
 
 constexpr struct { UINT command; const char* setting; } skinChoices[]{
@@ -60,6 +62,25 @@ constexpr LanguageChoice languageChoices[]{
     {20, "it", L"Italiano", L"Lingua",
      {L"Ragdoll", L"Ragdoll meticcio", L"Maine Coon", L"Siberiano", L"Gatto arancione tigrato", L"Gatto nero", L"Gatto soriano marrone", L"Gatto bianco e nero", L"Uni"}, L"Esci da meltycat"},
 };
+
+constexpr struct { const wchar_t* toggle; const wchar_t* unavailable; } musicTexts[]{
+    {L"跟着 Spotify 音乐动", L"无法采集 Spotify 音频"},
+    {L"跟著 Spotify 音樂動", L"無法擷取 Spotify 音訊"},
+    {L"Move to Spotify music", L"Spotify audio capture unavailable"},
+    {L"Spotify の音楽に合わせて動く", L"Spotify の音声を取得できません"},
+    {L"Spotify 음악에 맞춰 움직이기", L"Spotify 오디오를 캡처할 수 없음"},
+    {L"Moverse con la música de Spotify", L"Captura de audio de Spotify no disponible"},
+    {L"Bouger sur la musique Spotify", L"Capture audio Spotify indisponible"},
+    {L"Двигаться под музыку Spotify", L"Захват звука Spotify недоступен"},
+    {L"ขยับตามเพลงจาก Spotify", L"จับเสียงจาก Spotify ไม่ได้"},
+    {L"Chuyển động theo nhạc Spotify", L"Không thể thu âm thanh Spotify"},
+    {L"Zu Spotify-Musik bewegen", L"Spotify-Audioaufnahme nicht verfügbar"},
+    {L"Bergerak mengikuti musik Spotify", L"Audio Spotify tidak dapat ditangkap"},
+    {L"Mover-se ao som do Spotify", L"Captura de áudio do Spotify indisponível"},
+    {L"Spotify müziğiyle hareket et", L"Spotify sesi yakalanamıyor"},
+    {L"Muoviti con la musica di Spotify", L"Acquisizione audio di Spotify non disponibile"},
+};
+static_assert(std::size(musicTexts) == std::size(languageChoices));
 
 constexpr SkinText skinTexts[]{
     {L"换皮肤…", L"把皮肤文件拖到这里，或按 Ctrl+V 粘贴皮肤内容", L"选择文件…", L"粘贴",
@@ -348,6 +369,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
         languageSettings_ = directory / L"meltycat-language.txt";
         poofSettings_ = directory / L"meltycat-poof.txt";
         encountersSettings_ = directory / L"meltycat-encounters.txt";
+        musicSettings_ = directory / L"meltycat-music.txt";
         autoUpdateSettings_ = directory / L"meltycat-update-check.txt";
         lastUpdateSettings_ = directory / L"meltycat-last-update-check.txt";
     }
@@ -366,6 +388,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
         }
     }
     encountersEnabled_ = ReadSetting(encountersSettings_) == "on";
+    musicEnabled_ = music::Supported() && ReadSetting(musicSettings_) == "on";
     autoCheckUpdates_ = ReadSetting(autoUpdateSettings_) != "off";
     const auto lastCheck = ReadSetting(lastUpdateSettings_);
     std::chrono::seconds::rep seconds = 0;
@@ -411,7 +434,7 @@ bool TrayMenu::SetSkin(std::string_view id) {
     return true;
 }
 
-HMENU TrayMenu::Create(std::wstring_view availableUpdate) const {
+HMENU TrayMenu::Create(std::wstring_view availableUpdate, bool musicUnavailable) const {
     const HMENU menu = CreatePopupMenu();
     if (!menu) return nullptr;
     const auto& language = languageChoices[languageIndex_];
@@ -440,6 +463,11 @@ HMENU TrayMenu::Create(std::wstring_view availableUpdate) const {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     const std::wstring encountersTitle = std::wstring(EncountersLabels().title) + L"…";
     AppendMenuW(menu, MF_STRING, encountersCommand, encountersTitle.c_str());
+    if (music::Supported()) {
+        const auto& text = musicTexts[languageIndex_];
+        AppendMenuW(menu, MF_STRING | (musicEnabled_ ? MF_CHECKED : MF_UNCHECKED), musicCommand, text.toggle);
+        if (musicEnabled_ && musicUnavailable) AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, text.unavailable);
+    }
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     if (const HMENU languages = CreatePopupMenu()) {
         for (const auto& choice : languageChoices) {
@@ -474,6 +502,10 @@ TrayMenu::Action TrayMenu::Select(UINT command) {
     if (command == changeSkinCommand) return Action::ChangeSkin;
     if (command == checkForUpdatesCommand) return Action::CheckForUpdates;
     if (command == encountersCommand) return Action::OpenEncounters;
+    if (command == musicCommand && music::Supported()) {
+        if (SaveSetting(musicSettings_, musicEnabled_ ? "off" : "on")) musicEnabled_ = !musicEnabled_;
+        return Action::None;
+    }
 
     for (std::size_t i = 0; i < std::size(languageChoices); ++i) {
         const auto& choice = languageChoices[i];

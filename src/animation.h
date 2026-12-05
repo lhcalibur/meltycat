@@ -13,9 +13,10 @@ public:
     using Clock = std::chrono::steady_clock;
     enum class GuestHuntLevel { LevelZero, LevelOne, LevelTwo };
     enum class LifeState { Awake, Light, Deep };
+    enum class Interruption { None, Hunt, Music };
 
     void Observe(Clock::time_point now, POINT cursor, std::optional<DWORD> inputTick, float scale, bool overCat,
-                 bool windowChanged = false, bool sleepGame = false);
+                 bool windowChanged = false, bool sleepGame = false, bool music = false);
     Pose Sample(Clock::time_point now, Gdiplus::PointF cursor, float tailDirection, bool newPerch);
 
     void AttendGuest(Gdiplus::PointF target, GuestHuntLevel level);
@@ -27,7 +28,8 @@ public:
     bool BracedAtGuest() const { return bracedAtGuest_; }
     bool AsleepFromInput() const { return life_ != LifeState::Awake; }
     bool DeepAsleep() const { return life_ == LifeState::Deep; }
-    bool SleepInterrupted() const { return sleepInterrupted_; }
+    bool SleepInterrupted() const { return interruption_ != Interruption::None; }
+    Interruption SleepInterruption() const { return interruption_; }
 
 private:
     enum class HuntStage { Ordinary, LevelOne, LevelTwo, LevelThree };
@@ -41,7 +43,8 @@ private:
     };
 
     void BeginSleep(Clock::time_point now);
-    void ObserveLife(Clock::time_point now, bool activity, bool wakingInput, bool windowChanged, bool huntStarted);
+    void ObserveLife(Clock::time_point now, bool activity, bool wakingInput, bool windowChanged,
+                     bool huntStarted, bool music);
     void ObserveHunt(Clock::time_point now, float elapsed, Gdiplus::PointF delta, float distance);
     void ObservePetting(Clock::time_point now, POINT cursor, float scale, float elapsed, float distance, bool overCat);
     std::string_view AdvanceChatter(float dt);
@@ -54,7 +57,8 @@ private:
     std::optional<Clock::time_point> stirredAt_;
     std::optional<Clock::time_point> inputTwitchAt_;
     float inputTwitchSide_ = 1.0f;
-    bool sleepInterrupted_ = false;
+    Interruption interruption_ = Interruption::None;
+    bool music_ = false;
     bool sleepGame_ = false;
     bool presentedNaturalDeep_ = false;
     bool presentedDozing_ = false;

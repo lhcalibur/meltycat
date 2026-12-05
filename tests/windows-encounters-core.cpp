@@ -26,10 +26,10 @@ struct Driver {
     LONG previousX = 100;
     DWORD inputTick = 1000;
 
-    cat::Pose Frame(LONG x, bool overCat = false, bool newPerch = false, bool sleepGame = false) {
+    cat::Pose Frame(LONG x, bool overCat = false, bool newPerch = false, bool sleepGame = false, bool music = false) {
         if (x != previousX) ++inputTick;
         previousX = x;
-        animation.Observe(now, POINT{x, 80}, inputTick, 1.0f, overCat, newPerch, sleepGame);
+        animation.Observe(now, POINT{x, 80}, inputTick, 1.0f, overCat, newPerch, sleepGame, music);
         const auto pose = animation.Sample(now, Gdiplus::PointF{static_cast<float>(x), 80.0f}, 1.0f, newPerch);
         now += 10ms;
         return pose;
@@ -242,6 +242,35 @@ void CheckCatLife(int& failures) {
     Check(pose.alert > 0.9f, "life: signal-end release reveals the real awake state", failures);
 }
 
+void CheckMusicLife(int& failures) {
+    Driver cat;
+    cat.Hold(100, 3601);
+    Check(cat.animation.DeepAsleep(), "music: the cat starts this trial in natural deep sleep", failures);
+    cat.Frame(100, false, false, false, true);
+    Check(cat.animation.SleepInterruption() == cat::Animation::Interruption::Music && !cat.animation.AsleepFromInput(),
+          "music: confirmed playback wakes deep sleep without a hunt gesture", failures);
+    bool deepWhilePlaying = false, hunted = false;
+    for (int i = 0; i < 5000; ++i) {
+        const auto pose = cat.Frame(100, false, false, false, true);
+        deepWhilePlaying |= cat.animation.DeepAsleep();
+        hunted |= pose.hunt > 0;
+    }
+    Check(!deepWhilePlaying && !hunted && cat.animation.AsleepFromInput(),
+          "music: a long song permits light sleep but prevents deep sleep and hunting", failures);
+    cat.Frame(100);
+    cat.Hold(100, 2999);
+    Check(!cat.animation.DeepAsleep(), "music: a full light phase follows logical playback end", failures);
+    cat.Frame(100);
+    Check(cat.animation.DeepAsleep(), "music: deep sleep returns at the end of the fresh light phase", failures);
+
+    Driver shortSong;
+    shortSong.Frame(100, false, false, false, true);
+    shortSong.Hold(100, 3599);
+    Check(!shortSong.animation.DeepAsleep(), "music: the normal six-second idle follows a short song ending awake", failures);
+    shortSong.Frame(100);
+    Check(shortSong.animation.DeepAsleep(), "music: a short song leaves both idle and first-light intervals", failures);
+}
+
 void CheckDozeAndPeek(int& failures) {
     Driver driver;
     driver.Frame(100);
@@ -367,6 +396,7 @@ int main() {
     CheckPlayerHunt(failures);
     CheckPettingAndSleep(failures);
     CheckCatLife(failures);
+    CheckMusicLife(failures);
     CheckDozeAndPeek(failures);
     CheckReturnToDoze(failures);
     return failures ? 1 : 0;

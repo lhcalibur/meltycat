@@ -162,11 +162,11 @@ std::optional<GuestRequest> Choreography::Request() const {
     return std::nullopt;
 }
 
-void Choreography::Interrupt() {
+void Choreography::Interrupt(bool freeze) {
     if (Hidden() || interruptedExit_) return;
     interruptedExit_ = true;
-    phase_ = Phase::Freeze;
-    remaining_ = huntFreeze;
+    phase_ = freeze ? Phase::Freeze : Phase::Leave;
+    remaining_ = freeze ? huntFreeze : 0.0f;
 }
 
 float Choreography::Blink(bool canBlink, float elapsed) {

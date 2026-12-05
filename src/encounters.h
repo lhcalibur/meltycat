@@ -33,6 +33,7 @@ struct CatResponse {
     bool asleep = false;
     bool deepAsleep = false;
     bool sleepInterrupted = false;
+    bool musicInterrupted = false;
 };
 
 struct Snapshot {
@@ -226,7 +227,7 @@ public:
     explicit Choreography(std::uint32_t seed = std::random_device{}());
     GuestFrame Advance(const Scene& scene, Presence presence, std::optional<float> room, bool reduceMotion,
                        CatResponse cat, float elapsed, bool finishAfterRound = false);
-    void Interrupt();
+    void Interrupt(bool freeze = true);
     bool Hidden() const { return phase_ == Phase::Hidden; }
     bool Leaving() const { return phase_ == Phase::Freeze || phase_ == Phase::Leave; }
     bool SleepGameActive() const { return !Hidden() && !Leaving() && !stationary_; }

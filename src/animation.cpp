@@ -183,9 +183,15 @@ void Animation::ObservePetting(Clock::time_point now, POINT cursor, float scale,
 }
 
 void Animation::ObserveLife(Clock::time_point now, bool activity, bool wakingInput, bool windowChanged,
-                            bool huntStarted) {
-    sleepInterrupted_ = huntStarted && (AsleepFromInput() || sleepGame_);
-    if (huntStarted) {
+                            bool huntStarted, bool music) {
+    const bool musicStarted = music && !music_;
+    const bool musicEnded = music_ && !music;
+    if (musicEnded && life_ == LifeState::Light) phaseEnds_ = now + firstLightDuration;
+    music_ = music;
+    interruption_ = Interruption::None;
+    if (huntStarted || musicStarted) {
+        if (AsleepFromInput() || sleepGame_)
+            interruption_ = huntStarted ? Interruption::Hunt : Interruption::Music;
         life_ = LifeState::Awake;
         lastActivity_ = now;
         stirredAt_.reset();
@@ -196,13 +202,13 @@ void Animation::ObserveLife(Clock::time_point now, bool activity, bool wakingInp
         if (!lastActivity_) lastActivity_ = now;
         if (now - *lastActivity_ >= idleDuration) {
             life_ = LifeState::Light;
-            phaseEnds_ = *lastActivity_ + idleDuration + firstLightDuration;
+            phaseEnds_ = (musicEnded ? now : *lastActivity_ + idleDuration) + firstLightDuration;
         } else if (activity) {
             lastActivity_ = now;
         }
     }
     // A stalled frame can cross more than one boundary. Draw each duration once.
-    while (life_ != LifeState::Awake && now >= phaseEnds_) {
+    while (!music_ && life_ != LifeState::Awake && now >= phaseEnds_) {
         const auto boundary = phaseEnds_;
         if (life_ == LifeState::Light) {
             life_ = LifeState::Deep;
@@ -227,7 +233,7 @@ void Animation::ObserveLife(Clock::time_point now, bool activity, bool wakingInp
 }
 
 void Animation::Observe(Clock::time_point now, POINT cursor, std::optional<DWORD> inputTick, float scale,
-                        bool overCat, bool windowChanged, bool sleepGame) {
+                        bool overCat, bool windowChanged, bool sleepGame, bool music) {
     sleepGame_ = sleepGame;
     if (lastObservation_) {
         const float elapsed = std::chrono::duration<float>(now - *lastObservation_).count();
@@ -256,9 +262,10 @@ void Animation::Observe(Clock::time_point now, POINT cursor, std::optional<DWORD
 
         const bool mouseBurst = distance > 0 && mouseTravel_ >= mouseWakeDistance;
         ObserveLife(now, petting_ || newInput || distance > 0, petting_ || mouseBurst || inputBurst, windowChanged,
-                    previousHunt == HuntStage::Ordinary && huntStage_ != HuntStage::Ordinary);
+                    previousHunt == HuntStage::Ordinary && huntStage_ != HuntStage::Ordinary, music);
     } else {
         lastActivity_ = now;
+        music_ = music;
         BeginSleep(now);
     }
     previousCursor_ = cursor;

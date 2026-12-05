@@ -707,7 +707,7 @@ GuestFrame Runtime::Frame(Clock::time_point now, std::optional<float> room, bool
     const bool guestOut = !choreography_ || choreography_->Hidden();
     const bool interrupted = !guestOut && cat.sleepInterrupted;
     if (interrupted) {
-        choreography_->Interrupt();
+        choreography_->Interrupt(!cat.musicInterrupted);
         idle_.Interrupt();
     }
     idle_.Observe(activeSeconds, cat.asleep || idle_.Visiting(), guestOut, reduceMotion);
