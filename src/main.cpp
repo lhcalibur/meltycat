@@ -304,6 +304,21 @@ struct DisplayedFrame {
     encounters::InstalledEncounter scripted;
     std::optional<encounters::AssetPosition> asset;
 
+    bool SameDrawing(const DisplayedFrame& other) const {
+        if (placement.scale != other.placement.scale || placement.topPadding != other.placement.topPadding ||
+            skin != other.skin || !pose.SameDrawing(other.pose) || !guest.SameDrawing(other.guest) ||
+            scripted != other.scripted || !(asset == other.asset) || LeftOutset() != other.LeftOutset()) return false;
+        if (!scripted) return true;
+        const LONG width = std::lround(cat::width * placement.scale);
+        const LONG height = std::lround(cat::height * placement.scale) + placement.topPadding;
+        return TopOutset() == other.TopOutset() && RightOutset(width) == other.RightOutset(width) &&
+               BottomOutset(height) == other.BottomOutset(height);
+    }
+
+    POINT OverlayOrigin() const {
+        return {placement.origin.x - LeftOutset(), placement.origin.y - TopOutset()};
+    }
+
     LONG Pixels(float units) const { return static_cast<LONG>(std::ceil(units * placement.scale)); }
 
     LONG LeftOutset() const {
@@ -351,6 +366,48 @@ bool RenderCat(Surface& surface, const DisplayedFrame& frame) {
         encounters::DrawVectorAsset(g, *frame.scripted->scripted->asset, *frame.asset);
     }
     return true;
+}
+
+class DreamRaster {
+public:
+    bool Render(Surface& surface, const DisplayedFrame& frame) {
+        if (!frame.pose.dreamCount || frame.pose.petSymbolCount || frame.guest.visible || frame.scripted) {
+            return RenderCat(surface, frame);
+        }
+
+        // Restore the original pixels before drawing the next set of Zs in the same order as Draw.
+        auto base = frame;
+        base.pose.dreamCount = 0;
+        if (!frame_ || !base.SameDrawing(*frame_)) {
+            frame_.reset();
+            if (!RenderCat(base_, base)) return RenderCat(surface, frame);
+            frame_ = base;
+        }
+        const auto size = base_.Size();
+        if (!surface.Resize(size.cx, size.cy)) return false;
+        std::memcpy(surface.Pixels(), base_.Pixels(), static_cast<std::size_t>(size.cx) * size.cy * 4);
+        Gdiplus::Bitmap bitmap(size.cx, size.cy, size.cx * 4, PixelFormat32bppPARGB, surface.Pixels());
+        Gdiplus::Graphics graphics(&bitmap);
+        graphics.TranslateTransform(0.0f, static_cast<float>(frame.placement.topPadding));
+        graphics.ScaleTransform(frame.placement.scale, frame.placement.scale);
+        cat::DrawDreamOverlay(graphics, frame.pose);
+        return true;
+    }
+
+private:
+    Surface base_;
+    std::optional<DisplayedFrame> frame_;
+};
+
+bool PresentCat(HWND overlay, Surface& surface, DreamRaster& dreams, const DisplayedFrame& frame,
+                const std::optional<DisplayedFrame>& displayed, bool raise) {
+    auto position = frame.OverlayOrigin();
+    if (!raise && displayed && frame.opacity == displayed->opacity && frame.SameDrawing(*displayed)) {
+        const auto previous = displayed->OverlayOrigin();
+        if (position.x == previous.x && position.y == previous.y) return true;
+        if (UpdateLayeredWindow(overlay, nullptr, &position, nullptr, nullptr, nullptr, 0, nullptr, 0)) return true;
+    }
+    return dreams.Render(surface, frame) && Present(overlay, surface, position, frame.opacity, raise);
 }
 
 bool ReduceMotion() {
@@ -437,6 +494,7 @@ struct App {
     std::list<PoofWindow> poofs;
     POINT cursor{};
     Surface surface;
+    DreamRaster dreams;
     cat::Animation animation;
     encounters::Runtime encounters;
     encounters::Library encounterLibrary;
@@ -614,9 +672,7 @@ struct App {
         }
 
         const DisplayedFrame frame{placement, pose, skin, resting, opacity, guest, scriptedStage.Active(), scripted.asset};
-        if (!RenderCat(surface, frame)) return nextFrame;
-        const POINT overlayOrigin{placement.origin.x - frame.LeftOutset(), placement.origin.y - frame.TopOutset()};
-        if (!Present(overlay, surface, overlayOrigin, opacity, newPerch)) return nextFrame;
+        if (!PresentCat(overlay, surface, dreams, frame, displayed, newPerch)) return nextFrame;
         if (event == PerchEvent::Appear && style == PoofStyle::Cloud) {
             // The arrival cloud is above the main overlay.
             poofs.emplace_back(placement, now, false);

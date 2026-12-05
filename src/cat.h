@@ -46,10 +46,13 @@ struct Pose {
     bool petIsNote = false;
     bool blendDozeEyes = false;
     std::optional<Gdiplus::PointF> peekTarget = std::nullopt;
+
+    bool SameDrawing(const Pose& other) const;
 };
 
 bool HitsPettingArea(Gdiplus::PointF cursor, const Pose& pose, const SkinSpec& skin, float headroom);
 void Draw(Gdiplus::Graphics& graphics, const Pose& pose, const SkinSpec& skin, float headroom);
+void DrawDreamOverlay(Gdiplus::Graphics& graphics, const Pose& pose);
 void DrawTrayIcon(Gdiplus::Graphics& graphics, const SkinSpec& skin);
 
 } // namespace cat

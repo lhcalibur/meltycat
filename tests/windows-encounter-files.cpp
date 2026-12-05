@@ -345,6 +345,49 @@ void CheckNativeStage() {
     }
 }
 
+void CheckPerchRasterReuse() {
+    DisplayedFrame frame{{nullptr, {360, 215}, 1.0f, 1, 12, 200, {0, 0, 1000, 800}},
+        {{80, 180}, 0, 0, 0, 1, 0, 0, 0.4f, 3}, std::make_shared<cat::SkinSpec>(), false, 255, {}, {}, {}};
+    DreamRaster cache;
+    Surface full, reused;
+    const auto pixelsMatch = [&] {
+        if (!RenderCat(full, frame) || !cache.Render(reused, frame)) return false;
+        const auto size = full.Size();
+        return reused.Size().cx == size.cx && reused.Size().cy == size.cy &&
+               std::memcmp(full.Pixels(), reused.Pixels(), static_cast<std::size_t>(size.cx) * size.cy * 4) == 0;
+    };
+    Check(pixelsMatch(), L"first cached dream frame exactly matches a full redraw");
+    frame.pose.dreamAge = 1.3f;
+    frame.placement.origin.x += 30;
+    Check(pixelsMatch(), L"next dream frame restores the base without stale Z pixels");
+    frame.placement.scale = 1.5f;
+    frame.placement.topPadding = 18;
+    frame.pose.earTwitch = 0.3f;
+    Check(pixelsMatch(), L"scale, padding and ear movement invalidate cached dream pixels");
+    frame.pose.dreamCount = 0;
+    Check(pixelsMatch(), L"ending the dream clears the Z pixels");
+
+    std::optional<DisplayedFrame> previous = frame;
+    frame.placement.origin.y += 15;
+    const HWND window = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, L"STATIC", L"",
+                                        WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    const auto origin = frame.OverlayOrigin();
+    RECT actual{};
+    const bool moved = window && frame.SameDrawing(*previous) &&
+                       PresentCat(window, reused, cache, *previous, std::nullopt, false) &&
+                       PresentCat(window, reused, cache, frame, previous, false) && GetWindowRect(window, &actual);
+    Check(moved && actual.left == origin.x && actual.top == origin.y &&
+          actual.right - actual.left == reused.Size().cx && actual.bottom - actual.top == reused.Size().cy,
+          L"moving a perch with identical pixels only changes the layer position");
+    if (window) DestroyWindow(window);
+    frame.pose.eyeOpen = 0.6f;
+    frame.pose.peekTarget = Gdiplus::PointF{60, 160};
+    Check(!frame.SameDrawing(*previous), L"a changed gaze forces a redraw");
+    previous = frame;
+    frame.pose.peekTarget->X += 60;
+    Check(!frame.SameDrawing(*previous), L"an aimed peek can change pixels while the cat remains asleep");
+}
+
 } // namespace
 
 int main() {
@@ -359,6 +402,7 @@ int main() {
         CheckVectorFade();
         CheckClockwiseVectorRotation();
         CheckScriptedPeek();
+        CheckPerchRasterReuse();
         Gdiplus::GdiplusShutdown(graphics);
         winrt::uninit_apartment();
         return failures ? 1 : 0;
