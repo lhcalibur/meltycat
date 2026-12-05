@@ -20,7 +20,7 @@ a{color:inherit}
 .nav .lnk{font-weight:800;text-decoration:none;opacity:.75}
 .nav .lnk:hover{opacity:1}
 /* The other language, named in itself, so a reader of either page sees at a glance where to switch. */
-.lang{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 12px;border-radius:999px;font-weight:800;text-decoration:none;background:rgba(255,255,255,.28);box-shadow:inset 0 0 0 1.5px rgba(29,27,46,.14)}
+.lang{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;font-weight:800;text-decoration:none;background:rgba(255,255,255,.28);box-shadow:inset 0 0 0 1.5px rgba(29,27,46,.14)}
 .lang:hover{background:rgba(255,255,255,.42)}
 .nav.dark .lang{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(244,240,255,.25)}
 .flang{display:flex;align-items:center;gap:8px;margin-top:14px;font-weight:800}
@@ -105,7 +105,7 @@ footer nav a:hover{text-decoration:underline}
   .act p{font-size:17px}
   .faq{grid-template-columns:minmax(0,1fr)}
   .nav .lnk{display:none}
-  .lang{padding:0 12px 0 10px}
+  .lang{padding:0 12px}
   /* The phone's window is short: keep the picker on one row and everything above the fold of the pane. */
   .install{gap:5px;padding:4px 14px 14px}
   .install h3{font-size:19px}
