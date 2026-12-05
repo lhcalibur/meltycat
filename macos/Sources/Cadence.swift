@@ -21,3 +21,23 @@ func guestChanged(_ guest: EncounterRuntime.Guest?, shown: EncounterRuntime.Gues
 func eyesChanged(_ pose: Pose, shown: Pose?) -> Bool {
     pose.eyeOpen != shown?.eyeOpen
 }
+
+// A dozing cat's tail and Zs drift a fraction of a pixel per frame, and drawing each frame was most of its cost. A
+// frame where only they changed is drawn once they have moved a pixel since the last one shown; a new Z, or any
+// other change, is drawn at once.
+func ambientRedrawNeeded(from shown: Pose, to pose: Pose, spec: SkinSpec, pixelScale: CGFloat) -> Bool {
+    func still(_ p: Pose) -> Pose {
+        var p = p
+        p.swing = 0
+        p.curl = 0
+        p.tailDirection = 0
+        p.tailMotion = 0
+        p.tailTwitch = 0
+        p.tailWave = 0
+        p.tailWavePhase = 0
+        p.dreamAge = 0
+        return p
+    }
+    if still(shown) != still(pose) { return true }
+    return CatRenderer.ambientMovement(from: shown, to: pose, spec: spec) * pixelScale >= 1
+}

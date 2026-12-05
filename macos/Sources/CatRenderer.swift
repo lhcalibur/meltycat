@@ -46,6 +46,8 @@ struct Pose {
     static let awake = Pose(cursor: CatRenderer.faceCenter)
 }
 
+extension Pose: Equatable {}
+
 // Components on GDI+'s 0-255 scale, so colours copy over from cat.cpp verbatim.
 struct Argb {
     var a, r, g, b: CGFloat
@@ -217,21 +219,124 @@ enum CatRenderer {
          spec.missingFrontPaws.contains(.left) ? 1 : pose.pawTuckRight)
     }
 
-    static func draw(in g: CGContext, pose: Pose, spec: SkinSpec, headroom: CGFloat) {
+    // With `layers`, the body and head come from images it keeps; one Layers serves one skin.
+    static func draw(in g: CGContext, pose: Pose, spec: SkinSpec, headroom: CGFloat, layers: Layers? = nil) {
         g.setShouldAntialias(true)
         let tucks = pawTucks(pose, spec)
         let brace = upperBodyBrace(pose, headroom)
-        let body = bodyOutline(brace, spec)
         drawTail(g, pose, spec, brace)
-        let farPaw = drawFarFrontPaw(g, spec, lift: brace,
-                                     foot: PawPress(contact: farContact, direction: -1, press: pose.brace),
-                                     tuck: tucks.far)
-        drawBody(g, body, farPaw, spec, brace)
-        drawNearFrontPaw(g, body, spec, lift: brace, press: pose.brace, tuck: tucks.near)
-        if spec.isLonghair { drawLonghairRuff(g, brace, spec) }
-        drawHead(g, pose, spec, lift: brace * fullHeadLift)
+        let paintBody = { (g: CGContext) in
+            let body = bodyOutline(brace, spec)
+            let farPaw = drawFarFrontPaw(g, spec, lift: brace,
+                                         foot: PawPress(contact: farContact, direction: -1, press: pose.brace),
+                                         tuck: tucks.far)
+            drawBody(g, body, farPaw, spec, brace)
+            drawNearFrontPaw(g, body, spec, lift: brace, press: pose.brace, tuck: tucks.near)
+            if spec.isLonghair { drawLonghairRuff(g, brace, spec) }
+        }
+        let lift = brace * fullHeadLift
+        let paintHead = { (g: CGContext) in drawHead(g, pose, spec, lift: lift) }
+        if let layers {
+            layers.draw(.body, in: g, key: Layers.Key(pose: nil, values: [brace, pose.brace, tucks.far, tucks.near]),
+                        headroom: headroom, paintBody)
+            layers.draw(.head, in: g, key: Layers.Key(pose: Layers.headPose(pose), values: [lift]), headroom: headroom,
+                        paintHead)
+        } else {
+            paintBody(g)
+            paintHead(g)
+        }
         drawDreams(g, pose)
         drawPetSymbols(g, pose)
+    }
+
+    // Rasterising the whole cat every frame was most of the app's CPU while the tail swung. The body and head change
+    // far less often, so each is kept as an image on the screen's pixel grid and redrawn only when what it shows
+    // changes. Each image is rendered at the cat's sub-pixel phase, so it lands on whole pixels without resampling.
+    final class Layers {
+        enum Part { case body, head }
+
+        struct Key: Equatable {
+            var pose: Pose?
+            var values: [CGFloat]
+        }
+
+        let pixelScale: CGFloat
+        // Where the cat's origin falls on the pixel grid, y down.
+        let offset: CGPoint
+        let colorSpace: CGColorSpace
+        private(set) var renders = (body: 0, head: 0)
+        private var kept: [Part: (key: Key, headroom: CGFloat, image: CGImage)] = [:]
+
+        init(pixelScale: CGFloat, offset: CGPoint, colorSpace: CGColorSpace = CGColorSpace(name: CGColorSpace.sRGB)!) {
+            self.pixelScale = pixelScale
+            self.offset = offset
+            self.colorSpace = colorSpace
+        }
+
+        // The head never reads the tail, the Zs or the hearts, which change every frame while the cat dozes.
+        static func headPose(_ pose: Pose) -> Pose {
+            var p = pose
+            p.swing = 0
+            p.curl = 0
+            p.tailDirection = 0
+            p.tailMotion = 0
+            p.tailTwitch = 0
+            p.tailWave = 0
+            p.tailWavePhase = 0
+            p.dreamAge = 0
+            p.dreamCount = 0
+            p.petSymbolAge = 0
+            p.petSymbolCount = 0
+            p.petIsNote = false
+            return p
+        }
+
+        // Generous: a braced head rises into the headroom and the outline strokes reach past the silhouette.
+        private func bounds(_ headroom: CGFloat) -> CGRect {
+            CGRect(x: -40, y: -headroom - 40, width: CGFloat(CatGeometry.width) + 80,
+                   height: CGFloat(CatGeometry.height) + headroom + 60)
+        }
+
+        fileprivate func draw(_ part: Part, in g: CGContext, key: Key, headroom: CGFloat, _ paint: (CGContext) -> Void) {
+            let rect = bounds(headroom)
+            let corner = CGPoint(x: offset.x + rect.minX * pixelScale, y: offset.y + rect.minY * pixelScale)
+            let base = CGPoint(x: corner.x.rounded(.down), y: corner.y.rounded(.down))
+            let width = Int((rect.width * pixelScale + 2).rounded(.up))
+            let height = Int((rect.height * pixelScale + 2).rounded(.up))
+            let image: CGImage
+            if let kept = kept[part], kept.key == key, kept.headroom == headroom {
+                image = kept.image
+            } else {
+                guard let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                        space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                                            | CGBitmapInfo.byteOrder32Little.rawValue) else {
+                    paint(g)
+                    return
+                }
+                c.translateBy(x: 0, y: CGFloat(height))
+                c.scaleBy(x: 1, y: -1)
+                c.translateBy(x: corner.x - base.x, y: corner.y - base.y)
+                c.scaleBy(x: pixelScale, y: pixelScale)
+                c.translateBy(x: -rect.minX, y: -rect.minY)
+                c.setShouldAntialias(true)
+                paint(c)
+                guard let made = c.makeImage() else {
+                    paint(g)
+                    return
+                }
+                image = made
+                kept[part] = (key, headroom, made)
+                if part == .body { renders.body += 1 } else { renders.head += 1 }
+            }
+            let origin = CGPoint(x: (base.x - offset.x) / pixelScale, y: (base.y - offset.y) / pixelScale)
+            let size = CGSize(width: CGFloat(width) / pixelScale, height: CGFloat(height) / pixelScale)
+            g.saveGState()
+            g.interpolationQuality = .none
+            g.translateBy(x: origin.x, y: origin.y + size.height)
+            g.scaleBy(x: 1, y: -1)
+            g.draw(image, in: CGRect(origin: .zero, size: size))
+            g.restoreGState()
+        }
     }
 
     // 32 x 32 head for the menu bar, as DrawTrayIcon.
@@ -343,8 +448,8 @@ enum CatRenderer {
 
     // MARK: Tail
 
-    private static func drawTail(_ g: CGContext, _ pose: Pose, _ spec: SkinSpec, _ brace: CGFloat) {
-        let longhair = spec.isLonghair
+    // The tail's centre line, base to tip, in cat units.
+    static func tailSpine(_ pose: Pose, longhair: Bool) -> [CGPoint] {
         let step: CGFloat = (longhair ? 68 : 59) / CGFloat(tailSegments)
         let restingAngle: CGFloat = pose.tailDirection < 0 ? 0.86 : 0.22
         let raisedAngle: CGFloat = 1.77
@@ -370,6 +475,12 @@ enum CatRenderer {
             let previous = points[i - 1]
             points.append(pt(previous.x + pose.tailDirection * step * sin(angle), previous.y + step * cos(angle)))
         }
+        return points
+    }
+
+    private static func drawTail(_ g: CGContext, _ pose: Pose, _ spec: SkinSpec, _ brace: CGFloat) {
+        let longhair = spec.isLonghair
+        let points = tailSpine(pose, longhair: longhair)
 
         if longhair {
             drawLonghairTail(g, points, inward: pose.tailDirection < 0, spec, brace)
@@ -899,15 +1010,29 @@ enum CatRenderer {
 
     // MARK: Floating symbols
 
-    private static func drawDreams(_ g: CGContext, _ pose: Pose) {
-        for i in 0..<pose.dreamCount {
+    // Each Z in turn, nil while it is off screen: its top-left corner, size and opacity, in cat units.
+    static func dreamGlyphs(_ pose: Pose) -> [(x: CGFloat, y: CGFloat, size: CGFloat, opacity: CGFloat)?] {
+        (0..<pose.dreamCount).map { i in
             let phase = (pose.dreamAge - CGFloat(i) * dreamStagger) / dreamLifetime
-            if phase <= 0 || phase >= 1 { continue }
+            if phase <= 0 || phase >= 1 { return nil }
+            return (98 + 14 * CGFloat(i) + 12 * phase, 38 - 7 * CGFloat(i) - 18 * phase,
+                    6.7 + 1.6 * CGFloat(i) + 1.7 * phase, sin(.pi * phase))
+        }
+    }
 
-            let opacity = sin(.pi * phase)
-            let x = 98 + 14 * CGFloat(i) + 12 * phase
-            let y = 38 - 7 * CGFloat(i) - 18 * phase
-            let size = 6.7 + 1.6 * CGFloat(i) + 1.7 * phase
+    // How far, in cat units, the tail or a Z still on screen has moved between two poses.
+    static func ambientMovement(from a: Pose, to b: Pose, spec: SkinSpec) -> CGFloat {
+        let tail = zip(tailSpine(a, longhair: spec.isLonghair), tailSpine(b, longhair: spec.isLonghair))
+            .map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
+        let dreams = zip(dreamGlyphs(a), dreamGlyphs(b)).compactMap { pair -> CGFloat? in
+            guard let p = pair.0, let q = pair.1 else { return nil }
+            return max(abs(p.x - q.x), abs(p.y - q.y)) + abs(p.size - q.size)
+        }.max() ?? 0
+        return max(tail, dreams)
+    }
+
+    private static func drawDreams(_ g: CGContext, _ pose: Pose) {
+        for case let (x, y, size, opacity)? in dreamGlyphs(pose) {
             let letter = CGMutablePath()
             letter.addLines(between: [pt(x, y), pt(x + size, y), pt(x, y + size), pt(x + size, y + size)])
             strokePath(g, letter, Argb((96 * opacity).rounded(.down), 46, 53, 52), 2.5, join: .round)

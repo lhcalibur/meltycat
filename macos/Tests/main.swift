@@ -291,16 +291,22 @@ do {
 
     // Between full window lists only the window the cat sits on is asked for, which costs the window server far less.
     var lookup = WindowLookup()
-    check(lookup.next(now: 0, app: 1, tracked: nil) == .all, "lookup: the first look lists every window")
-    check(lookup.next(now: 0.02, app: 1, tracked: editor) == .one(20), "lookup: then follows just the window it sits on")
-    check(lookup.next(now: 0.24, app: 1, tracked: editor) == .one(20), "lookup: frame after frame")
-    check(lookup.next(now: 0.26, app: 1, tracked: editor) == .all,
+    check(lookup.next(now: 0, app: 1, tracked: nil, holding: false) == .all, "lookup: the first look lists every window")
+    check(lookup.next(now: 0.07, app: 1, tracked: editor, holding: false) == .one(20),
+          "lookup: then follows just the window it sits on")
+    check(lookup.next(now: 0.09, app: 1, tracked: editor, holding: false) == nil,
+          "lookup: left alone, a window is asked after at most 15 times a second")
+    check(lookup.next(now: 0.09, app: 1, tracked: editor, holding: true) == .one(20),
+          "lookup: but every frame while the mouse is held, as when dragging it")
+    check(lookup.next(now: 0.11, app: 1, tracked: editor, holding: true) == .one(20), "lookup: frame after frame")
+    check(lookup.next(now: 0.26, app: 1, tracked: editor, holding: false) == .all,
           "lookup: a full list a few times a second, for windows that come to cover it")
-    check(lookup.next(now: 0.28, app: 2, tracked: editor) == .all, "lookup: and at once when another app comes forward")
-    check(lookup.next(now: 0.30, app: 2, tracked: nil) == .all, "lookup: with no window to follow, the full list")
-    check(lookup.next(now: 0.32, app: 2, tracked: editor) == .one(20), "lookup: following again")
+    check(lookup.next(now: 0.28, app: 2, tracked: editor, holding: false) == .all,
+          "lookup: and at once when another app comes forward")
+    check(lookup.next(now: 0.30, app: 2, tracked: nil, holding: false) == .all, "lookup: with no window to follow, the full list")
+    check(lookup.next(now: 0.40, app: 2, tracked: editor, holding: false) == .one(20), "lookup: following again")
     lookup.lost()
-    check(lookup.next(now: 0.34, app: 2, tracked: editor) == .all,
+    check(lookup.next(now: 0.41, app: 2, tracked: editor, holding: false) == .all,
           "lookup: a followed window that has gone brings the full list back at once")
 
     // One window's description as the window server gives it.
@@ -755,6 +761,8 @@ guestTests()
 dozeTests()
 encounterTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 scriptedTests()
+renderCacheTests()
+ambientRedrawTests()
 encounterFileTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 
 print(failures == 0 ? "OK" : "\(failures) failure(s)")

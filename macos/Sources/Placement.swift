@@ -74,8 +74,9 @@ func windowIDArray(_ ids: [CGWindowID]) -> CFArray {
 }
 
 // Listing every window on screen each frame kept the window server busy in proportion to how many were open. The
-// cat follows the one window it sits on, which is cheap to ask for, and lists them all only a few times a second
-// (for windows that come to cover it), when another app comes forward, or when the followed window has gone.
+// cat follows the one window it sits on, which is cheap to ask for: every frame while the mouse is held, as when the
+// window is dragged, and otherwise 15 times a second. It lists them all only a few times a second (for windows that
+// come to cover it), when another app comes forward, or when the followed window has gone. Nil: no need to look.
 struct WindowLookup {
     enum Query: Equatable {
         case all
@@ -83,15 +84,20 @@ struct WindowLookup {
     }
 
     static let fullInterval = 0.25
+    static let followInterval = 1.0 / 15
     private var app: pid_t?
     private var lastFull = -Double.infinity
+    private var lastLook = -Double.infinity
 
-    mutating func next(now: Double, app pid: pid_t, tracked: FrontWindow?) -> Query {
+    mutating func next(now: Double, app pid: pid_t, tracked: FrontWindow?, holding: Bool) -> Query? {
         guard let tracked, pid == app, now - lastFull < Self.fullInterval else {
             app = pid
             lastFull = now
+            lastLook = now
             return .all
         }
+        guard holding || now - lastLook >= Self.followInterval else { return nil }
+        lastLook = now
         return .one(tracked.id)
     }
 

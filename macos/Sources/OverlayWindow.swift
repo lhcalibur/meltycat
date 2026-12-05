@@ -8,6 +8,8 @@ final class CatView: NSView {
     var scripted: (show: ScriptedShow, asset: EncounterSpec.Asset?)?
     // Points the overlay reaches above the cat's headroom, for something falling from higher up.
     var lift: CGFloat = 0
+    // Cleared when the skin changes; remade when the pixel grid under the cat moves.
+    var layers: CatRenderer.Layers?
 
     override var isFlipped: Bool { true }
 
@@ -15,11 +17,19 @@ final class CatView: NSView {
         guard let placement, let spec, let g = NSGraphicsContext.current?.cgContext else { return }
         g.clear(bounds)
         // A guest widens the overlay to the left; the cat keeps its place at the right.
-        g.translateBy(x: (guest?.extent ?? scripted?.show.extent ?? 0) * placement.scale, y: placement.topPadding + lift)
+        let shift = CGPoint(x: (guest?.extent ?? scripted?.show.extent ?? 0) * placement.scale, y: placement.topPadding + lift)
+        g.translateBy(x: shift.x, y: shift.y)
         g.scaleBy(x: placement.scale, y: placement.scale)
+        let backing = window?.backingScaleFactor ?? 2
+        let pixelScale = backing * placement.scale
+        let offset = CGPoint(x: shift.x * backing, y: shift.y * backing)
+        let colorSpace = window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        if layers?.pixelScale != pixelScale || layers?.offset != offset || layers?.colorSpace != colorSpace {
+            layers = CatRenderer.Layers(pixelScale: pixelScale, offset: offset, colorSpace: colorSpace)
+        }
         if let guest { CrabRenderer.draw(in: g, distance: guest.distance, walk: guest.walk, blink: guest.blink,
                                               alpha: guest.alpha, bubbleAge: guest.bubbleAge, bubblePop: guest.bubblePop) }
-        CatRenderer.draw(in: g, pose: pose, spec: spec, headroom: placement.topPadding / placement.scale)
+        CatRenderer.draw(in: g, pose: pose, spec: spec, headroom: placement.topPadding / placement.scale, layers: layers)
         // In front of the cat: things land on it.
         if let scripted, let asset = scripted.asset, let shown = scripted.show.shown {
             ScriptedRenderer.draw(asset, shown, in: g)

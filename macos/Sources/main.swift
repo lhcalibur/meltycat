@@ -43,7 +43,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var encountersOpened = false
     var couldPlay = false
     var trashWatcher: TrashWatcher?
-    var spec = BuiltinSkins.spec(.black)
+    // The view keeps the cat's body and head as images of this skin. A reimported skin keeps its id, so frames
+    // compare a revision too.
+    var spec = BuiltinSkins.spec(.black) {
+        didSet {
+            overlay.catView.layers = nil
+            skinRevision += 1
+        }
+    }
+    var skinRevision = 0
     lazy var encountersWindow: EncountersWindowController = {
         let controller = EncountersWindowController()
         controller.onToggle = { [weak self] in self?.toggleEncounters() }
@@ -449,9 +457,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if lookingUp { return }
+        let holding = CGEventSource.buttonState(.combinedSessionState, button: .left)
+        guard let query = windowLookup.next(now: CACurrentMediaTime(), app: pid, tracked: frontWindow, holding: holding)
+        else { return }
         lookingUp = true
         let previous = frontWindow?.id
-        let query = windowLookup.next(now: CACurrentMediaTime(), app: pid, tracked: frontWindow)
         windowQueue.async { [weak self] in
             let window: FrontWindow?
             switch query {
@@ -580,9 +590,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             || show != displayed?.scripted
         let effects = !poofs.isEmpty || appearStart != nil || encounterMoved
         schedule(effects ? 1.0 / 60 : frameInterval(perched: true, pose: pose, secondsSinceInput: idle))
-        let skinID = skin.setting
+        let skinID = "\(skin.setting)#\(skinRevision)"
         if resting && samePlacement && displayed?.resting == true && displayed?.skin == skinID && !arriving
             && !encounterMoved { return }
+        if samePlacement && !newPerch && !arriving && !encounterMoved, let shown = displayed, shown.skin == skinID,
+           !ambientRedrawNeeded(from: shown.pose, to: pose, spec: spec,
+                                pixelScale: placement.scale * overlay.backingScaleFactor) { return }
 
         let extent = (guest?.extent ?? show?.extent ?? 0) * placement.scale
         let catFrame = CGRect(origin: placement.origin, size: placement.size)
