@@ -209,7 +209,10 @@ public:
             if (!lastSound_ || now - *lastSound_ > 250ms) Gap();
             if (!audibleSince_) audibleSince_ = now;
             lastSound_ = now;
-            if (now - *audibleSince_ >= 120ms) state.heardAt = now;
+            if (now - *audibleSince_ >= 120ms) {
+                state.heardAt = now;
+                state.status = CaptureStatus::Ready;
+            }
         } else if (lastSound_ && now - *lastSound_ > 250ms) {
             Gap();
         }
@@ -355,7 +358,7 @@ bool Supported() {
 }
 
 bool Snapshot::Present(Clock::time_point now) const {
-    return !unavailable && heardAt && now - *heardAt < hold;
+    return status == CaptureStatus::Ready && heardAt && now - *heardAt < hold;
 }
 
 Motion HeadMotion(const Snapshot& sound, Clock::time_point now, bool reduceMotion) {
@@ -393,7 +396,7 @@ void Capture::SetEnabled(bool enabled) {
             stop_ = nullptr;
         }
     }
-    Publish({{}, {}, true});
+    Publish({{}, {}, CaptureStatus::Unavailable});
 }
 
 Snapshot Capture::Read() {
@@ -412,30 +415,34 @@ void Capture::Run() {
         const Com com;
         Snapshot state;
         while (WaitForSingleObject(stop_, 0) == WAIT_TIMEOUT) {
+            DWORD pid = 0;
             try {
-                const DWORD pid = AudibleSpotify();
+                pid = AudibleSpotify();
                 if (pid) {
                     const Handle target(OpenProcess(SYNCHRONIZE, FALSE, pid));
-                    if (target.Get() && WaitForSingleObject(target.Get(), 0) == WAIT_TIMEOUT) {
+                    if (!target.Get()) throw std::runtime_error("Spotify process unavailable");
+                    if (WaitForSingleObject(target.Get(), 0) == WAIT_TIMEOUT) {
                         auto client = Activate(pid, stop_);
                         if (client) {
-                            state.unavailable = false;
-                            Publish(state);
                             ReadPackets(*client.Get(), stop_, target.Get(), pid, state,
                                         [this](Snapshot value) { Publish(value); });
                             state.beatAt.reset();
                             Publish(state);
                         }
                     }
+                } else if (state.status == CaptureStatus::SpotifyInaudible) {
+                    state.status = CaptureStatus::Ready;
+                    Publish(state);
                 }
             } catch (const std::exception&) {
-                state = {{}, {}, true};
+                state = {{}, {}, pid ? CaptureStatus::SpotifyInaudible : CaptureStatus::Unavailable};
                 Publish(state);
             }
-            if (WaitForSingleObject(stop_, state.unavailable ? 2000 : 1000) != WAIT_TIMEOUT) break;
+            const DWORD retryMs = state.status == CaptureStatus::Ready ? 1000 : 2000;
+            if (WaitForSingleObject(stop_, retryMs) != WAIT_TIMEOUT) break;
         }
     } catch (const std::exception&) {
-        Publish({{}, {}, true});
+        Publish({{}, {}, CaptureStatus::Unavailable});
     }
 }
 

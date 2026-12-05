@@ -13,10 +13,12 @@ using Clock = std::chrono::steady_clock;
 constexpr bool SupportsBuild(DWORD build) { return build >= 20348; }
 bool Supported();
 
+enum class CaptureStatus { Ready, SpotifyInaudible, Unavailable };
+
 struct Snapshot {
     std::optional<Clock::time_point> heardAt;
     std::optional<Clock::time_point> beatAt;
-    bool unavailable = false;
+    CaptureStatus status = CaptureStatus::Ready;
 
     bool Present(Clock::time_point now) const;
 };

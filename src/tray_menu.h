@@ -1,5 +1,6 @@
 #pragma once
 
+#include "music.h"
 #include "poof.h"
 #include "skin_library.h"
 
@@ -57,7 +58,7 @@ struct EncountersText {
 
 class TrayMenu {
 public:
-    enum class Action { None, SkinChanged, ChangeSkin, OpenEncounters, CheckForUpdates, Exit };
+    enum class Action { None, SkinChanged, ChangeSkin, OpenEncounters, OpenMusicPrivacy, CheckForUpdates, Exit };
 
     explicit TrayMenu(const SkinLibrary& library);
 
@@ -76,7 +77,7 @@ public:
     void SetAutoCheckUpdates(bool enabled);
     void RecordUpdateCheck(std::chrono::seconds time);
     bool SetSkin(std::string_view id);
-    HMENU Create(std::wstring_view availableUpdate = {}, bool musicUnavailable = false) const;
+    HMENU Create(std::wstring_view availableUpdate = {}, music::CaptureStatus musicStatus = music::CaptureStatus::Ready) const;
     Action Select(UINT command);
 
 private:

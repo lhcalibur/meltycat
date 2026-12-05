@@ -794,6 +794,10 @@ struct App {
             encountersWindow.Show();
             return;
         }
+        if (action == TrayMenu::Action::OpenMusicPrivacy) {
+            ShellExecuteW(nullptr, L"open", L"ms-settings:privacy", nullptr, nullptr, SW_SHOWNORMAL);
+            return;
+        }
         if (action == TrayMenu::Action::ChangeSkin) {
             skinWindow.Show();
         } else {
@@ -826,7 +830,7 @@ struct App {
 
     void ShowTrayMenu() {
         if (menuOpen) return;
-        const HMENU menu = trayMenu.Create(availableUpdate, musicCapture.Read().unavailable);
+        const HMENU menu = trayMenu.Create(availableUpdate, musicCapture.Read().status);
         if (!menu) return;
         RememberTrayPerch();
         menuOpen = true;

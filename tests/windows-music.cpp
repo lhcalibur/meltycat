@@ -7,8 +7,8 @@ int main() {
     using namespace std::chrono_literals;
     const auto now = music::Clock::time_point{} + 30s;
     const music::Snapshot quiet;
-    const music::Snapshot failed{now, {}, true};
-    const music::Snapshot sounded{now, now - 100ms, false};
+    const music::Snapshot failed{now, {}, music::CaptureStatus::Unavailable};
+    const music::Snapshot sounded{now, now - 100ms};
     const auto nod = music::HeadMotion(sounded, now, false);
     const auto reduced = music::HeadMotion(sounded, now, true);
     const auto paused = music::HeadMotion(sounded, now + 1s, false);
@@ -19,15 +19,15 @@ int main() {
     std::cout << "PASS music build gate, failure and silence, five-second presence, reduced motion and nod\n";
 
     music::Tracker tracker;
-    music::Snapshot stream;
+    music::Snapshot stream{{}, {}, music::CaptureStatus::SpotifyInaudible};
     std::array<short, 882> packet{};
     for (int i = 0; i < 30; ++i)
         tracker.Consume(packet.data(), 441, now + i * 10ms, now + i * 10ms, stream);
-    if (stream.heardAt || stream.beatAt) return 1;
+    if (stream.heardAt || stream.beatAt || stream.status != music::CaptureStatus::SpotifyInaudible) return 1;
     packet.fill(2048);
     for (int i = 30; i < 38; ++i)
         tracker.Consume(packet.data(), 441, now + i * 10ms, now + i * 10ms, stream);
-    if (stream.heardAt) return 1;
+    if (stream.heardAt || stream.status != music::CaptureStatus::SpotifyInaudible) return 1;
     for (int i = 38; i < 48; ++i)
         tracker.Consume(packet.data(), 441, now + i * 10ms, now + i * 10ms, stream);
     if (!stream.Present(now + 470ms)) return 1;
