@@ -122,6 +122,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if music.notHearing != was { rebuildMenu() }
     }
 
+    // Screen & System Audio Recording, where macOS lists the apps allowed to hear other apps.
+    @objc func openAudioPrivacy() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+    }
+
     @objc func toggleMusic() {
         musicOn.toggle()
         Settings.musicTest = musicOn
@@ -265,18 +270,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: language.encountersText.menuTitle, action: #selector(openEncountersWindow),
                      keyEquivalent: "").target = self
+        // Hearing is the cat's own sense, not an Encounter, so it has a group of its own.
         if MusicListener.available {
-            let chinese = language.setting.hasPrefix("zh")
-            let item = menu.addItem(withTitle: chinese ? "跟着 Spotify 点头（测试）" : "Nod Along to Spotify (Test)",
-                                    action: #selector(toggleMusic), keyEquivalent: "")
+            menu.addItem(.separator())
+            let item = menu.addItem(withTitle: language.musicText.nodAlong, action: #selector(toggleMusic), keyEquivalent: "")
             item.target = self
             item.state = musicOn ? .on : .off
             if music.notHearing {
-                let note = menu.addItem(withTitle: chinese
-                    ? "听不到 Spotify：请在“隐私与安全性 › 录屏与系统录音”里允许 meltycat，或调高 Spotify 的音量"
-                    : "Can't hear Spotify: allow meltycat in Privacy & Security › Screen & System Audio Recording, or turn up Spotify",
-                    action: nil, keyEquivalent: "")
-                note.isEnabled = false
+                menu.addItem(withTitle: language.musicText.cantHear, action: #selector(openAudioPrivacy),
+                             keyEquivalent: "").target = self
             }
         }
         menu.addItem(.separator())

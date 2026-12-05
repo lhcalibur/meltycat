@@ -332,9 +332,9 @@ and cancellation are unchanged.
   never takes over and never ends it; only an interruption (4.5) or the trigger ending does. A build may keep the
   cat's sleep cycle running underneath, but that is not an observable sleep or wake window while the guest plays: no
   surfacing, no light-sleep wake.
-- **Interruption.** When the cat's sleep is interrupted (4.5) while the guest is on stage, it leaves. If the
-  player's hunt did it, the guest first freezes 0.8 s *(provisional)* and asks nothing of the cat; otherwise it walks
-  home normally. No forced doze follows; the cat follows its own wake or hunt.
+- **Interruption.** When the cat's sleep is interrupted (4.5) while the guest is on stage, it leaves. The guest reacts
+  to what the cat does, not to what woke it: if the cat wakes into the hunt, the guest first freezes 0.8 s
+  *(provisional)* and asks nothing of the cat; otherwise it walks home normally. No forced doze follows; the cat follows its own wake or hunt.
 - **Exit is final.** An interrupted guest finishes its normal exit even if its trigger is still true; the same
   ongoing signal doesn't bring it back while it leaves.
 - **Re-entry.** Only at a new natural deep sleep. No stale interruption, cooldown or queued event brings it back
@@ -535,8 +535,12 @@ The choreography reacts to these, never to the global hunt level.
 
 ### 4.5 The cat's life
 
-The cat's own states. Real input, idle time, the natural cycle and music starting move them. A guest's requests
-(4.1) never assign them; they only change what the cat shows.
+**Senses.** The cat notices the pointer, the keyboard, petting and the hunt gesture, and, when the person turns it on,
+music it hears (below). These are its real input. Encounters are not senses: they only ask (4.1).
+
+**States.** The cat's own states. Real input, idle time and the natural cycle move them. A guest's requests (4.1)
+never assign them; they only change what the cat shows. What the cat does in a state (hunting, bracing, chatter,
+hearts, ear twitches, the stir, nodding to music) is its own vocabulary; an Encounter can't ask for it.
 
 | State | Enters | Looks | Woken by |
 | --- | --- | --- | --- |
@@ -560,7 +564,8 @@ visibly awake by a guest's `attend` is not interrupted. Whatever the build's lat
 - the next sleep-dependent visit (3.2.2) needs a fresh natural deep sleep: idle, a first light phase, then deep;
 - hunt and music differ only in how the guest leaves (3.2.2); a file has no field for either.
 
-**Music.** The cat's own activity, not a guest, not an Encounter and not a trigger.
+**Music.** What the cat hears: a sense, not a guest, an Encounter or a trigger. Like a shake, its start wakes the
+cat; unlike other input it doesn't reset the idle time, so the cat may doze lightly to it but not sleep deeply.
 
 - **Presence.** Only sound confirmed audible counts: the build's own nod or sway decision is on. Output that is
   merely active, or a stream of exact zeros (as with a refused permission), never does. Presence holds through gaps
