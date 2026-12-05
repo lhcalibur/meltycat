@@ -64,8 +64,23 @@ echo "==> Creating universal binary"
 lipo -create "$TMP/${APP_NAME}_arm64" "$TMP/${APP_NAME}_x86_64" -output "$MACOS_DIR/$APP_NAME"
 lipo -info "$MACOS_DIR/$APP_NAME"
 
-# Apple Silicon refuses to run unsigned binaries, so sign ad hoc.
-echo "==> Signing (ad hoc)"
-codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP"
+# Apple Silicon refuses to run unsigned binaries. Releases are signed with the MeltyCat certificate, so macOS keeps a
+# permission granted to one version for the next; any other build is signed ad hoc and is a new app to the system.
+# MELTYCAT_SIGN_IDENTITY is the certificate's SHA-1, MELTYCAT_SIGN_KEYCHAIN the keychain file holding it.
+if [[ -n "${MELTYCAT_SIGN_IDENTITY:-}" ]]; then
+    echo "==> Signing (MeltyCat certificate)"
+    SEARCH=()
+    while IFS= read -r k; do SEARCH+=("$(echo "$k" | tr -d ' "')"); done < <(security list-keychains -d user)
+    # codesign only finds an identity in a keychain on the search list, so list it just while signing.
+    security list-keychains -d user -s "${SEARCH[@]}" "$MELTYCAT_SIGN_KEYCHAIN"
+    trap 'security list-keychains -d user -s "${SEARCH[@]}"; rm -rf "$TMP"' EXIT
+    codesign --force --deep --sign "$MELTYCAT_SIGN_IDENTITY" --keychain "$MELTYCAT_SIGN_KEYCHAIN" \
+        --identifier "$BUNDLE_ID" "$APP"
+    security list-keychains -d user -s "${SEARCH[@]}"
+    codesign -d -r- "$APP" 2>&1 | grep -q 'certificate leaf' || { echo "error: not signed with the certificate" >&2; exit 1; }
+else
+    echo "==> Signing (ad hoc)"
+    codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP"
+fi
 
 echo "==> Built $APP"
