@@ -12,8 +12,10 @@ class Animation {
 public:
     using Clock = std::chrono::steady_clock;
     enum class GuestHuntLevel { LevelZero, LevelOne, LevelTwo };
+    enum class LifeState { Awake, Light, Deep };
 
-    void Observe(Clock::time_point now, POINT cursor, std::optional<DWORD> inputTick, float scale, bool overCat);
+    void Observe(Clock::time_point now, POINT cursor, std::optional<DWORD> inputTick, float scale, bool overCat,
+                 bool windowChanged = false, bool sleepGame = false);
     Pose Sample(Clock::time_point now, Gdiplus::PointF cursor, float tailDirection, bool newPerch);
 
     void AttendGuest(Gdiplus::PointF target, GuestHuntLevel level);
@@ -23,7 +25,9 @@ public:
     bool CatLooking() const { return catLooking_; }
     bool AttentionOnGuest() const { return attentionOnGuest_; }
     bool BracedAtGuest() const { return bracedAtGuest_; }
-    bool AsleepFromInput() const { return !lastActivity_; }
+    bool AsleepFromInput() const { return life_ != LifeState::Awake; }
+    bool DeepAsleep() const { return life_ == LifeState::Deep; }
+    bool SleepInterrupted() const { return sleepInterrupted_; }
 
 private:
     enum class HuntStage { Ordinary, LevelOne, LevelTwo, LevelThree };
@@ -37,6 +41,7 @@ private:
     };
 
     void BeginSleep(Clock::time_point now);
+    void ObserveLife(Clock::time_point now, bool activity, bool wakingInput, bool windowChanged, bool huntStarted);
     void ObserveHunt(Clock::time_point now, float elapsed, Gdiplus::PointF delta, float distance);
     void ObservePetting(Clock::time_point now, POINT cursor, float scale, float elapsed, float distance, bool overCat);
     std::string_view AdvanceChatter(float dt);
@@ -44,6 +49,15 @@ private:
     std::optional<Clock::time_point> lastObservation_;
     std::optional<Clock::time_point> stationaryInputAt_;
     std::optional<Clock::time_point> lastActivity_;
+    LifeState life_ = LifeState::Awake;
+    Clock::time_point phaseEnds_{};
+    std::optional<Clock::time_point> stirredAt_;
+    std::optional<Clock::time_point> inputTwitchAt_;
+    float inputTwitchSide_ = 1.0f;
+    bool sleepInterrupted_ = false;
+    bool sleepGame_ = false;
+    bool presentedNaturalDeep_ = false;
+    bool presentedDozing_ = false;
     std::optional<Clock::time_point> lastFrame_;
     std::optional<DWORD> previousInputTick_;
     POINT previousCursor_{};
@@ -59,8 +73,6 @@ private:
     std::optional<Clock::time_point> lastCursorMotion_;
     std::optional<GuestRequest> guestRequest_;
     bool followingPlayer_ = false;
-    bool presentedAwake_ = false;
-    bool guestKeptAwake_ = false;
     bool catLooking_ = false;
     bool attentionOnGuest_ = false;
     bool bracedAtGuest_ = false;
@@ -97,6 +109,8 @@ private:
     std::uniform_real_distribution<float> blinkInterval_{3.0f, 7.0f};
     std::uniform_real_distribution<float> dreamInterval_{5.0f, 8.0f};
     std::uniform_real_distribution<float> earTwitchInterval_{10.0f, 15.0f};
+    std::uniform_int_distribution<int> deepSeconds_{120, 180};
+    std::uniform_int_distribution<int> lightSeconds_{25, 40};
     std::uniform_int_distribution<int> firstPetSymbolDelayMs_{4000, 6000};
     std::uniform_int_distribution<int> petSymbolIntervalMs_{4000, 8000};
     std::bernoulli_distribution longPetPause_{0.25};

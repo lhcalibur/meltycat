@@ -26,10 +26,10 @@ struct Driver {
     LONG previousX = 100;
     DWORD inputTick = 1000;
 
-    cat::Pose Frame(LONG x, bool overCat = false, bool newPerch = false) {
+    cat::Pose Frame(LONG x, bool overCat = false, bool newPerch = false, bool sleepGame = false) {
         if (x != previousX) ++inputTick;
         previousX = x;
-        animation.Observe(now, POINT{x, 80}, inputTick, 1.0f, overCat);
+        animation.Observe(now, POINT{x, 80}, inputTick, 1.0f, overCat, newPerch, sleepGame);
         const auto pose = animation.Sample(now, Gdiplus::PointF{static_cast<float>(x), 80.0f}, 1.0f, newPerch);
         now += 10ms;
         return pose;
@@ -68,7 +68,7 @@ void CheckGuestRequests(int& failures) {
           "the guest brace reaches full level two in 0.19 seconds", failures);
 
     driver.animation.ReleaseGuest();
-    pose = driver.Hold(100, 60);
+    pose = driver.Hold(100, 90);
     Check(!driver.animation.AttentionOnGuest() && !driver.animation.BracedAtGuest() &&
           Near(pose.cursor.X, 100.0f) && Near(pose.cursor.Y, 80.0f) && pose.hunt == 0.0f && pose.brace == 0.0f,
           "release clears the guest results and returns the cat to its default target", failures);
@@ -155,8 +155,91 @@ void CheckPettingAndSleep(int& failures) {
     Check(pose.alert == 1.0f, "an attend request keeps the cat visibly awake without input", failures);
     idle.animation.ReleaseGuest();
     pose = idle.Hold(100, 60);
-    Check(pose.alert == 0.0f && pose.tailMotion > 0.9f,
-          "release restores real idle and eases into the sleep animation", failures);
+    Check(pose.alert == 0.0f && pose.tailMotion == 0.5f,
+          "release restores the cat's real light sleep", failures);
+}
+
+void CheckCatLife(int& failures) {
+    Driver cat;
+    const auto awake = cat.Hold(100, 600);
+    cat.Frame(100);
+    const auto light = cat.Hold(100, 60);
+    Check(awake.alert == 1 && cat.animation.AsleepFromInput() && !cat.animation.DeepAsleep() &&
+          light.eyeOpen == 0 && light.tailMotion == 0.5f && light.dreamCount == 0 && light.earTwitch == 0,
+          "life: six seconds idle enters light sleep with a half-amplitude tail and no Zs", failures);
+    cat.Frame(123);
+    cat.Hold(123, 30);
+    Check(!cat.animation.AsleepFromInput(), "life: the existing mouse burst wakes light sleep", failures);
+
+    Driver keyboard;
+    keyboard.Hold(100, 650);
+    ++keyboard.inputTick;
+    keyboard.Frame(100);
+    const bool oneKeyStillSleeps = keyboard.animation.AsleepFromInput();
+    keyboard.Hold(100, 60);
+    ++keyboard.inputTick;
+    keyboard.Frame(100);
+    Check(oneKeyStillSleeps && !keyboard.animation.AsleepFromInput(),
+          "life: a pair of stationary input events wakes light sleep, but one does not", failures);
+
+    cat.Hold(123, 3569);
+    Check(!cat.animation.DeepAsleep(), "life: the first light phase lasts the full 30 seconds", failures);
+    const auto deep = cat.Hold(123, 30);
+    Check(cat.animation.DeepAsleep() && deep.eyeOpen == 0 && deep.tailMotion == 0 && deep.dreamCount > 0,
+          "life: deep sleep rests the tail and draws Zs", failures);
+    cat.Frame(148);
+    const auto twitch = cat.Frame(148);
+    Check(cat.animation.DeepAsleep() && twitch.earTwitch != 0 && !cat.animation.SleepInterrupted(),
+          "life: ordinary mouse travel twitches an ear without waking deep sleep", failures);
+    cat.Hold(148, 50);
+    cat.Frame(173);
+    const auto limited = cat.Frame(173);
+    Check(cat.animation.DeepAsleep() && limited.earTwitch == 0, "life: deep input twitch is rate limited", failures);
+
+    bool hearts = false, remainedDeep = true;
+    for (int i = 0; i < 1000; ++i) {
+        const auto pose = cat.Frame(i % 2 ? 173 : 176, true);
+        hearts |= pose.petSymbolCount > 0 && !pose.petIsNote;
+        remainedDeep &= cat.animation.DeepAsleep() && pose.eyeOpen == 0;
+    }
+    Check(hearts && remainedDeep, "life: petting deep sleep produces hearts without waking it", failures);
+    cat.Hold(173, 100);
+    cat.Frame(173, false, true);
+    const auto switched = cat.Frame(173);
+    Check(cat.animation.DeepAsleep() && switched.earTwitch != 0, "life: a window switch only twitches the ear", failures);
+
+    bool interrupted = false;
+    cat::Pose pose{};
+    for (int i = 0; i < 50; ++i) {
+        pose = cat.Frame(i % 2 ? 173 : 193);
+        interrupted |= cat.animation.SleepInterrupted();
+    }
+    Check(interrupted && !cat.animation.AsleepFromInput() && pose.hunt > 0.8f,
+          "life: the existing level-one shake interrupts deep sleep and starts a hunt", failures);
+
+    Driver cycle;
+    cycle.Hold(100, 3601);
+    int frames = 0;
+    while (cycle.animation.DeepAsleep() && frames <= 18000) {
+        cycle.Frame(100);
+        ++frames;
+    }
+    pose = cycle.Hold(100, 15);
+    Check(frames >= 12000 && frames <= 18001 && cycle.animation.AsleepFromInput() &&
+          !cycle.animation.DeepAsleep() && pose.tailMotion == 0.5f && pose.tailWave > 0 && pose.earTwitch != 0,
+          "life: deep sleep surfaces to light with a tail ripple and ear flick", failures);
+
+    Driver covered;
+    covered.Hold(100, 3601);
+    covered.animation.DozeForGuest(false);
+    for (int i = 0; covered.animation.DeepAsleep() && i <= 18000; ++i) covered.Frame(100, false, false, true);
+    covered.Frame(125, false, false, true);
+    for (int i = 0; i < 40; ++i) pose = covered.Frame(125, false, false, true);
+    Check(!covered.animation.AsleepFromInput() && pose.eyeOpen == 0,
+          "life: a hidden light phase can wake underneath a guest's doze", failures);
+    covered.animation.ReleaseGuest();
+    pose = covered.Hold(125, 40);
+    Check(pose.eyeOpen > 0.9f, "life: signal-end release reveals the real awake state", failures);
 }
 
 void CheckDozeAndPeek(int& failures) {
@@ -283,6 +366,7 @@ int main() {
     CheckGuestRequests(failures);
     CheckPlayerHunt(failures);
     CheckPettingAndSleep(failures);
+    CheckCatLife(failures);
     CheckDozeAndPeek(failures);
     CheckReturnToDoze(failures);
     return failures ? 1 : 0;

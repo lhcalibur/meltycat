@@ -12,6 +12,7 @@ constexpr float calmDown = 0.8f + watchWithoutHunting;
 constexpr float boltTime = 0.12f;
 constexpr float brakeDistance = 40.0f;
 constexpr float blinkTime = 0.18f;
+constexpr float huntFreeze = 0.8f;
 constexpr float pi = 3.14159265f;
 
 } // namespace
@@ -145,6 +146,7 @@ void Choreography::RunHome(const Scene& scene, float destination, float elapsed)
 std::optional<GuestRequest> Choreography::Request() const {
     switch (phase_) {
     case Phase::Hidden:
+    case Phase::Freeze:
     case Phase::Leave: return std::nullopt;
     case Phase::Enter:
     case Phase::Wait: return GuestRequest::Doze;
@@ -158,6 +160,13 @@ std::optional<GuestRequest> Choreography::Request() const {
         return GuestRequest::AttendZero;
     }
     return std::nullopt;
+}
+
+void Choreography::Interrupt() {
+    if (Hidden() || interruptedExit_) return;
+    interruptedExit_ = true;
+    phase_ = Phase::Freeze;
+    remaining_ = huntFreeze;
 }
 
 float Choreography::Blink(bool canBlink, float elapsed) {
@@ -206,7 +215,8 @@ void Choreography::UpdateBreathBubble(bool watching, float elapsed) {
 GuestFrame Choreography::Advance(const Scene& scene, Presence presence, std::optional<float> room, bool reduceMotion,
                                 CatResponse cat, float elapsed, bool finishAfterRound) {
     roundEnded_ = false;
-    const bool wanted = presence != Presence::Absent;
+    if (Hidden()) interruptedExit_ = false;
+    const bool wanted = presence != Presence::Absent && !interruptedExit_;
     if (!room || *room < scene.nearDistance) {
         if (!wanted) {
             phase_ = Phase::Hidden;
@@ -232,7 +242,7 @@ GuestFrame Choreography::Advance(const Scene& scene, Presence presence, std::opt
         stationary_ = false;
         BeginWait(scene);
     }
-    if (!wanted && phase_ != Phase::Leave) {
+    if (!wanted && !Leaving()) {
         phase_ = Phase::Leave;
     } else if (wanted && (phase_ == Phase::Hidden || phase_ == Phase::Leave)) {
         if (phase_ == Phase::Hidden) {
@@ -245,7 +255,7 @@ GuestFrame Choreography::Advance(const Scene& scene, Presence presence, std::opt
         }
         phase_ = Phase::Enter;
     }
-    const bool edgePhase = phase_ == Phase::Enter || phase_ == Phase::Leave;
+    const bool edgePhase = phase_ == Phase::Enter || Leaving();
     distance_ = std::clamp(distance_, scene.nearDistance, edgePhase ? outside : farPoint);
 
     entranceHold_ = std::max(0.0f, entranceHold_ - elapsed);
@@ -285,6 +295,10 @@ GuestFrame Choreography::Advance(const Scene& scene, Presence presence, std::opt
             if (finishAfterRound) phase_ = Phase::Leave;
             else BeginWait(scene);
         }
+        break;
+    case Phase::Freeze:
+        remaining_ -= elapsed;
+        if (remaining_ <= 0) phase_ = Phase::Leave;
         break;
     case Phase::Leave:
         MoveTowards(outside, 2.0f * scene.approachSpeed, elapsed);

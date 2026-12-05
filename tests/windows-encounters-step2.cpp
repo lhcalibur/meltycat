@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -803,6 +804,82 @@ void CheckDrawing(int& failures) {
     GdiplusShutdown(token);
 }
 
+void CheckSleepGame(int& failures) {
+    const ReplayDirectory signals;
+    SYSTEMTIME time{};
+    GetSystemTime(&time);
+    char updated[32]{};
+    std::snprintf(updated, sizeof(updated), "%04u-%02u-%02uT%02u:%02u:%02uZ",
+                  static_cast<unsigned>(time.wYear), static_cast<unsigned>(time.wMonth),
+                  static_cast<unsigned>(time.wDay), static_cast<unsigned>(time.wHour),
+                  static_cast<unsigned>(time.wMinute), static_cast<unsigned>(time.wSecond));
+    const std::wstring filename = L"codex.life.json";
+    const std::string snapshot =
+        R"({"protocol":"meltycat-signal","protocolVersion":1,"source":"codex","instance":"life","updatedAt":")" +
+        std::string(updated) + R"(","ttlSeconds":900,"state":"working"})";
+    signals.Write(filename, snapshot, WallClock::now());
+
+    Runtime runtime(signals.Path());
+    runtime.SetEnabled(true);
+    auto now = Clock::now();
+    const auto frame = [&](CatResponse cat, Clock::duration step = 20ms, bool stageFree = true) {
+        now += step;
+        return runtime.Frame(now, 300.0f, false, cat, stageFree);
+    };
+    const CatResponse awake{false, true, true, false, false, false};
+    const CatResponse light{false, true, true, true, false, false};
+    const CatResponse deep{false, true, true, true, true, false};
+    Check(!frame(awake).visible && !frame(light, 6s).visible && !frame(deep, 30s, false).visible &&
+          frame(deep).visible && runtime.Status(now).kind == VisitStatus::Kind::SignalGuest,
+          "gate: working signal admits only in deep sleep with an available stage", failures);
+
+    bool stayed = true;
+    GuestFrame crab;
+    for (int i = 0; i < 12000; ++i) {
+        crab = frame(i < 6500 ? deep : i < 8000 ? light : awake);
+        stayed &= crab.visible && runtime.SleepGameActive();
+    }
+    Check(stayed, "gate: a long signal visit continues through hidden light and awake phases", failures);
+
+    auto interrupt = awake;
+    interrupt.sleepInterrupted = true;
+    auto frozen = frame(interrupt);
+    bool held = frozen.visible && !frozen.request && frozen.distance == crab.distance && !runtime.SleepGameActive();
+    for (int i = 0; i < 39; ++i) {
+        frozen = frame(awake);
+        held &= frozen.visible && !frozen.request && frozen.distance == crab.distance;
+    }
+    Check(held, "shoo: hunting releases the cat and freezes the crab for 0.8 seconds", failures);
+    bool walked = false;
+    for (int i = 0; runtime.HoldsStage() && i < 700; ++i) {
+        const auto leaving = frame(awake);
+        walked |= leaving.visible && leaving.distance > crab.distance && !leaving.request;
+    }
+    Check(walked && !runtime.HoldsStage() && !frame(awake).visible && !frame(light, 6s).visible &&
+          frame(deep, 30s).visible, "shoo: ongoing signal cannot revive an exit and may return at new deep sleep", failures);
+    fs::remove(signals.File(filename));
+    frame(awake, 1s);
+    bool departed = false;
+    for (int i = 0; i < 550; ++i) {
+        const auto leaving = frame(awake);
+        departed |= leaving.visible && !leaving.request;
+    }
+    Check(departed && !runtime.HoldsStage() && !frame(awake).visible,
+          "gate: signal end completes normally without replay or forced doze", failures);
+
+    Runtime idle(signals.Path());
+    idle.SetEnabled(true, true);
+    Check(!idle.Frame(now, 300.0f, false, light).visible &&
+          !idle.Frame(now + 15s, 300.0f, false, light).visible &&
+          idle.Frame(now + 30s, 300.0f, false, deep).visible,
+          "idle: an eligible guaranteed idle roll waits for deep sleep", failures);
+    const auto idleInterrupted = idle.Frame(now + 30s + 20ms, 300.0f, false, interrupt);
+    for (int i = 2; i < 250; ++i) idle.Frame(now + 30s + i * 20ms, 300.0f, false, awake);
+    Check(idleInterrupted.visible && !idleInterrupted.request && !idle.HoldsStage() &&
+          !idle.Frame(now + 36s, 300.0f, false, light).visible,
+          "idle: interruption ends all remaining rounds and prevents a light-sleep return", failures);
+}
+
 } // namespace
 
 int main() {
@@ -824,6 +901,7 @@ int main() {
             CheckIdleRules(failures);
             CheckIdleScene(failures);
             CheckIdleDeparture(*scene, failures);
+            CheckSleepGame(failures);
             CheckDrawing(failures);
         }
         Check(ParseUtc(L"2026-11-28T23:00:00.0000001Z") > ParseUtc(L"2026-11-28T23:00:00Z") &&

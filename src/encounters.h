@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace encounters {
@@ -29,6 +30,9 @@ struct CatResponse {
     bool looking = false;
     bool attentionOnGuest = false;
     bool bracedAtGuest = false;
+    bool asleep = false;
+    bool deepAsleep = false;
+    bool sleepInterrupted = false;
 };
 
 struct Snapshot {
@@ -181,6 +185,7 @@ public:
     bool Ready(const IdleRules& rules, Presence signal, bool guestOut, bool fits, bool reduceMotion) const;
     bool Certain() const { return certain_; }
     void Roll(int rounds);
+    void Interrupt() { roundsLeft_ = 0; }
     void RoundEnded();
     void Left(double cooldown);
     int RoundsLeft() const { return roundsLeft_; }
@@ -221,11 +226,14 @@ public:
     explicit Choreography(std::uint32_t seed = std::random_device{}());
     GuestFrame Advance(const Scene& scene, Presence presence, std::optional<float> room, bool reduceMotion,
                        CatResponse cat, float elapsed, bool finishAfterRound = false);
+    void Interrupt();
     bool Hidden() const { return phase_ == Phase::Hidden; }
+    bool Leaving() const { return phase_ == Phase::Freeze || phase_ == Phase::Leave; }
+    bool SleepGameActive() const { return !Hidden() && !Leaving() && !stationary_; }
     bool RoundEnded() const { return roundEnded_; }
 
 private:
-    enum class Phase { Hidden, Enter, Wait, Sneak, Near, RunHome, Watch, Leave };
+    enum class Phase { Hidden, Enter, Wait, Sneak, Near, RunHome, Watch, Freeze, Leave };
     float Draw(SecondsRange range);
     void BeginWait(const Scene& scene);
     void BeginStep(const Scene& scene);
@@ -240,6 +248,7 @@ private:
     Phase phase_ = Phase::Hidden;
     bool roundEnded_ = false;
     bool stationary_ = false;
+    bool interruptedExit_ = false;
     bool hadAttention_ = false;
     bool returningAttention_ = false;
     bool dashing_ = false;
@@ -274,16 +283,20 @@ struct VisitStatus {
 
 class Runtime {
 public:
+    explicit Runtime(std::optional<std::filesystem::path> signalDirectory = std::nullopt)
+        : signalDirectory_(std::move(signalDirectory)) {}
     void SetEnabled(bool enabled, bool userInitiated = false);
     void SetPaused(bool paused);
     GuestFrame Frame(Clock::time_point now, std::optional<float> room, bool reduceMotion,
-                     CatResponse cat, bool asleepFromInput, bool stageFree = true);
+                     CatResponse cat, bool stageFree = true);
     bool HoldsStage() const { return choreography_ && !choreography_->Hidden(); }
+    bool SleepGameActive() const { return choreography_ && choreography_->SleepGameActive(); }
     VisitStatus Status(Clock::time_point now) const;
 
 private:
     bool enabled_ = false;
     bool paused_ = false;
+    std::optional<std::filesystem::path> signalDirectory_;
     std::optional<Scene> scene_;
     std::optional<SignalReader> reader_;
     std::optional<Choreography> choreography_;

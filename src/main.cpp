@@ -615,7 +615,9 @@ struct App {
                              cat::HitsPettingArea(localCursor, displayed->pose, *displayed->skin, headroom);
         LASTINPUTINFO input{sizeof(input), 0};
         const auto inputTick = GetLastInputInfo(&input) ? std::optional<DWORD>(input.dwTime) : std::nullopt;
-        animation.Observe(now, cursor, inputTick, placement.scale, overCat);
+        const bool switchedWindow = observed && displayed && displayed->placement.target != placement.target;
+        animation.Observe(now, cursor, inputTick, placement.scale, overCat, switchedWindow,
+                          encounters.SleepGameActive());
 
         const bool crabEnabled = trayMenu.EncountersEnabled();
         encounters.SetEnabled(crabEnabled);
@@ -629,8 +631,9 @@ struct App {
         auto scripted = scriptedStage.Frame(now, available, encounterLibrary);
         const auto room = hasPerch ? std::optional<float>(placement.GuestRoom()) : std::nullopt;
         const auto guest = encounters.Frame(now, room, reduceMotion,
-                                            {animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest()},
-                                            animation.AsleepFromInput(), !scriptedStage.Active());
+                                            {animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest(),
+                                             animation.AsleepFromInput(), animation.DeepAsleep(), animation.SleepInterrupted()},
+                                            !scriptedStage.Active());
         const bool free = available && !scriptedStage.Active() && !encounters.HoldsStage() && !guest.visible;
         const bool eventFree = free && !scriptedWasActive && !crabWasActive;
         if (trashWatcher.Poll(now, static_cast<bool>(listener) && !paused, eventFree)) {

@@ -682,7 +682,7 @@ void Runtime::SetEnabled(bool enabled, bool userInitiated) {
     guestVisible_ = false;
     scene_ = enabled ? LoadCrabScene() : std::nullopt;
     if (scene_) {
-        if (!scene_->sources.empty()) reader_.emplace(LocalSignals());
+        if (!scene_->sources.empty()) reader_.emplace(signalDirectory_ ? *signalDirectory_ : LocalSignals());
         if (scene_->idle) idleRandom_.emplace(std::random_device{}());
         choreography_.emplace();
     }
@@ -698,14 +698,19 @@ void Runtime::SetPaused(bool paused) {
 }
 
 GuestFrame Runtime::Frame(Clock::time_point now, std::optional<float> room, bool reduceMotion,
-                          CatResponse cat, bool asleepFromInput, bool stageFree) {
+                          CatResponse cat, bool stageFree) {
     if (paused_) return {};
     const auto activeElapsed = lastUpdate_ ? now - *lastUpdate_ : Clock::duration::zero();
     const double activeSeconds = std::chrono::duration<double>(activeElapsed).count();
     activeClock_ += activeElapsed;
     lastUpdate_ = now;
     const bool guestOut = !choreography_ || choreography_->Hidden();
-    idle_.Observe(activeSeconds, asleepFromInput, guestOut, reduceMotion);
+    const bool interrupted = !guestOut && cat.sleepInterrupted;
+    if (interrupted) {
+        choreography_->Interrupt();
+        idle_.Interrupt();
+    }
+    idle_.Observe(activeSeconds, cat.asleep || idle_.Visiting(), guestOut, reduceMotion);
     if (!scene_) return {};
     if (reader_ && (!nextRead_ || now >= *nextRead_)) {
         const auto snapshots = reader_->Read(WallClock::now());
@@ -724,15 +729,19 @@ GuestFrame Runtime::Frame(Clock::time_point now, std::optional<float> room, bool
     }
     const auto signal = trigger_.State(*scene_, activeClock_);
     const bool fits = room && *room >= scene_->nearDistance;
-    if (scene_->idle && idle_.Ready(*scene_->idle, signal, guestOut, fits, reduceMotion)) {
+    if (cat.deepAsleep && scene_->idle && idle_.Ready(*scene_->idle, signal, guestOut, fits, reduceMotion)) {
         const auto& rules = *scene_->idle;
         const bool hit = idle_.Certain() || std::bernoulli_distribution(rules.chance)(*idleRandom_);
         idle_.Roll(hit ? std::uniform_int_distribution(rules.minimumRounds, rules.maximumRounds)(*idleRandom_) : 0);
     }
-    const float elapsed = lastFrame_ && fits ? std::chrono::duration<float>(now - *lastFrame_).count() : 0;
+    const float elapsed = !interrupted && lastFrame_ && fits
+        ? std::chrono::duration<float>(now - *lastFrame_).count() : 0;
     lastFrame_ = fits ? std::optional<Clock::time_point>(now) : std::nullopt;
     const bool finishAfterRound = idle_.LastRound() && signal == Presence::Absent;
-    auto frame = choreography_->Advance(*scene_, idle_.Visiting() ? Presence::Present : signal,
+    const auto wanted = !guestOut || cat.deepAsleep
+        ? (idle_.Visiting() ? Presence::Present : signal)
+        : Presence::Absent;
+    auto frame = choreography_->Advance(*scene_, wanted,
                                         room, reduceMotion, cat, std::min(elapsed, maxFrameSeconds), finishAfterRound);
     if (choreography_->RoundEnded()) idle_.RoundEnded();
     if (scene_->idle && !guestOut && choreography_->Hidden()) {
