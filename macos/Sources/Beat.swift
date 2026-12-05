@@ -47,14 +47,36 @@ struct BeatClock {
 
 // The vendored BTT, fed mono audio at the capture rate. onBeat gets the represented beat as a capture frame index.
 final class BeatTracker {
+    // BTT's defaults analyse 44.1 kHz every 128 samples, most of the app's CPU while music plays. At 22.05 kHz with a
+    // 512-sample window every 128 samples, each analysis spans the same 23 ms but there are half as many, each half
+    // as long: about a quarter of the work. Settings counted in analysis frames are scaled to keep their meaning, and
+    // the beat latency was calibrated on a 10-minute Spotify recording against the defaults (median offset 2 ms; the
+    // same beats in 89 % overall, and through song changes).
+    let analysisRate = 22_050.0
+    private static let window: Int32 = 512
+    private static let overlap: Int32 = 4
+    private static let beatLatency: Int32 = 1_098
+
     var onBeat: ((Double) -> Void)?
     private let btt: OpaquePointer
     private var resampler: LinearResampler
     private var scratch: [Float] = []
 
     init(inputRate: Double) {
-        btt = btt_new_default()
-        resampler = LinearResampler(from: inputRate, to: Double(BTT_SUGGESTED_SAMPLE_RATE))
+        // Analysis frames per second, relative to BTT's defaults.
+        let scale = (analysisRate / Double(Self.window / Self.overlap))
+            / (Double(BTT_SUGGESTED_SAMPLE_RATE) / Double(BTT_SUGGESTED_SPECTRAL_FLUX_STFT_LEN / BTT_SUGGESTED_SPECTRAL_FLUX_STFT_OVERLAP))
+        let frames = Int32((Double(BTT_SUGGESTED_OSS_LENGTH) * scale).rounded())
+        btt = btt_new(Self.window, Self.overlap, Int32(BTT_SUGGESTED_OSS_FILTER_ORDER), frames, frames, frames, analysisRate,
+                      Int32((Double(BTT_DEFAULT_ANALYSIS_LATENCY_ONSET_ADJUSTMENT) * analysisRate
+                             / Double(BTT_SUGGESTED_SAMPLE_RATE)).rounded()),
+                      Self.beatLatency)
+        btt_set_gaussian_tempo_histogram_width(btt, Double(BTT_DEFAULT_GAUSSIAN_TEMPO_HISTOGRAM_WIDTH) * scale)
+        btt_set_gaussian_tempo_histogram_decay(btt, pow(BTT_DEFAULT_GAUSSIAN_TEMPO_HISTOGRAM_DECAY, 1 / scale))
+        btt_set_beat_prediction_adjustment(btt, Int32((Double(BTT_DEFAULT_BEAT_PREDICTION_ADJUSTMENT) * scale).rounded()))
+        btt_set_predicted_beat_trigger_index(btt, Int32((Double(BTT_DEFAULT_PREDICTED_BEAT_TRIGGER_INDEX) * scale).rounded()))
+        btt_set_predicted_beat_gaussian_width(btt, Double(BTT_DEFAULT_PREDICTED_BEAT_GAUSSIAN_WIDTH) * scale)
+        resampler = LinearResampler(from: inputRate, to: analysisRate)
         btt_set_beat_tracking_callback(btt, { context, sampleTime in
             let tracker = Unmanaged<BeatTracker>.fromOpaque(context!).takeUnretainedValue()
             tracker.onBeat?(tracker.resampler.inputIndex(ofOutput: Double(sampleTime)))

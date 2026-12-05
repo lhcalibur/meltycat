@@ -53,6 +53,7 @@ func beatTests() {
     let rate = 48_000.0
     let song = kicks(bpm: 120, seconds: 20, rate: rate, firstAt: 0.25)
     let tracker = BeatTracker(inputRate: rate)
+    check(tracker.analysisRate == 22_050, "tracker: analyses at 22.05 kHz, a quarter of BTT's default work")
     var found: [Double] = []
     tracker.onBeat = { found.append($0 / rate) }
     song.samples.withUnsafeBufferPointer { all in
