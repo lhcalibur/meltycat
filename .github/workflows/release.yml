@@ -58,6 +58,33 @@ jobs:
             echo "No Swift sources in macos/Sources yet; skipping macOS build."
           fi
 
+      # The MeltyCat certificate keeps the app's identity across versions, so a permission granted once (system audio
+      # for music) survives updates. Secrets never reach builds of pull requests from forks; those sign ad hoc.
+      - name: Import the signing certificate
+        if: steps.probe.outputs.present == 'true'
+        env:
+          P12: ${{ secrets.MACOS_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+        run: |
+          if [[ -z "$P12" ]]; then
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "::error::A release needs MACOS_SIGNING_P12"; exit 1; fi
+            echo "No signing certificate; this build is signed ad hoc."
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/meltycat-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/signing.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign >/dev/null
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          rm -f "$RUNNER_TEMP/signing.p12"
+          IDENTITY="$(security find-identity -p codesigning "$KEYCHAIN" | awk '/"MeltyCat"/{print $2; exit}')"
+          [[ -n "$IDENTITY" ]] || { echo "::error::No MeltyCat identity in MACOS_SIGNING_P12"; exit 1; }
+          echo "MELTYCAT_SIGN_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+          echo "MELTYCAT_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
       - name: Build universal meltycat.app
         if: steps.probe.outputs.present == 'true'
         run: |
