@@ -279,6 +279,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if music.notHearing {
                 menu.addItem(withTitle: language.musicText.cantHear, action: #selector(openAudioPrivacy),
                              keyEquivalent: "").target = self
+            } else if musicOn {
+                menu.addItem(withTitle: language.musicText.spotifyOnly, action: nil, keyEquivalent: "").isEnabled = false
             }
         }
         menu.addItem(.separator())

@@ -746,8 +746,9 @@ do {
     }
     for language in Language.all {
         let text = language.musicText
-        check(text.nodAlong.contains("Spotify") && text.cantHear.contains("Spotify") && text.cantHear.hasSuffix("…"),
-              "\(language.setting) names Spotify in the music items and opens settings from the note")
+        check(!text.nodAlong.contains("Spotify") && text.spotifyOnly.contains("Spotify") && text.cantHear.contains("Spotify")
+              && text.cantHear.hasSuffix("…"),
+              "\(language.setting) says music in the item, Spotify only underneath, and opens settings from the note")
         check(language.setting == "en" || text.nodAlong != Language(setting: "en")!.musicText.nodAlong,
               "\(language.setting) has its own music strings")
         check(!text.nodAlong.contains("(") && !text.nodAlong.contains("（"), "\(language.setting) music item is no longer a test")
