@@ -317,6 +317,10 @@ do {
     var menu = info
     menu[kCGWindowLayer as String] = 25
     check(listedWindow(menu) == nil, "skips menus and panels above ordinary windows")
+    // The window server reads the ids as the array's raw values; numbers in it name no window at all.
+    let ids = windowIDArray([40, 7])
+    check(CFArrayGetCount(ids) == 2 && CFArrayGetValueAtIndex(ids, 0) == UnsafeRawPointer(bitPattern: 40)
+          && CFArrayGetValueAtIndex(ids, 1) == UnsafeRawPointer(bitPattern: 7), "window ids go in as raw values")
 }
 
 do {

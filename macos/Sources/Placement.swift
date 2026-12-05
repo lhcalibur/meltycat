@@ -67,6 +67,12 @@ func listedWindow(_ info: [String: Any]) -> FrontWindow? {
     return FrontWindow(pid: owner, id: id, frame: frame)
 }
 
+// CGWindowListCreateDescriptionFromArray takes window ids as the array's raw values, not as numbers.
+func windowIDArray(_ ids: [CGWindowID]) -> CFArray {
+    var values = ids.map { UnsafeRawPointer(bitPattern: UInt($0)) }
+    return CFArrayCreate(nil, &values, values.count, nil)
+}
+
 // Listing every window on screen each frame kept the window server busy in proportion to how many were open. The
 // cat follows the one window it sits on, which is cheap to ask for, and lists them all only a few times a second
 // (for windows that come to cover it), when another app comes forward, or when the followed window has gone.

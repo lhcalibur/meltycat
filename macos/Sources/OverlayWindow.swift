@@ -134,7 +134,7 @@ func queryFrontWindow(of pid: pid_t, previous: CGWindowID?) -> FrontWindow? {
 
 // The one window the cat sits on, where it is now; nil once it is closed, minimised or moved to another Space.
 func queryWindow(_ id: CGWindowID) -> FrontWindow? {
-    guard let described = CGWindowListCreateDescriptionFromArray([id] as CFArray) as? [[String: Any]] else { return nil }
+    guard let described = CGWindowListCreateDescriptionFromArray(windowIDArray([id])) as? [[String: Any]] else { return nil }
     return described.first.flatMap(listedWindow)
 }
 

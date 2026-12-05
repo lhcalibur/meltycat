@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let windowQueue = DispatchQueue(label: "io.github.viztopia.meltycat.windows", qos: .userInteractive)
     var frontWindow: FrontWindow?
     var windowLookup = WindowLookup()
+    // Asking NSWorkspace each frame refetches the app's properties every time; the activation notice keeps this.
+    var frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
     var presence = PerchPresence()
     var poofs: [PoofWindow] = []
     var appearStart: TimeInterval?
@@ -161,7 +163,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         frame(at: link.targetTimestamp)
     }
 
-    @objc func appActivated() {
+    @objc func appActivated(_ note: Notification) {
+        let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        frontPID = app?.processIdentifier ?? NSWorkspace.shared.frontmostApplication?.processIdentifier
         if !screensAsleep { frame() }
     }
 
@@ -435,7 +439,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // moving window by one frame but the cat never stalls.
     func lookUpFrontWindow() {
         let me = ProcessInfo.processInfo.processIdentifier
-        guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != me else {
+        guard let pid = frontPID, pid != me else {
             // Of MeltyCat's own windows the cat sits only on the Encounters window, so Try plays right there.
             let own = encountersOpened ? encountersWindow.perchWindow : nil
             frontWindow = own.map {
@@ -446,7 +450,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if lookingUp { return }
         lookingUp = true
-        let pid = app.processIdentifier
         let previous = frontWindow?.id
         let query = windowLookup.next(now: CACurrentMediaTime(), app: pid, tracked: frontWindow)
         windowQueue.async { [weak self] in
@@ -459,7 +462,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self else { return }
                 self.lookingUp = false
                 // An answer for an app that has since lost focus is stale.
-                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+                guard self.frontPID == pid else { return }
                 // The followed window has gone: keep the cat where it is until the full list says where it goes.
                 if case .one = query, window == nil {
                     self.windowLookup.lost()
