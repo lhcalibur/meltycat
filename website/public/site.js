@@ -165,6 +165,15 @@ function setAct(i) {
 addEventListener('pointermove', e => { mouse = {x: e.clientX, y: e.clientY}; lastInput = performance.now() / 1000; }, {passive: true});
 ['pointerdown', 'keydown', 'wheel'].forEach(t => addEventListener(t, () => { lastInput = performance.now() / 1000; }, {passive: true}));
 addEventListener('scroll', onScroll, {passive: true});
+// Phones only: past the first screen, scrolling down hides the bar and scrolling up brings it back.
+let barY = scrollY;
+addEventListener('scroll', () => {
+  const y = scrollY, delta = y - barY;
+  if (innerWidth > 820 || y < screenHeight * .6) { nav.classList.remove('away'); barY = y; return; }
+  if (Math.abs(delta) < 8) return;
+  nav.classList.toggle('away', delta > 0);
+  barY = y;
+}, {passive: true});
 addEventListener('resize', () => { measureScreen(); k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 1; sizeCat(); onScroll(); sizePad(); });
 
 const ring = $('ring'), waitText = $('waitText');
