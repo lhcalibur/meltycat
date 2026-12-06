@@ -52,6 +52,11 @@ function unlock() {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   if (ctx.state !== 'running') ctx.resume();
+  // WebKit lets a page sound only once something has played inside the tap itself: a silent blip is enough.
+  const blip = ctx.createBufferSource();
+  blip.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+  blip.connect(ctx.destination);
+  blip.start(0);
   return true;
 }
 
@@ -72,11 +77,13 @@ function end() {
 }
 
 // performance.now() seconds to the context's clock, so a drum lands when the cat's head dips.
+// A browser that has only just started its audio can report a stale output timestamp, so it is only trusted when it
+// roughly agrees with the plain estimate.
 function when(sec) {
+  const plain = ctx.currentTime + sec - performance.now() / 1000 - (ctx.outputLatency || ctx.baseLatency || 0);
   const ts = ctx.getOutputTimestamp && ctx.getOutputTimestamp();
-  const t = ts && ts.performanceTime ? ts.contextTime + (sec * 1000 - ts.performanceTime) / 1000
-    : ctx.currentTime + sec - performance.now() / 1000 - (ctx.outputLatency || ctx.baseLatency || 0);
-  return Math.max(t, ctx.currentTime);
+  const stamped = ts && ts.performanceTime ? ts.contextTime + (sec * 1000 - ts.performanceTime) / 1000 : plain;
+  return Math.max(Math.abs(stamped - plain) < .5 ? stamped : plain, ctx.currentTime);
 }
 function envelope(t, peak, attack, decay) {
   const g = ctx.createGain();
@@ -111,7 +118,8 @@ function snare(t) {
 }
 
 function play(i, step, sec) {
-  if (!bus || ctx.state !== 'running') return;
+  if (!bus) return;
+  if (ctx.state !== 'running') { ctx.resume(); return; }
   const s = songs[i], t = when(sec), dur = 60 / s.bpm / 4, n = step % 16, bar = Math.floor(step / 16) % 4;
   const chord = s.chords[bar];
   if (s.kick.includes(n)) kick(t);

@@ -311,10 +311,12 @@ function changeSong(by) {
   showSong(); startSong();
 }
 // Any of the player's buttons turns the sound on: pressing one is the reader asking for music.
+// Every press wakes the audio again, as a phone can suspend it at any time; turning the sound on lays the song's
+// steps out afresh, so none are lost to audio that was still starting.
 function hear() {
-  if (player.sound || !Band.unlock()) return;
+  if (!Band.unlock() || player.sound) return;
   player.sound = true;
-  if (player.playing) Band.begin();
+  if (player.playing) { player.nextStep = null; Band.begin(); }
   showSong();
 }
 $('prev').setAttribute('aria-label', TEXT.previous);
