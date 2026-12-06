@@ -33,6 +33,15 @@ const $ = id => document.getElementById(id);
 const cat = $('cat'), crab = $('crab'), bubble = $('bubble'), win = $('win'), nav = $('nav');
 const acts = [...document.querySelectorAll('.act')], panes = [...document.querySelectorAll('.pane')], skies = [...$('sky').children];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The page's height in px. On a phone it's measured when the page loads or its width changes (a rotation), never
+// as toolbars slide; a desktop window is measured whenever it's resized.
+let screenWidth = 0, screenHeight = 0;
+function measureScreen() {
+  if (innerWidth === screenWidth && screenHeight && matchMedia('(pointer: coarse)').matches) return;
+  screenWidth = innerWidth; screenHeight = innerHeight;
+  document.documentElement.style.setProperty('--vh', `${screenHeight / 100}px`);
+}
+measureScreen();
 
 if (/Win/.test(navigator.userAgent)) {
   [['dl1', 'dl2'], ['dl3', 'dl4']].forEach(([a, b]) => {
@@ -117,7 +126,7 @@ function render(p) {
 }
 
 function onScroll() {
-  const mobile = innerWidth <= 820, line = innerHeight * (mobile ? .78 : .5);
+  const mobile = innerWidth <= 820, line = screenHeight * (mobile ? .78 : .5);
   const mids = acts.map(a => { const r = a.getBoundingClientRect(); return r.top + r.height / 2; });
   let f = 0;
   for (let i = 0; i < mids.length - 1; i++) {
@@ -151,7 +160,16 @@ function setAct(i) {
 addEventListener('pointermove', e => { mouse = {x: e.clientX, y: e.clientY}; lastInput = performance.now() / 1000; }, {passive: true});
 ['pointerdown', 'keydown', 'wheel'].forEach(t => addEventListener(t, () => { lastInput = performance.now() / 1000; }, {passive: true}));
 addEventListener('scroll', onScroll, {passive: true});
-addEventListener('resize', () => { k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 1; sizeCat(); onScroll(); sizePad(); });
+// Phones only: past the first screen, scrolling down hides the bar and scrolling up brings it back.
+let barY = scrollY;
+addEventListener('scroll', () => {
+  const y = scrollY, delta = y - barY;
+  if (innerWidth > 820 || y < screenHeight * .6) { nav.classList.remove('away'); barY = y; return; }
+  if (Math.abs(delta) < 8) return;
+  nav.classList.toggle('away', delta > 0);
+  barY = y;
+}, {passive: true});
+addEventListener('resize', () => { measureScreen(); k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--k')) || 1; sizeCat(); onScroll(); sizePad(); });
 
 const ring = $('ring'), waitText = $('waitText');
 function drawRing(now) {
