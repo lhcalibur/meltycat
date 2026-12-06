@@ -499,6 +499,7 @@ struct App {
     DreamRaster dreams;
     cat::Animation animation;
     music::Capture musicCapture;
+    music::MusicMood musicMood;
     music::Groove groove;
     std::vector<Clock::time_point> heardBeats;
     music::Motion groovePose;
@@ -626,6 +627,7 @@ struct App {
         musicCapture.SetEnabled(trayMenu.MusicEnabled() && !paused);
         const auto sound = musicCapture.Take(heardBeats);
         groove.Add(heardBeats);
+        const auto musicMode = musicMood.Update(now, sound);
         const bool musicPresent = sound.Present(now);
         const bool switchedWindow = observed && displayed && displayed->placement.target != placement.target;
         animation.Observe(now, cursor, inputTick, placement.scale, overCat, switchedWindow,
@@ -658,7 +660,7 @@ struct App {
         encountersWindow.SetTryAvailable(encountersFocused && free && !scriptedStage.Active());
 
         if (!grooveAt || now - *grooveAt >= frameInterval * 2) {
-            groovePose = groove.Update(now, reduceMotion ? music::GrooveMode::Off : sound.Mode(now));
+            groovePose = groove.Update(now, reduceMotion ? music::GrooveMode::Off : musicMode);
             grooveAt = now;
         }
         if (!hasPerch) {

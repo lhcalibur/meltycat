@@ -20,9 +20,27 @@ struct Snapshot {
     std::optional<Clock::time_point> heardAt;
     std::optional<Clock::time_point> beatAt;
     CaptureStatus status = CaptureStatus::Ready;
+    double tempo = 0;
+    double certainty = 0;
 
     bool Present(Clock::time_point now) const;
-    GrooveMode Mode(Clock::time_point now) const;
+};
+
+// Mirrors MusicMood in macos/Sources/Groove.swift.
+class MusicMood {
+public:
+    GrooveMode Update(Clock::time_point now, const Snapshot& sound);
+
+private:
+    void Hold(double tempo, Clock::time_point now);
+
+    struct Sample { Clock::time_point at; double certainty; };
+    bool steady_ = false;
+    std::optional<double> anchor_;
+    Clock::time_point holdStart_{};
+    std::optional<Clock::time_point> offSince_;
+    std::vector<Sample> recent_;
+    std::vector<double> sorted_;
 };
 
 class Capture {
