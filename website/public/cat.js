@@ -1562,5 +1562,5 @@ function parseSkin(text) {
   return spec;
 }
 
-return {GEO, newPose, draw, drawTrayIcon, hitsPettingArea, Animation, Groove, parseSkin};
+return {GEO, newPose, draw, drawTrayIcon, hitsPettingArea, Animation, Groove, parseSkin, timing: A};
 })();

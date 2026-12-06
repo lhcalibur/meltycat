@@ -9,14 +9,14 @@ const TEXT = {
     downloadWindows: 'Download for Windows', napping: 'Napping. Move to wake it.', hunting: 'Not now, it’s hunting.',
     holdStill: 'Hold still…', ask: '> tidy up the settings page', done: '● Done. The page is tidier now.',
     catLabel: name => `${name}, on the corner of the window`,
-    play: 'Play', pause: 'Pause', previous: 'Previous song', next: 'Next song',
+    play: 'Play', pause: 'Pause', previous: 'Previous song', next: 'Next song', soundOn: 'Turn the sound on', mute: 'Mute',
   },
   'zh-CN': {
     names: ['海胆（Uni）', '橘虎斑', '奶牛猫', '黑猫', '狸花猫', '布偶猫', '布偶混血', '缅因猫', '西伯利亚猫'],
     downloadWindows: '下载 Windows 版', napping: '睡着了，动一动鼠标叫醒它。', hunting: '现在不行，它在捕猎。',
     holdStill: '先别动……', ask: '> 把设置页整理一下', done: '● 好了，设置页清爽多了。',
     catLabel: name => `${name}，趴在窗口的角上`,
-    play: '播放', pause: '暂停', previous: '上一首', next: '下一首',
+    play: '播放', pause: '暂停', previous: '上一首', next: '下一首', soundOn: '打开声音', mute: '静音',
   },
 }[document.documentElement.lang];
 const SKINS = [['uni', 'tuxedo'], ['orange-tabby', 'orange-tabby'], ['tuxedo', 'classic-tuxedo'], ['black', 'black'], ['li-hua', 'li-hua'], ['ragdoll', 'ragdoll'], ['ragdoll-mix', 'ragdoll-mix'], ['maine-coon', 'maine-coon'], ['siberian', 'siberian']].map(([id, file], i) => [id, TEXT.names[i], file]);
@@ -57,6 +57,10 @@ if (/Win/.test(navigator.userAgent)) {
 
 let k = 1, act = 0, drawn = '';
 let mouse = null, lastInput = null, night = null, pose = null;
+// Scribbling on a pad is slower work than shaking a mouse, so the page's cat takes the hunt's later stages twice as
+// soon as the app's does.
+MeltyCat.timing.levelTwoDelay /= 2;
+MeltyCat.timing.levelThreeDelay /= 2;
 const anim = new MeltyCat.Animation();
 const ctx = cat.getContext('2d');
 function sizeCat() {
@@ -275,60 +279,82 @@ function stepNight(now, dt) {
   else anim.dozeForGuest(null);
 }
 
-// The page makes no sound: it hands the cat beats at each song's tempo, as the app's beat tracker does for Spotify.
-// A song opens with a sway while the beat is still being found, then the cat nods, as in the app.
-const SONGS = [
-  ['Window Seat', 'The Tabbies', 84, 'linear-gradient(150deg,#FFD3A1,#F7A3B5)'],
-  ['Tail Up', 'Velvet Paws', 118, 'linear-gradient(150deg,#8FC8FF,#B9A6FF)'],
-  ['Midnight Zoomies', 'Kit & the Kaboodles', 146, 'linear-gradient(150deg,#3E2B6E,#E88AAE)'],
-];
-const SONG_SECONDS = 45, FIND_BEAT = 1.6;
-const groove = new MeltyCat.Groove(), bars = [...$('eq').children], heights = bars.map(() => .2);
-const player = {song: 0, playing: true, at: 0, started: 0, nextBeat: null, lastBeat: null};
-const playIcon = $('playIcon');
+// The cat gets beats at each song's tempo, as the app's beat tracker gives it Spotify's, and music.js plays the song
+// on the same steps once the reader turns the sound on. A song opens with a sway while the beat is still being found,
+// then the cat nods, as in the app.
+const SONG_SECONDS = 45, FIND_BEAT = 1.6, AHEAD = .3;
+const groove = new MeltyCat.Groove(), bars = [...$('eq').children];
+const player = {song: 0, playing: true, sound: false, at: 0, started: 0, step: 0, nextStep: null, firstBeat: null};
+const playIcon = $('playIcon'), soundButton = $('sound');
 function showSong() {
-  const [title, artist, bpm, art] = SONGS[player.song];
+  const {title, artist, bpm, art} = Band.songs[player.song];
   $('song').textContent = title;
   $('artist').textContent = `${artist} · ${bpm} BPM`;
   $('art').style.background = art;
   $('play').setAttribute('aria-label', player.playing ? TEXT.pause : TEXT.play);
   playIcon.setAttribute('d', player.playing ? 'M8 5h3v14H8zM14 5h3v14h-3z' : 'M8 5v14l11-7z');
+  soundButton.setAttribute('aria-label', player.sound ? TEXT.mute : TEXT.soundOn);
+  soundButton.classList.toggle('on', player.sound);
 }
 // A song starting wakes the cat, as music does in the app.
 function startSong() {
-  player.started = performance.now() / 1000; player.nextBeat = null;
+  player.started = performance.now() / 1000; player.nextStep = null; player.step = 0;
   anim.lastActivity = player.started;
+  if (player.sound) Band.begin();
+}
+function stopSong() {
+  player.nextStep = null;
+  Band.end();
 }
 function changeSong(by) {
-  player.song = (player.song + by + SONGS.length) % SONGS.length; player.at = 0; player.playing = true;
+  player.song = (player.song + by + Band.songs.length) % Band.songs.length; player.at = 0; player.playing = true;
   showSong(); startSong();
+}
+// Any of the player's buttons turns the sound on: pressing one is the reader asking for music.
+function hear() {
+  if (player.sound || !Band.unlock()) return;
+  player.sound = true;
+  if (player.playing) Band.begin();
+  showSong();
 }
 $('prev').setAttribute('aria-label', TEXT.previous);
 $('next').setAttribute('aria-label', TEXT.next);
-$('prev').addEventListener('click', () => changeSong(-1));
-$('next').addEventListener('click', () => changeSong(1));
+$('prev').addEventListener('click', () => { hear(); changeSong(-1); });
+$('next').addEventListener('click', () => { hear(); changeSong(1); });
 $('play').addEventListener('click', () => {
+  hear();
   player.playing = !player.playing;
   showSong();
-  if (player.playing) startSong();
+  if (player.playing) startSong(); else stopSong();
+});
+soundButton.addEventListener('click', () => {
+  if (player.sound) { player.sound = false; Band.end(); showSong(); } else hear();
 });
 showSong();
 function stepMusic(now, dt) {
   const on = act === MUSIC && player.playing;
-  const period = 60 / SONGS[player.song][2];
+  const song = Band.songs[player.song], period = 60 / song.bpm;
   if (on) {
     player.at += dt;
     if (player.at >= SONG_SECONDS) changeSong(1);
-    if (player.nextBeat === null) player.nextBeat = now + period / 2;
-    while (player.nextBeat <= now) { groove.add([player.nextBeat]); player.lastBeat = player.nextBeat; player.nextBeat += period; bars.forEach((_, i) => { heights[i] = .35 + .65 * Math.random(); }); }
-  } else player.nextBeat = null;
+    if (player.nextStep === null) { player.nextStep = now + .15; player.firstBeat = player.nextStep; }
+    while (player.nextStep <= now + AHEAD) {
+      if (player.step % 4 === 0) groove.add([player.nextStep]);
+      if (player.sound) Band.play(player.song, player.step, player.nextStep);
+      player.step += 1; player.nextStep += period / 4;
+    }
+  } else if (player.nextStep !== null) stopSong();
   const mode = reduce || !on ? 'off' : now - player.started < FIND_BEAT ? 'sway' : 'nod';
   anim.groove = groove.update(now, mode);
   if (act !== MUSIC) return;
   $('prog').style.width = `${(100 * player.at / SONG_SECONDS).toFixed(2)}%`;
-  const age = player.lastBeat === null ? 1e9 : now - player.lastBeat;
-  const level = on && !reduce ? Math.max(0, 1 - age / (.8 * period)) : 0;
-  bars.forEach((b, i) => { b.style.transform = `scaleY(${(.15 + (on ? .3 : 0) + .55 * level * heights[i]).toFixed(3)})`; });
+  const since = on && player.firstBeat !== null && now >= player.firstBeat ? now - player.firstBeat : -1;
+  const beat = Math.floor(since / period), age = since - beat * period;
+  const level = since >= 0 && !reduce ? Math.max(0, 1 - age / (.8 * period)) : 0;
+  bars.forEach((b, i) => {
+    const r = Math.abs(Math.sin(beat * 12.9898 + i * 78.233) * 43758.5453) % 1, h = .35 + .65 * r;
+    b.style.transform = `scaleY(${(.15 + (on ? .3 : 0) + .55 * level * h).toFixed(3)})`;
+  });
 }
 
 const heads = $('heads');
