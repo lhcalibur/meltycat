@@ -130,3 +130,10 @@ footer nav a:hover{text-decoration:underline}
   .install .pill{min-height:34px;font-size:14px;padding:0 18px}
 }
 @media(max-width:820px) and (max-height:680px){.install p{display:none}}
+/* On a phone each hour of the day is a stop: one swipe glides to the next and never skips one. The FAQ and footer are
+   the last stop and scroll freely, being taller than the screen. */
+@media(max-width:820px){
+  html{scroll-snap-type:y mandatory}
+  .act{scroll-snap-align:start;scroll-snap-stop:always}
+  .end{scroll-snap-align:start}
+}
