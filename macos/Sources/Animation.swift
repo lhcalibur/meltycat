@@ -36,6 +36,12 @@ final class Animation {
     private static let chatterWordPause: CGFloat = 0.62
     private static let tailFadeStarts: CGFloat = 5
     private static let tailStops: CGFloat = 12.5
+    // Provisional, for play-testing: a nap starts light, deepens after 45 s, then cycles deep and light.
+    private static let firstLightSleep: TimeInterval = 30
+    private static let deepSleep: ClosedRange<CGFloat> = 120...180
+    private static let lightSleep: ClosedRange<CGFloat> = 25...40
+    private static let lightSleepTail: CGFloat = 0.5
+    private static let stirTwitchSpacing: TimeInterval = 3
     private static let earTwitchDuration: CGFloat = 0.15
     private static let earTwitchSpacing: CGFloat = 0.22
     private static let maxPetSpeed: CGFloat = 460
@@ -72,6 +78,19 @@ final class Animation {
     private var lastActivity: TimeInterval?
     // Asleep by real idle, whatever a guest asks; only real waking ends it.
     var asleep: Bool { lastActivity == nil }
+    // Only a shake wakes a deep sleeper; ordinary input stirs an ear.
+    private(set) var deepAsleep = false
+    // Music is the cat's own activity, not a guest's: its start wakes the cat, and while it plays the cat only dozes.
+    private(set) var musicPlaying = false
+    // Woken by something a guest's doze can't hold (the player's hunt, a song starting) until the cat sleeps again.
+    // A guest that needs a sleeping cat leaves on it.
+    private(set) var roused = false
+    // The player is shaking the pointer to hunt, which sends a crab home.
+    var playerHunting: Bool { huntStage != .ordinary }
+    private var sleepPhaseEnds: TimeInterval = 0
+    private var lastStir = longAgo
+    private var stirTwitch = false
+    private var surfacing = false
     private var lastFrame: TimeInterval?
     private var previousInputTime: TimeInterval?
     private var previousCursor = CGPoint.zero
@@ -142,6 +161,9 @@ final class Animation {
     private(set) var bracedAtGuest = false
     // The cat's eyes are open, for any reason: awake, waking, or peeking from a doze.
     private(set) var catLooking = false
+    // Set by the host from what it hears; the cat lets it show only when nothing else has its attention.
+    var groove: (nod: CGFloat, tilt: CGFloat) = (0, 0)
+    private var grooveWeight: CGFloat = 0
 
     func attendGuest(at point: CGPoint, level: Int) {
         guestTarget = point
@@ -173,6 +195,34 @@ final class Animation {
     private func uniform(_ range: ClosedRange<CGFloat>) -> CGFloat { CGFloat.random(in: range, using: &random) }
     private func integer(_ range: ClosedRange<Int>) -> Int { Int.random(in: range, using: &random) }
     private func chance(_ probability: Double) -> Bool { Double.random(in: 0..<1, using: &random) < probability }
+
+    private func beginSleepCycle(_ start: TimeInterval) {
+        deepAsleep = false
+        sleepPhaseEnds = start + Self.firstLightSleep
+    }
+
+    func hearMusic(_ playing: Bool, now: TimeInterval) {
+        if playing && !musicPlaying && (asleep || guestDoze) {
+            lastActivity = now
+            deepAsleep = false
+            roused = true
+        }
+        musicPlaying = playing
+    }
+
+    private func advanceSleepCycle(_ now: TimeInterval) {
+        // Held in light sleep while music plays, so a full light phase follows the last of it.
+        if musicPlaying {
+            deepAsleep = false
+            sleepPhaseEnds = max(sleepPhaseEnds, now + Self.firstLightSleep)
+            return
+        }
+        while now >= sleepPhaseEnds {
+            deepAsleep.toggle()
+            surfacing = !deepAsleep
+            sleepPhaseEnds += TimeInterval(uniform(deepAsleep ? Self.deepSleep : Self.lightSleep))
+        }
+    }
 
     private func beginSleep(_ now: TimeInterval) {
         sleepStarted = now
@@ -318,14 +368,25 @@ final class Animation {
             if let lastActivity, now - lastActivity >= Self.idleDuration {
                 // A cat a guest has put to sleep is already napping; real idle time mustn't restart its nap.
                 if !guestDoze { beginSleep(lastActivity + Self.idleDuration) }
+                beginSleepCycle(lastActivity + Self.idleDuration)
                 self.lastActivity = nil
+                roused = false
             }
+            if huntStage != .ordinary { roused = true }
+            if lastActivity == nil { advanceSleepCycle(now) }
             let mouseBurst = distance > 0 && mouseTravel >= Self.mouseWakeDistance
-            if petting || mouseBurst || inputBurst || (lastActivity != nil && (newInput || distance > 0)) {
+            let stirs = petting || mouseBurst || inputBurst
+            let wakes = deepAsleep ? huntStage != .ordinary : stirs
+            if wakes || (lastActivity != nil && (newInput || distance > 0)) {
                 lastActivity = now
+                deepAsleep = false
+            } else if deepAsleep && (mouseBurst || inputBurst) && now - lastStir >= Self.stirTwitchSpacing {
+                lastStir = now
+                stirTwitch = true
             }
         } else {
             beginSleep(now)
+            beginSleepCycle(now)
         }
         previousCursor = cursor
         if let inputTime { previousInputTime = max(previousInputTime ?? inputTime, inputTime) }
@@ -449,13 +510,38 @@ final class Animation {
         var tuckPaws = false
         if awake {
             tailMotion = approach(tailMotion, 1, dt / 0.35)
+            stirTwitch = false
         } else {
             // A peeking cat holds perfectly still: its nap, tail settling included, waits until the eyes shut.
             if peek > 0 { sleepStarted += TimeInterval(dt) }
             let sleepAge = CGFloat(now - sleepStarted)
+            // A guest's doze looks as it always has: a deep nap.
+            let deep = deepAsleep || dozing
             let settle = clamp01((sleepAge - Self.tailFadeStarts) / (Self.tailStops - Self.tailFadeStarts))
-            tailMotion = 1 - settle * settle * (3 - 2 * settle)
+            let rest = deep ? 0 : Self.lightSleepTail
+            let settled = 1 - (1 - rest) * settle * settle * (3 - 2 * settle)
+            // The tail settles slowly but picks up again within half a second as the cat surfaces.
+            tailMotion = approach(tailMotion, settled, dt / (settled > tailMotion ? 1 : 4))
             tuckPaws = sleepAge >= pawTuckAt
+            if !deep {
+                nextDream = max(nextDream, sleepAge + 4)
+                nextEarTwitch = max(nextEarTwitch, sleepAge + 8)
+            }
+            if stirTwitch {
+                stirTwitch = false
+                if deep { nextEarTwitch = sleepAge }
+            }
+            // Coming up from deep sleep, the cat stirs where it can be seen: a tail ripple and a double ear flick.
+            if surfacing {
+                surfacing = false
+                if !deep {
+                    earTwitchStarted = sleepAge
+                    earTwitchCount = 2
+                    earTwitchSide = chance(0.5) ? 1 : -1
+                    waveCycles = 1
+                    tailPoseStarted = animationTime
+                }
+            }
             if sleepAge >= nextDream {
                 dreamStarted = nextDream
                 dreamCount = integer(1...3)
@@ -545,6 +631,11 @@ final class Animation {
         pose.tailWave = poseAmount
         pose.tailWavePhase = 2 * .pi * CGFloat(waveCycles) * clamp01(posePhase)
         pose.petIsNote = petIsNote
+        let free = !playerHasCat && guest == nil && !dozing && peek == 0
+        grooveWeight = approach(grooveWeight, free ? 1 : 0, dt / 0.25)
+        let yielding = grooveWeight * (1 - smoothHunt) * (1 - smoothBrace) * (1 - smoothSquint)
+        pose.grooveNod = groove.nod * yielding
+        pose.grooveTilt = groove.tilt * yielding
         return pose
     }
 }

@@ -71,4 +71,30 @@ func renderCacheTests() {
     still.brace = 0.5
     _ = frame { CatRenderer.draw(in: $0, pose: still, spec: spec, headroom: headroom, layers: cache) }
     check(cache.renders.body == renders.body + 1, "cache: bracing redraws the body")
+
+    // Nodding to music moves and turns the head as a whole, so the cached head is moved, not redrawn.
+    var awake = Driver(seed: 61)
+    var grooving = awake.still(2).last!
+    let groovy = CatRenderer.Layers(pixelScale: pixelScale, offset: catOrigin)
+    _ = frame { CatRenderer.draw(in: $0, pose: grooving, spec: spec, headroom: headroom, layers: groovy) }
+    let before = groovy.renders
+    var worst = 0, over = 0, channels = 0
+    for step in 0..<12 {
+        grooving.grooveNod = sin(CGFloat(step) * 0.7)
+        grooving.grooveTilt = cos(CGFloat(step) * 0.5)
+        let direct = frame { CatRenderer.draw(in: $0, pose: grooving, spec: spec, headroom: headroom) }
+        let cached = frame { CatRenderer.draw(in: $0, pose: grooving, spec: spec, headroom: headroom, layers: groovy) }
+        for i in direct.indices {
+            let diff = abs(Int(direct[i]) - Int(cached[i]))
+            worst = max(worst, diff)
+            if diff > 32 { over += 1 }
+        }
+        channels += direct.count
+    }
+    check(groovy.renders == before, "cache: nodding and swaying to music redraw neither body nor head")
+    check(groovy.movedArea > 0 && groovy.movedArea * 3 < groovy.layerArea,
+          "cache: a moving head turns only the head's own pixels (\(groovy.movedArea) of \(groovy.layerArea))")
+    print("cache: grooving head moved vs drawn directly: worst \(worst), \(over) channels over 32")
+    check(over * 1000 < channels, "cache: a moved head looks as drawn directly (\(over) of \(channels) channels over 32)")
 }
+

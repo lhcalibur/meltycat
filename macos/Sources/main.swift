@@ -52,6 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     var skinRevision = 0
+    // Music prototype: Spotify only, off by default.
+    let music = MusicListener()
+    var musicOn = Settings.musicTest
+    var mood = MusicMood()
+    var musicPresence = MusicPresence()
+    var groove = Groove()
     lazy var encountersWindow: EncountersWindowController = {
         let controller = EncountersWindowController()
         controller.onToggle = { [weak self] in self?.toggleEncounters() }
@@ -90,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         autoCheckForUpdates()
         // The app runs for days, so the daily check needs a clock of its own.
         Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { [weak self] _ in self?.autoCheckForUpdates() }
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.pollMusic() }
 
         let workspace = NSWorkspace.shared.notificationCenter
         // Switching apps changes the perch, so look right away instead of at the next slow poll.
@@ -107,6 +114,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         distributed.addObserver(self, selector: #selector(unlocked), name: .init("com.apple.screenIsUnlocked"),
                                 object: nil)
         schedule(1.0 / 60)
+    }
+
+    func pollMusic() {
+        let was = music.notHearing
+        music.poll(enabled: musicOn && !sessionLocked && !screensAsleep, now: CACurrentMediaTime())
+        if music.notHearing != was { rebuildMenu() }
+    }
+
+    // Screen & System Audio Recording, where macOS lists the apps allowed to hear other apps.
+    @objc func openAudioPrivacy() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+    }
+
+    @objc func toggleMusic() {
+        musicOn.toggle()
+        Settings.musicTest = musicOn
+        pollMusic()
+        rebuildMenu()
     }
 
     @objc func locked() {
@@ -245,6 +270,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: language.encountersText.menuTitle, action: #selector(openEncountersWindow),
                      keyEquivalent: "").target = self
+        // Hearing is the cat's own sense, not an Encounter, so it has a group of its own.
+        if MusicListener.available {
+            menu.addItem(.separator())
+            let item = menu.addItem(withTitle: language.musicText.nodAlong, action: #selector(toggleMusic), keyEquivalent: "")
+            item.target = self
+            item.state = musicOn ? .on : .off
+            if music.notHearing {
+                menu.addItem(withTitle: language.musicText.cantHear, action: #selector(openAudioPrivacy),
+                             keyEquivalent: "").target = self
+            } else if musicOn {
+                menu.addItem(withTitle: language.musicText.spotifyOnly, action: nil, keyEquivalent: "").isEnabled = false
+            }
+        }
         menu.addItem(.separator())
         let languages = NSMenu()
         for choice in Language.all {
@@ -548,11 +586,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         animation.observe(now: now, cursor: cursor, inputTime: now - idle, scale: perch?.placement.scale ?? 1,
                           overCat: overCat)
+        let heard = music.take()
+        groove.add(beats: heard.beats)
+        let heardMode = !musicOn || sessionLocked ? GrooveMode.off
+            : mood.mode(now: now, lastSound: heard.lastSound, certainty: heard.certainty,
+                        tempo: heard.tempo, lastBeat: heard.lastBeat)
+        let playing = musicPresence.update(now: now, audible: heardMode != .off)
+        animation.hearMusic(playing, now: now)
+        animation.groove = groove.update(now: now, mode: reduceMotion ? .off : heardMode)
         var guest: EncounterRuntime.Guest?
         let show = advanceScripted(now: now, perched: perch != nil)
         if scripted == nil && encounters != nil {
             let step = encounters!.advance(now: now, wallClock: Date().timeIntervalSince1970,
-                                           asleep: animation.asleep, locked: sessionLocked,
+                                           asleep: animation.asleep, deepAsleep: animation.deepAsleep,
+                                           playerHunting: animation.playerHunting, roused: animation.roused,
+                                           locked: sessionLocked,
                                            catLooking: animation.catLooking,
                                            attentionOnGuest: animation.attentionOnGuest,
                                            bracedAtGuest: animation.bracedAtGuest,
@@ -577,7 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pose = animation.sample(now: now, cursor: placement.localCursor(cursor),
                                     tailDirection: placement.tailDirection, newPerch: newPerch)
         let resting = pose.alert == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 && pose.earTwitch == 0
-            && pose.squint == 0 && pose.petSymbolCount == 0
+            && pose.squint == 0 && pose.petSymbolCount == 0 && pose.grooveNod == 0 && pose.grooveTilt == 0
         // True through the frame that lands the cat in its exact pose, which must be drawn.
         let arriving = appearStart != nil
         if let start = appearStart {

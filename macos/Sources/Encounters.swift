@@ -339,9 +339,12 @@ struct IdleTrigger {
 
     // `signal` is the signal trigger's presence; `guestOut` is true once the guest is fully gone. A pause (screen
     // sleep, session lock) holds everything.
-    mutating func update(dt: Double, asleep: Bool, signal: EncounterTrigger.Presence, guestOut: Bool, fits: Bool,
-                         reduceMotion: Bool, paused: Bool) -> EncounterTrigger.Presence {
+    // `deep` is whether a guest may come now: only to a deeply sleeping cat. It defaults to `asleep`, as the shared
+    // replays have it.
+    mutating func update(dt: Double, asleep: Bool, deep: Bool? = nil, signal: EncounterTrigger.Presence, guestOut: Bool,
+                         fits: Bool, reduceMotion: Bool, paused: Bool) -> EncounterTrigger.Presence {
         guard !paused else { return roundsLeft > 0 ? .present : signal }
+        let deep = deep ?? asleep
         if asleep {
             asleepFor += dt
         } else {
@@ -354,7 +357,7 @@ struct IdleTrigger {
         if reduceMotion { roundsLeft = 0 }
         if guestOut { cooldownLeft = max(0, cooldownLeft - dt) }
         if roundsLeft == 0 && signal == .absent && guestOut && fits && !reduceMotion && cooldownLeft == 0
-            && asleepFor >= rule.asleepSeconds && !rolled {
+            && asleepFor >= rule.asleepSeconds && deep && !rolled {
             rolled = true
             if dice.hit(rule.chance) || certain { roundsLeft = dice.rounds(rule.rounds) }
             certain = false
@@ -363,6 +366,9 @@ struct IdleTrigger {
     }
 
     mutating func roundEnded() { roundsLeft = max(0, roundsLeft - 1) }
+
+    // The player sent the guest home: the visit is over, whatever rounds were left.
+    mutating func shooed() { roundsLeft = 0 }
 
     // The guest has gone, whatever brought it.
     mutating func left() {
@@ -375,7 +381,7 @@ struct IdleTrigger {
 // eyes are shut, the cat peeks now and then, and once the guest is right beside it the cat springs up and the guest
 // bolts home. Distances are cat units left of the cat's box.
 struct GuestChoreography {
-    enum Phase { case hidden, entering, waiting, sneaking, near, retreating, settling, leaving }
+    enum Phase { case hidden, entering, waiting, sneaking, near, retreating, settling, frozen, leaving }
 
     // What the guest asks of the cat.
     enum Ask: Equatable {
@@ -404,6 +410,8 @@ struct GuestChoreography {
     // A peek the cat holds open longer than this makes the guest hold its breath; the bubble pops this fast.
     static let breathHold = 4.0
     static let popSeconds = 0.16
+    // Shooed by the player's shake, the guest stands stock-still this long before it walks home.
+    static let freezeSeconds = 0.8
 
     let choreography: SneakSpec.Choreography
     private var random: AnyGenerator
@@ -444,6 +452,12 @@ struct GuestChoreography {
         stepLeft = draw(dashing ? choreography.dashSeconds : choreography.stepSeconds)
     }
 
+    mutating func shoo() {
+        guard phase != .hidden && phase != .leaving && phase != .frozen else { return }
+        phase = .frozen
+        timer = Self.freezeSeconds
+    }
+
     mutating func advance(dt: Double, presence: EncounterTrigger.Presence, catLooking: Bool, attentionOnGuest: Bool,
                           bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool) -> Frame {
         let c = choreography
@@ -453,7 +467,7 @@ struct GuestChoreography {
         let outside = min(far + Self.offstage, room ?? 0)
 
         if !wanted {
-            if phase != .hidden && phase != .leaving { phase = reduceMotion ? .hidden : .leaving }
+            if phase != .hidden && phase != .leaving && phase != .frozen { phase = reduceMotion ? .hidden : .leaving }
         } else if phase == .hidden || phase == .leaving {
             // A new guest appears at the far point once the perch is known; one called back while leaving walks there.
             if phase == .hidden { placed = false }
@@ -567,6 +581,9 @@ struct GuestChoreography {
                 timer = draw(c.waitSeconds)
                 rounds += 1
             }
+        case .frozen:
+            timer -= dt
+            if timer <= 0 { phase = .leaving }
         case .leaving:
             distance = min(outside, distance + c.approachSpeed * Self.strollFactor * step)
             if distance >= outside { phase = .hidden }
@@ -576,7 +593,7 @@ struct GuestChoreography {
 
         let ask: Ask?
         switch phase {
-        case .hidden, .leaving: ask = nil
+        case .hidden, .leaving, .frozen: ask = nil
         case .entering, .waiting: ask = .doze
         case .sneaking: ask = peekLeft > 0 ? .peek : .doze
         // Springing up from a doze: level 2 straight away, unless the player has just taken the cat.
@@ -610,6 +627,34 @@ struct GuestChoreography {
         } else if peekLeft > 0 {
             breathWatch = 0
         }
+    }
+}
+
+// What lets the crab on stage: it comes only to a deeply sleeping cat, stays while it is wanted, and goes home once
+// the cat is roused, until the cat next sleeps deeply. Whatever roused the cat is the cat's business; only a cat
+// hunting the pointer makes the crab freeze first. It reads the cat's sleep and never moves it.
+struct VisitGate {
+    private var admitted = false
+    // The cat was roused and the guest sent home on this update.
+    private(set) var woken = false
+    // And the player's hunt did it, so the guest freezes before it goes.
+    private(set) var shooed = false
+
+    // `home`: the guest is hidden or walking home. `onStage`: it is out and playing.
+    mutating func update(_ presence: EncounterTrigger.Presence, deepAsleep: Bool, home: Bool, onStage: Bool,
+                         playerHunting: Bool, roused: Bool = false) -> EncounterTrigger.Presence {
+        woken = false
+        shooed = false
+        if presence == .absent {
+            admitted = false
+        } else if admitted && onStage && (roused || playerHunting) {
+            admitted = false
+            woken = true
+            shooed = playerHunting
+        } else if !admitted && deepAsleep && home {
+            admitted = true
+        }
+        return admitted ? presence : .absent
     }
 }
 
@@ -669,6 +714,7 @@ struct EncounterRuntime {
     var lastHeard: HeardSignals.Last? { heard.last }
     private var trigger: EncounterTrigger
     private var idle: IdleTrigger?
+    private var gate = VisitGate()
     private var loop: GuestChoreography
     private var signals: [Signal] = []
     private var log = SignalLog()
@@ -700,8 +746,10 @@ struct EncounterRuntime {
 
     // `now` is the frame clock; signal times are wall-clock seconds since 1970.
     // While the session is locked everything holds where it is.
-    mutating func advance(now: TimeInterval, wallClock: TimeInterval, asleep: Bool, locked: Bool, catLooking: Bool,
-                          attentionOnGuest: Bool, bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool)
+    mutating func advance(now: TimeInterval, wallClock: TimeInterval, asleep: Bool, deepAsleep: Bool,
+                          playerHunting: Bool, roused: Bool = false, locked: Bool, catLooking: Bool,
+                          attentionOnGuest: Bool,
+                          bracedAtGuest: Bool, room: CGFloat?, reduceMotion: Bool)
         -> (guest: Guest?, ask: GuestChoreography.Ask?) {
         if now >= nextPoll && !locked {
             signals = SignalReader.directory.map { SignalReader.pass(directory: $0, now: wallClock, log: &log) } ?? []
@@ -715,9 +763,15 @@ struct EncounterRuntime {
         let wasOut = loop.phase == .hidden
         if idle != nil {
             let fits = room.map { $0 >= scene.choreography.nearDistance } ?? false
-            presence = idle!.update(dt: dt, asleep: asleep, signal: presence, guestOut: wasOut, fits: fits,
-                                    reduceMotion: reduceMotion, paused: locked)
+            presence = idle!.update(dt: dt, asleep: asleep, deep: deepAsleep, signal: presence, guestOut: wasOut,
+                                    fits: fits, reduceMotion: reduceMotion, paused: locked)
         }
+        let home = loop.phase == .hidden || loop.phase == .leaving
+        let onStage = !home && loop.phase != .frozen
+        presence = gate.update(presence, deepAsleep: deepAsleep, home: home, onStage: onStage,
+                               playerHunting: playerHunting, roused: roused)
+        if gate.shooed { loop.shoo() }
+        if gate.woken { idle?.shooed() }
         let rounds = loop.rounds
         let frame = loop.advance(dt: dt, presence: presence, catLooking: catLooking, attentionOnGuest: attentionOnGuest,
                                  bracedAtGuest: bracedAtGuest, room: room, reduceMotion: reduceMotion)

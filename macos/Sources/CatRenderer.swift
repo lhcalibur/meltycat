@@ -42,6 +42,9 @@ struct Pose {
     var tailWave: CGFloat = 0
     var tailWavePhase: CGFloat = 0
     var petIsNote = false
+    // Music: the head dips on a beat and tilts side to side, each from -1 to 1.
+    var grooveNod: CGFloat = 0
+    var grooveTilt: CGFloat = 0
 
     static let awake = Pose(cursor: CatRenderer.faceCenter)
 }
@@ -235,18 +238,30 @@ enum CatRenderer {
             if spec.isLonghair { drawLonghairRuff(g, brace, spec) }
         }
         let lift = brace * fullHeadLift
-        let paintHead = { (g: CGContext) in drawHead(g, pose, spec, lift: lift) }
         if let layers {
             layers.draw(.body, in: g, key: Layers.Key(pose: nil, values: [brace, pose.brace, tucks.far, tucks.near]),
                         headroom: headroom, paintBody)
-            layers.draw(.head, in: g, key: Layers.Key(pose: Layers.headPose(pose), values: [lift]), headroom: headroom,
-                        paintHead)
+            // Music only moves and turns the head as a whole: keep one image of it and move that.
+            var still = pose
+            still.grooveNod = 0
+            still.grooveTilt = 0
+            layers.draw(.head, in: g, key: Layers.Key(pose: Layers.headPose(still), values: [lift]), headroom: headroom,
+                        moved: grooveMove(pose, still: still, spec: spec, lift: lift)) { drawHead($0, still, spec, lift: lift) }
         } else {
             paintBody(g)
-            paintHead(g)
+            drawHead(g, pose, spec, lift: lift)
         }
         drawDreams(g, pose)
         drawPetSymbols(g, pose)
+    }
+
+    private static func grooveMove(_ pose: Pose, still: Pose, spec: SkinSpec, lift: CGFloat) -> CGAffineTransform {
+        if pose.grooveNod == 0 && pose.grooveTilt == 0 { return .identity }
+        let from = positionHead(still, lift: lift, longhair: spec.isLonghair)
+        let to = positionHead(pose, lift: lift, longhair: spec.isLonghair)
+        return CGAffineTransform(translationX: -from.center.x, y: -from.center.y)
+            .concatenating(CGAffineTransform(rotationAngle: degrees(to.angle - from.angle)))
+            .concatenating(CGAffineTransform(translationX: to.center.x, y: to.center.y))
     }
 
     // Rasterising the whole cat every frame was most of the app's CPU while the tail swung. The body and head change
@@ -265,7 +280,12 @@ enum CatRenderer {
         let offset: CGPoint
         let colorSpace: CGColorSpace
         private(set) var renders = (body: 0, head: 0)
+        // Pixels resampled for the last moved part, and the size of a whole part image.
+        private(set) var movedArea = 0
+        private(set) var layerArea = 0
         private var kept: [Part: (key: Key, headroom: CGFloat, image: CGImage)] = [:]
+        // A part's painted pixels, cut out once, so moving it resamples no empty margin.
+        private var trimmed: [Part: (image: CGImage, rect: CGRect)] = [:]
 
         init(pixelScale: CGFloat, offset: CGPoint, colorSpace: CGColorSpace = CGColorSpace(name: CGColorSpace.sRGB)!) {
             self.pixelScale = pixelScale
@@ -297,7 +317,8 @@ enum CatRenderer {
                    height: CGFloat(CatGeometry.height) + headroom + 60)
         }
 
-        fileprivate func draw(_ part: Part, in g: CGContext, key: Key, headroom: CGFloat, _ paint: (CGContext) -> Void) {
+        fileprivate func draw(_ part: Part, in g: CGContext, key: Key, headroom: CGFloat,
+                              moved: CGAffineTransform = .identity, _ paint: (CGContext) -> Void) {
             let rect = bounds(headroom)
             let corner = CGPoint(x: offset.x + rect.minX * pixelScale, y: offset.y + rect.minY * pixelScale)
             let base = CGPoint(x: corner.x.rounded(.down), y: corner.y.rounded(.down))
@@ -326,16 +347,58 @@ enum CatRenderer {
                 }
                 image = made
                 kept[part] = (key, headroom, made)
+                trimmed[part] = nil
                 if part == .body { renders.body += 1 } else { renders.head += 1 }
             }
             let origin = CGPoint(x: (base.x - offset.x) / pixelScale, y: (base.y - offset.y) / pixelScale)
             let size = CGSize(width: CGFloat(width) / pixelScale, height: CGFloat(height) / pixelScale)
+            layerArea = width * height
             g.saveGState()
-            g.interpolationQuality = .none
             g.translateBy(x: origin.x, y: origin.y + size.height)
             g.scaleBy(x: 1, y: -1)
-            g.draw(image, in: CGRect(origin: .zero, size: size))
+            if moved.isIdentity {
+                g.interpolationQuality = .none
+                g.draw(image, in: CGRect(origin: .zero, size: size))
+            } else {
+                let cut = trimmed[part] ?? Self.trim(image)
+                trimmed[part] = cut
+                movedArea = Int(cut.rect.width * cut.rect.height)
+                // `moved` is in cat units, y down; undo the flip to apply it, then flip back.
+                g.scaleBy(x: 1, y: -1)
+                g.translateBy(x: -origin.x, y: -origin.y - size.height)
+                g.concatenate(moved)
+                g.translateBy(x: origin.x, y: origin.y + size.height)
+                g.scaleBy(x: 1, y: -1)
+                g.interpolationQuality = .high
+                g.draw(cut.image, in: CGRect(x: cut.rect.minX / pixelScale,
+                                             y: size.height - cut.rect.maxY / pixelScale,
+                                             width: cut.rect.width / pixelScale, height: cut.rect.height / pixelScale))
+            }
             g.restoreGState()
+        }
+
+        // The smallest pixel rectangle (rows from the top) holding every painted pixel, with a pixel of margin.
+        private static func trim(_ image: CGImage) -> (image: CGImage, rect: CGRect) {
+            let width = image.width, height = image.height
+            guard let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                  let data = c.data else { return (image, CGRect(x: 0, y: 0, width: width, height: height)) }
+            c.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let pixels = data.assumingMemoryBound(to: UInt8.self)
+            var minX = width, minY = height, maxX = -1, maxY = -1
+            for y in 0..<height {
+                for x in 0..<width where pixels[(y * width + x) * 4 + 3] != 0 {
+                    minX = min(minX, x)
+                    maxX = max(maxX, x)
+                    minY = min(minY, y)
+                    maxY = max(maxY, y)
+                }
+            }
+            guard maxX >= 0 else { return (image, CGRect(x: 0, y: 0, width: width, height: height)) }
+            let rect = CGRect(x: max(minX - 1, 0), y: max(minY - 1, 0), width: min(maxX + 2, width) - max(minX - 1, 0),
+                              height: min(maxY + 2, height) - max(minY - 1, 0))
+            return (image.cropping(to: rect) ?? image, rect)
         }
     }
 
@@ -566,9 +629,10 @@ enum CatRenderer {
         let droop = 1 - pose.alert
         let settle = droop * droop
         return HeadPosition(gaze: gaze,
-                            center: pt(center.x + gaze.x * 1.6 + settle * 5.5,
-                                       center.y + gaze.y * 1.25 + droop * (5.8 + (longhair ? longhairSleepDrop : 0))),
-                            angle: -4 * gaze.x - 17 * droop, settle: settle)
+                            center: pt(center.x + gaze.x * 1.6 + settle * 5.5 + pose.grooveTilt * 1.2,
+                                       center.y + gaze.y * 1.25 + droop * (5.8 + (longhair ? longhairSleepDrop : 0))
+                                           + pose.grooveNod * 2.4),
+                            angle: -4 * gaze.x - 17 * droop + 5 * pose.grooveTilt, settle: settle)
     }
 
     private static func earPoint(_ side: CGFloat, _ x: CGFloat, _ y: CGFloat, _ twitch: CGFloat) -> CGPoint {

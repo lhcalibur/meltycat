@@ -110,3 +110,33 @@ Desktop scenarios that need a guest use the [Crab](crab/crab.meltyencounter). "S
 37. **Release.** v0.4 ships when both platforms pass Gate 5, here and in `paper-ball/ACCEPTANCE.md`, and the crab
     regression of scenario 27, with the Trash and Recycle Bin results written into CONTRACT.md section 8. The last
     platform PR deletes `crab/crab.scene.json`.
+
+## Gate 6: Cat Life
+
+Evidence says, for each scenario, whether the AI signal and the music were real or simulated. No exhaustive manual
+testing beyond these.
+
+38. **Light sleep** (4.5). Idle 6 s: the cat sleeps lightly, the tail swinging lazily, no Zs. A mouse burst, a key
+    pair or petting wakes it.
+39. **Deep sleep** (4.5). Idle about 36 s: Zs, the tail at rest, an ear twitch now and then. Mouse travel, a key pair
+    and switching apps only twitch an ear; petting shows hearts and doesn't wake it; shaking to hunt level 1 starts
+    the hunt.
+40. **The cycle** (4.5). Deep to light shows the stir; the cycle carries on.
+41. **A signal visit** (3.2.2). AI working: no crab while the cat is awake or in light sleep; the crab comes once it
+    sleeps deeply. Through a visit of several minutes it stays and ordinary mouse and key input never takes over.
+    After the signal ends the cat shows its real state.
+42. **Shake** (3.2.2). Shake while the crab plays: it freezes, then walks home; the cat hunts; the crab comes back only
+    after a new deep sleep.
+43. **Idle** (3.3). With no signal: a roll only in deep sleep; an interruption ends the visit and its rounds; the
+    cooldown follows normally.
+44. **One long visit** (3.2.2). AI working throughout: shake, the crab freezes and leaves, the cat hunts, idles, sleeps
+    deeply, the crab returns, then the signal ends and it leaves normally. No stale interruption and no replayed
+    event.
+45. **Music** (4.5), where the build has music. A song starting wakes a sleeping cat, not into the hunt; a crab on stage
+    walks home without freezing; no deep sleep and no crab while it plays; about 35 s after it stops the crab may
+    come again.
+46. **Paper Ball and music.** The Paper Ball plays while music is audible.
+47. **Music unavailable** (4.5). Permission refused or revoked on the current build, or an unsupported OS: no music
+    behaviour, the menu says why; with music off, the cat lives exactly as in scenarios 38–44.
+48. **Release.** Cat Life ships when both platforms pass Gate 6, and Gates 2, 3 and 5 still pass for the crab and the
+    Paper Ball.

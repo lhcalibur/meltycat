@@ -39,6 +39,8 @@ cp "$ROOT/../encounters/crab/crab.meltyencounter" "$RES_DIR/encounters/"
 cp "$ROOT/../encounters/paper-ball/paper-ball.meltyencounter" "$RES_DIR/encounters/"
 cp "$ROOT/../encounters/GUIDE.md" "$RES_DIR/encounters/"
 
+# The permission prompt's text, in the Mac's language.
+cp -R "$ROOT/Resources/"*.lproj "$RES_DIR/"
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
     cp "$ROOT/Resources/AppIcon.icns" "$RES_DIR/AppIcon.icns"
 fi
@@ -49,19 +51,36 @@ FLAGS=(
     -framework AppKit
     -framework CoreGraphics
     -framework QuartzCore
+    -framework CoreAudio
+    -import-objc-header "$ROOT/BTTBridge.h"
+    -Xlinker -weak-lswiftCoreAudio
 )
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+# The vendored beat tracker (third_party/btt, MIT) is compiled in; its notice ships beside the app's resources.
+source "$ROOT/btt.sh"
+cp "$BTT_DIR/LICENSE" "$RES_DIR/BTT-LICENSE.txt"
+BTT_ARM64=()
+while IFS= read -r o; do BTT_ARM64+=("$o"); done < <(compile_btt arm64 "$TMP")
+BTT_X86_64=()
+while IFS= read -r o; do BTT_X86_64+=("$o"); done < <(compile_btt x86_64 "$TMP")
 
 echo "==> Compiling arm64"
-swiftc "${FLAGS[@]}" -target "arm64-apple-macos$MIN_MACOS" "${SOURCES[@]}" -o "$TMP/${APP_NAME}_arm64"
+swiftc "${FLAGS[@]}" -target "arm64-apple-macos$MIN_MACOS" "${SOURCES[@]}" "${BTT_ARM64[@]}" -o "$TMP/${APP_NAME}_arm64"
 
 echo "==> Compiling x86_64"
-swiftc "${FLAGS[@]}" -target "x86_64-apple-macos$MIN_MACOS" "${SOURCES[@]}" -o "$TMP/${APP_NAME}_x86_64"
+swiftc "${FLAGS[@]}" -target "x86_64-apple-macos$MIN_MACOS" "${SOURCES[@]}" "${BTT_X86_64[@]}" -o "$TMP/${APP_NAME}_x86_64"
 
 echo "==> Creating universal binary"
 lipo -create "$TMP/${APP_NAME}_arm64" "$TMP/${APP_NAME}_x86_64" -output "$MACOS_DIR/$APP_NAME"
+# Music needs macOS 14.2; below it libswiftCoreAudio may be missing, and a strong link would stop the app launching.
+for arch in arm64 x86_64; do
+    if ! otool -arch "$arch" -l "$MACOS_DIR/$APP_NAME" | grep -A2 LC_LOAD_WEAK_DYLIB | grep -q libswiftCoreAudio; then
+        echo "libswiftCoreAudio is not weakly linked ($arch)" >&2
+        exit 1
+    fi
+done
 lipo -info "$MACOS_DIR/$APP_NAME"
 
 # Apple Silicon refuses to run unsigned binaries. Releases are signed with the MeltyCat certificate, so macOS keeps a

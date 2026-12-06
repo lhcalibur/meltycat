@@ -27,7 +27,9 @@ play-testing on macOS on 2026-11-29. The idle trigger (3.3) and the window (sect
 on macOS on 2026-12-01, and the crab moved into `crab/`. v0.4 replaces the Scene with the Encounter file (section 3),
 adds the `trash` event, Scripted choreography and the Paper Ball, and turns the window into a list of Encounters,
 after a macOS prototype was play-tested on 2026-12-03. Values marked *provisional* may still change with
-measurements; they are listed again under [Open items](#8-open-items).
+measurements; they are listed again under [Open items](#8-open-items). Cat Life (4.5: light and deep sleep, sleep
+interruption, music as the cat's own activity) and the sleep-dependent visit rules (3.2.2) were added after
+play-testing on macOS on 2026-12-04 and a review on 2026-12-05; the file format stays v1.
 
 ## 1. Terms
 
@@ -295,6 +297,8 @@ follows the signal presence. Going from `absent` to `present` starts the choreog
 (5.4). A signal arriving during an idle visit, or an idle visit running out while a signal or its linger holds,
 carries on the same visit.
 
+A guest whose game needs a sleeping cat follows 3.2.2 on top of this.
+
 #### 3.2.1 Event `trash`
 
 Fires when the person moves something into this computer's own Trash (macOS) or Recycle Bin (Windows). MeltyCat
@@ -315,17 +319,42 @@ produces it itself; no adapter is involved and the signal protocol is unchanged.
 - **Windows.** The current user's Recycle Bin on local drives, read as an item count with no listing. Which API
   gives that without extra permission, and how promptly, is to be measured (section 8).
 
+#### 3.2.2 Sleep-dependent visits
+
+This applies to the built-in Back & Forth guest (the crab, pattern `sneak`), whose game needs a sleeping cat. It does
+not apply to Scripted files, which in v1 accept only event triggers. Event and state rules, busy and drop, security
+and cancellation are unchanged.
+
+- **Start.** The guest is admitted only while the cat is in deep sleep (`deepAsleep`, 4.4) and the guest is home.
+  Until then the presence above holds it back.
+- **Continuation.** Once admitted, the sleep game has its own rhythm. It stays while its trigger holds (a signal: the
+  whole session; idle: its rounds), and the cat shows the guest's `doze` throughout. Ordinary mouse and key input
+  never takes over and never ends it; only an interruption (4.5) or the trigger ending does. A build may keep the
+  cat's sleep cycle running underneath, but that is not an observable sleep or wake window while the guest plays: no
+  surfacing, no light-sleep wake.
+- **Interruption.** When the cat's sleep is interrupted (4.5) while the guest is on stage, it leaves. The guest reacts
+  to what the cat does, not to what woke it: if the cat wakes into the hunt, the guest first freezes 0.8 s
+  *(provisional)* and asks nothing of the cat; otherwise it walks home normally. No forced doze follows; the cat follows its own wake or hunt.
+- **Exit is final.** An interrupted guest finishes its normal exit even if its trigger is still true; the same
+  ongoing signal doesn't bring it back while it leaves.
+- **Re-entry.** Only at a new natural deep sleep. No stale interruption, cooldown or queued event brings it back
+  sooner.
+- **Signal end.** The guest leaves normally (5.4). The cat then shows its real state: awake if ordinary input landed
+  in a light phase of its own cycle during the visit, otherwise still asleep. It is never put back to sleep.
+
 ### 3.3 Idle visits
 
 A guest may also come, with no signal at all, while the cat sleeps by real idle (`asleep`, 4.4).
 
-- **Roll.** Once `asleep` has held for `asleepSeconds` in a row, roll once: a hit, with `chance`, starts a visit of
+- **Roll.** Once `asleep` has held for `asleepSeconds` in a row and the cat is in deep sleep (`deepAsleep`, 4.4),
+  roll once; light sleep waits: a hit, with `chance`, starts a visit of
   a drawn number of `rounds`. A miss uses up the opportunity for that sleep. A completed cooldown opens a new
   opportunity as described below.
 - **Only when free.** A roll happens only while the signal presence is `absent`, no guest is on stage or leaving, a
   perch fits (5.1), reduce motion is off, and no cooldown runs. Otherwise it waits.
 - **Rounds.** Each round the choreography finishes uses one up. When `asleep` turns false, the visit ends after the current
-  round; sleeping again doesn't bring rounds back.
+  round; sleeping again doesn't bring rounds back. An interruption (4.5) ends the visit at once (3.2.2) and drops the
+  rounds left; the cooldown follows as usual.
 - **Cooldown.** Every time a guest has fully left, whatever brought it, a cooldown of a drawn `cooldownSeconds`
   starts. It counts down only while no guest is on stage. If the cat has already slept `asleepSeconds` when it ends,
   roll at once.
@@ -486,7 +515,7 @@ shake gesture or petting does. When petting ends the request applies again at on
   tail settles from its full swing instead of stopping at once.
 - Petting hit-testing, skins and rendering stay as they are. `Pose` stays internal: it is not part of this
   contract.
-- With no Encounter enabled, or none on stage, the cat behaves exactly as in v0.2.1.
+- With no Encounter enabled, or none on stage, the cat lives its own life (4.5) and nothing else.
 
 ### 4.4 Observable results (cat → choreography)
 
@@ -499,8 +528,59 @@ Sampled every frame:
 - `asleep`: the cat sleeps by real idle: no real input for the idle time (6 s), and not woken since by petting, a
   mouse burst or an input burst. A `doze` doesn't make it true; ordinary input that doesn't wake a sleeping cat
   doesn't make it false. It reads the real idle history of 4.3 and never changes it.
+- `deepAsleep`: `asleep`, and the cat is in a deep phase of its cycle (4.5).
+- `sleepInterrupted`: the cat's sleep was interrupted (4.5) and it hasn't fallen asleep by real idle since.
 
 The choreography reacts to these, never to the global hunt level.
+
+### 4.5 The cat's life
+
+**Senses.** The cat notices the pointer, the keyboard, petting and the hunt gesture, and, when the person turns it on,
+music it hears (below). These are its real input. Encounters are not senses: they only ask (4.1).
+
+**States.** The cat's own states. Real input, idle time and the natural cycle move them. A guest's requests (4.1)
+never assign them; they only change what the cat shows. What the cat does in a state (hunting, bracing, chatter,
+hearts, ear twitches, the stir, nodding to music) is its own vocabulary; an Encounter can't ask for it.
+
+| State | Enters | Looks | Woken by |
+| --- | --- | --- | --- |
+| Awake | waking input (below) | unchanged | — |
+| Light sleep | 6 s without waking input (the idle time of 4.4) | eyes shut; the tail keeps a lazy swing at half amplitude; no Zs; ears still | the existing thresholds: a mouse burst, two key presses within 0.7 s, petting. Never a single keystroke; key contents are never read |
+| Deep sleep | the end of a light phase | the tail rests; Zs; an ear twitch every 10–15 s | only the hunt gesture reaching level 1, which starts the normal hunt |
+
+- **Cycle.** The first light phase lasts 30 s *(provisional)*; then deep 120–180 s and light 25–40 s alternate, each
+  drawn uniformly *(provisional)*.
+- **Ordinary input during deep sleep** (mouse travel, key pairs, switching windows): an ear twitch, at most one every
+  3 s; no wake. **Petting** a deep sleeper: hearts, no wake.
+- **Surfacing** from deep to light: a stir (a ripple along the tail and a double ear flick), the tail back up within
+  0.5 s.
+- A guest's `doze` keeps its v0.4 look whatever the state.
+
+**Interruption.** Not a fourth state: the cat's sleep was interrupted by something a guest's `doze` can't hold. That
+is the player's hunt reaching level 1, or music starting (below). Ordinary input is not an interruption. A cat kept
+visibly awake by a guest's `attend` is not interrupted. Whatever the build's latches and clocks, these must hold:
+
+- after an interruption there is no forced doze; the cat follows its own wake or hunt;
+- the next sleep-dependent visit (3.2.2) needs a fresh natural deep sleep: idle, a first light phase, then deep;
+- hunt and music differ only in how the guest leaves (3.2.2); a file has no field for either.
+
+**Music.** What the cat hears: a sense, not a guest, an Encounter or a trigger. Like a shake, its start wakes the
+cat; unlike other input it doesn't reset the idle time, so the cat may doze lightly to it but not sleep deeply.
+
+- **Presence.** Only sound confirmed audible counts: the build's own nod or sway decision is on. Output that is
+  merely active, or a stream of exact zeros (as with a refused permission), never does. Presence holds through gaps
+  of up to 5 s *(provisional)*: a track change, a seek, a short pause. Not every song makes the cat nod, and nodding
+  needn't match between builds sample for sample.
+- **Start** interrupts sleep: the cat wakes, not into the hunt.
+- **While it plays** the cat is awake or in light sleep, never deep.
+- **After.** A full first light phase (30 s) before deep sleep, counted from music's end (the last audible sound plus
+  the 5 s hold) or from the cat falling asleep by idle, whichever is later: no sooner than about 35 s after a pause
+  and 36 s after the last input. Nothing an Encounter did before resumes.
+- **Off by default and capability-gated.** Where the platform can't capture (macOS before 14.2, Windows before build
+  20348, a refused permission), the option is unavailable or hears nothing; activation failure fails closed, with no
+  fallback to capturing the whole system's sound. With it off, everything behaves exactly as without music. The app's
+  minimum OS doesn't change.
+- **Reduce motion**: no nodding; music still keeps the cat out of deep sleep.
 
 ## 5. The stage
 
@@ -669,7 +749,8 @@ at once.
 ## 7. Out of scope for v0.4
 
 Wait & Go; Back & Forth or native looks in imported files; more than one Asset, several tracks, scale;
-triggers other than `trash`, a signal or idle for anything but the crab (the foreground app, music); Accessories;
+triggers other than `trash`, a signal or idle for anything but the crab (the foreground app; music as a trigger,
+4.5); Accessories;
 an Encounter directory (Alley) or export button; paw reach; scripts, expressions or third-party code in MeltyCat;
 network access, arbitrary file paths or new permissions for an Encounter; automatic adapter installers; skeletal
 animation; extra resident services or listening ports. An Encounter never changes real-input state.

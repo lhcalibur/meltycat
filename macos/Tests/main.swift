@@ -156,12 +156,66 @@ do {
     check(d.still(5.5).last!.alert == 1, "stays awake for 6 s after the last activity")
     check(d.still(1).last!.alert == 0, "falls asleep after 6 s idle")
 
-    let sleep = d.still(40)
-    check(abs(sleep[4 * 60].tailMotion - 1) < 1e-6, "tail keeps swinging for the first 5 s of sleep")
-    check(sleep.last!.tailMotion == 0, "tail settles by 12.5 s of sleep")
-    check(sleep.contains { $0.dreamCount > 0 }, "dreams float up once asleep")
-    check(sleep.contains { $0.earTwitch != 0 }, "ears twitch during sleep")
-    check(sleep.allSatisfy { $0.eyeOpen == 0 && $0.alert == 0 }, "eyes stay shut while asleep")
+    let light = d.still(25)
+    check(abs(light[4 * 60].tailMotion - 1) < 1e-6, "tail keeps swinging for the first 5 s of sleep")
+    check(abs(light.last!.tailMotion - 0.5) < 1e-6, "a light sleeper's tail slows to a lazy swing by 12.5 s")
+    check(!d.animation.deepAsleep && light.allSatisfy { $0.dreamCount == 0 && $0.earTwitch == 0 },
+          "light sleep: no Zs, ears still")
+    check(light.allSatisfy { $0.eyeOpen == 0 && $0.alert == 0 }, "eyes stay shut while asleep")
+
+    let deep = d.still(40)
+    check(d.animation.deepAsleep, "sleeps deeply after 30 s of light sleep")
+    check(deep.last!.tailMotion == 0, "a deep sleeper's tail rests")
+    check(deep.contains { $0.dreamCount > 0 }, "Zs float up in deep sleep")
+    check(deep.contains { $0.earTwitch != 0 }, "ears twitch now and then in deep sleep")
+}
+
+do {
+    var d = Driver(seed: 17)
+    _ = d.still(20)
+    check(!d.animation.deepAsleep && d.jiggle(0.5).last!.alert == 1, "ordinary input wakes a light sleeper")
+
+    _ = d.still(6.5 + 31)
+    check(d.animation.deepAsleep, "deep asleep again")
+    let stirred = d.jiggle(0.5) + d.still(0.6)
+    check(stirred.allSatisfy { $0.alert == 0 } && d.animation.deepAsleep, "ordinary mouse travel doesn't wake a deep sleeper")
+    check(stirred.contains { $0.earTwitch != 0 }, "but twitches an ear")
+    _ = d.still(3)
+    _ = d.step(to: d.cursor, input: true)
+    _ = d.still(0.3)
+    _ = d.step(to: d.cursor, input: true)
+    check(d.still(0.5).last!.alert == 0, "nor do two key presses, as when switching windows")
+
+    let petted = d.stroke(12)
+    check(petted.allSatisfy { $0.alert == 0 } && petted.contains { $0.petSymbolCount > 0 },
+          "petting a deep sleeper draws hearts without waking it")
+
+    _ = d.still(2)
+    let shaken = d.shake(0.5)
+    check(shaken.last!.alert > 0.5 && shaken.last!.hunt > 0.5 && !d.animation.deepAsleep,
+          "a shake wakes a deep sleeper straight into the hunt")
+}
+
+do {
+    var d = Driver(seed: 19)
+    var seconds = 0
+    while !d.animation.deepAsleep && seconds < 60 {
+        _ = d.still(1)
+        seconds += 1
+    }
+    let deepFrom = seconds
+    var lastSecond: [Pose] = []
+    while d.animation.deepAsleep && seconds < 300 {
+        lastSecond = d.still(1)
+        seconds += 1
+    }
+    check((30...31).contains(deepFrom), "the first light sleep lasts 30 s, got \(deepFrom) s")
+    check((120...181).contains(seconds - deepFrom), "deep sleep lasts 2 to 3 minutes, got \(seconds - deepFrom) s")
+    let stir = lastSecond + d.still(3)
+    check(stir.contains { $0.tailWave > 0.2 } && stir.filter { $0.earTwitch != 0 }.count > 10,
+          "coming up from deep sleep the cat stirs: a tail ripple and a double ear flick")
+    check(stir.suffix(30).allSatisfy { $0.dreamCount == 0 }, "back in light sleep the Zs stop")
+    check(d.jiggle(0.5).last!.alert == 1, "and ordinary input wakes it again")
 }
 
 do {
@@ -459,6 +513,9 @@ do {
     stillTail.tailMotion = 0
     check(frameInterval(perched: true, pose: stillTail, secondsSinceInput: 20) == 1.0 / 30, "half rate when awake and still")
     check(frameInterval(perched: true, pose: asleep, secondsSinceInput: 30) == 1.0 / 15, "quarter rate asleep")
+    var grooving = asleep
+    grooving.grooveTilt = 0.4
+    check(frameInterval(perched: true, pose: grooving, secondsSinceInput: 30) == 1.0 / 30, "half rate asleep to music")
     check(frameInterval(perched: true, pose: asleep, secondsSinceInput: 0.1) == 1.0 / 60, "input while asleep wakes the rate")
     var dozing = asleep
     dozing.alert = 0.5; dozing.eyeOpen = 0.5; dozing.tailMotion = 1
@@ -687,6 +744,15 @@ do {
         check(language.setting == "en" || text.checkNow != Language(setting: "en")!.updateText.checkNow,
               "\(language.setting) has its own update strings")
     }
+    for language in Language.all {
+        let text = language.musicText
+        check(!text.nodAlong.contains("Spotify") && text.spotifyOnly.contains("Spotify") && text.cantHear.contains("Spotify")
+              && text.cantHear.hasSuffix("…"),
+              "\(language.setting) says music in the item, Spotify only underneath, and opens settings from the note")
+        check(language.setting == "en" || text.nodAlong != Language(setting: "en")!.musicText.nodAlong,
+              "\(language.setting) has its own music strings")
+        check(!text.nodAlong.contains("(") && !text.nodAlong.contains("（"), "\(language.setting) music item is no longer a test")
+    }
     check(Language(setting: "zh-CN")?.skinText.changeSkin == "换皮肤…", "Chinese menu item")
     check(Language(setting: "en")?.skinText.changeSkin == "Change Skin…", "English menu item")
 }
@@ -763,7 +829,12 @@ encounterTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 scriptedTests()
 renderCacheTests()
 ambientRedrawTests()
+grooveTests()
 encounterFileTests(URL(fileURLWithPath: CommandLine.arguments[3]))
+catLifeEncounterTests(URL(fileURLWithPath: CommandLine.arguments[3]))
+usageTextTests(resources: URL(fileURLWithPath: CommandLine.arguments[2]).deletingLastPathComponent()
+    .deletingLastPathComponent().appendingPathComponent("Resources"))
+musicLifeTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 
 print(failures == 0 ? "OK" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)
