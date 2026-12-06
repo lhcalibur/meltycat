@@ -31,11 +31,20 @@
 - **Naps** when nothing's going on for a while, and sleeps more deeply the longer it's left alone.
 - **Hunts** when you shake the pointer quickly. The longer you shake, the more seriously it takes the job.
 - **Likes being petted.** Give it a gentle stroke with the pointer.
-- **Nods along to music** if you turn it on in the menu. Spotify only for now, on macOS 14.2+ or Windows 11. The sound is analysed on your computer and never recorded or saved.
+- **Nods along to music** when you turn it on in the menu.
 
 There are a few more little details. We'll leave those for you to find!
 
 Nine built-in skins, 15 interface languages.
+
+## Nod Along to Music
+
+Turn on **Nod Along to Music** in the menu, and the cat nods or sways to whatever Spotify is playing. A song wakes it
+from a nap, and it won't sleep deeply while the music's on. Spotify only for now, on macOS 14.2+ or Windows 11.
+MeltyCat listens only to Spotify, analyses the sound on your computer and never records or saves it. On macOS it asks
+once for permission to record system audio.
+
+<p align="center"><img src="assets/preview-music.gif" width="380" alt="A Siberian cat on a window that plays music nods and sways its head to the beat while notes drift up"><br>Nod Along to Music · Siberian</p>
 
 ## Encounters
 
