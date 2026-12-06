@@ -235,9 +235,10 @@ enum CatRenderer {
                                          tuck: tucks.far)
             drawAccessories(g, spec, .body, front: false, bodyFrame(brace))
             drawBody(g, body, farPaw, spec, brace)
+            // Worn over the body but under the near paw, so a cape's hem can reach the ledge.
+            drawAccessories(g, spec, .body, front: true, bodyFrame(brace))
             drawNearFrontPaw(g, body, spec, lift: brace, press: pose.brace, tuck: tucks.near)
             if spec.isLonghair { drawLonghairRuff(g, brace, spec) }
-            drawAccessories(g, spec, .body, front: true, bodyFrame(brace))
         }
         let lift = brace * fullHeadLift
         if let layers {
