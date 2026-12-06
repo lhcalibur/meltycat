@@ -282,9 +282,9 @@ function stepNight(now, dt) {
 // The cat gets beats at each song's tempo, as the app's beat tracker gives it Spotify's, and music.js plays the song
 // on the same steps once the reader turns the sound on. A song opens with a sway while the beat is still being found,
 // then the cat nods, as in the app.
-const SONG_SECONDS = 45, FIND_BEAT = 1.6, AHEAD = .3;
+const FIND_BEAT = 1.6, AHEAD = .3;
 const groove = new MeltyCat.Groove(), bars = [...$('eq').children];
-const player = {song: 0, playing: true, sound: false, at: 0, started: 0, step: 0, nextStep: null, firstBeat: null};
+const player = {song: 0, playing: true, sound: false, started: 0, step: 0, nextStep: null, firstBeat: null};
 const playIcon = $('playIcon'), soundButton = $('sound');
 function showSong() {
   const {title, artist, bpm, art} = Band.songs[player.song];
@@ -300,14 +300,14 @@ function showSong() {
 function startSong() {
   player.started = performance.now() / 1000; player.nextStep = null; player.step = 0;
   anim.lastActivity = player.started;
-  if (player.sound) Band.begin();
+  if (player.sound) Band.begin(player.song);
 }
 function stopSong() {
   player.nextStep = null;
   Band.end();
 }
 function changeSong(by) {
-  player.song = (player.song + by + Band.songs.length) % Band.songs.length; player.at = 0; player.playing = true;
+  player.song = (player.song + by + Band.songs.length) % Band.songs.length; player.playing = true;
   showSong(); startSong();
 }
 // Any of the player's buttons turns the sound on: pressing one is the reader asking for music.
@@ -316,7 +316,7 @@ function changeSong(by) {
 function hear() {
   if (!Band.unlock() || player.sound) return;
   player.sound = true;
-  if (player.playing) { player.nextStep = null; Band.begin(); }
+  if (player.playing) { player.nextStep = null; Band.begin(player.song); }
   showSong();
 }
 $('prev').setAttribute('aria-label', TEXT.previous);
@@ -336,11 +336,11 @@ showSong();
 function stepMusic(now, dt) {
   const on = act === MUSIC && player.playing;
   const song = Band.songs[player.song], period = 60 / song.bpm;
+  const length = song.bars * 4 * period;
   if (on) {
-    player.at += dt;
-    if (player.at >= SONG_SECONDS) changeSong(1);
-    if (player.nextStep === null) { player.nextStep = now + .15; player.firstBeat = player.nextStep; }
-    while (player.nextStep <= now + AHEAD) {
+    if (player.firstBeat !== null && now >= player.firstBeat + length) changeSong(1);
+    if (player.nextStep === null) { player.nextStep = now + .15; player.firstBeat = player.nextStep - player.step * period / 4; }
+    while (player.nextStep <= now + AHEAD && player.step < song.bars * 16) {
       if (player.step % 4 === 0) groove.add([player.nextStep]);
       if (player.sound) Band.play(player.song, player.step, player.nextStep);
       player.step += 1; player.nextStep += period / 4;
@@ -349,11 +349,15 @@ function stepMusic(now, dt) {
   const mode = reduce || !on ? 'off' : now - player.started < FIND_BEAT ? 'sway' : 'nod';
   anim.groove = groove.update(now, mode);
   if (act !== MUSIC) return;
-  $('prog').style.width = `${(100 * player.at / SONG_SECONDS).toFixed(2)}%`;
+  const played = player.firstBeat === null ? 0 : Math.max(0, now - player.firstBeat);
+  $('prog').style.width = `${Math.min(100, 100 * played / length).toFixed(2)}%`;
   const since = on && player.firstBeat !== null && now >= player.firstBeat ? now - player.firstBeat : -1;
   const beat = Math.floor(since / period), age = since - beat * period;
   const level = since >= 0 && !reduce ? Math.max(0, 1 - age / (.8 * period)) : 0;
+  // With the sound on, the bars show the music itself; without it, a bounce on each beat.
+  const heard = player.sound && on ? Band.levels(bars.length) : null;
   bars.forEach((b, i) => {
+    if (heard) { b.style.transform = `scaleY(${(.08 + .92 * heard[i] ** 1.4).toFixed(3)})`; return; }
     const r = Math.abs(Math.sin(beat * 12.9898 + i * 78.233) * 43758.5453) % 1, h = .35 + .65 * r;
     b.style.transform = `scaleY(${(.15 + (on ? .3 : 0) + .55 * level * h).toFixed(3)})`;
   });
