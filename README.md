@@ -28,9 +28,10 @@
 
 - **Lounges** on the top-right corner of the window you're using, and moves over when you switch windows.
 - **Watches** wherever your pointer goes.
-- **Naps** when nothing's going on for a while.
+- **Naps** when nothing's going on for a while, and sleeps more deeply the longer it's left alone.
 - **Hunts** when you shake the pointer quickly. The longer you shake, the more seriously it takes the job.
 - **Likes being petted.** Give it a gentle stroke with the pointer.
+- **Nods along to music** if you turn it on in the menu. Spotify only for now, on macOS 14.2+ or Windows 11. The sound is analysed on your computer and never recorded or saved.
 
 There are a few more little details. We'll leave those for you to find!
 
