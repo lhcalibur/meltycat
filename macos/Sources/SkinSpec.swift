@@ -33,6 +33,8 @@ struct SkinSpec {
     var tailBands: [TailBand]
     // Sides are the cat's own: its right front paw is the far one, drawn on the viewer's left.
     var missingFrontPaws: Set<Mark.Side>
+    // Things the cat wears: shapes on the head or body that are not cut to its outline.
+    var accessories: [Accessory]
 
     var isLonghair: Bool { body == .longhair }
     // The colour that fills most of the head, which decides how the menu bar icon is outlined.
@@ -53,6 +55,12 @@ struct Mark {
     var mirror: Bool
     var depth: CGFloat
     var side: Side
+}
+
+struct Accessory {
+    var mark: Mark
+    // Behind the head or body it rides on, or over it.
+    var front: Bool
 }
 
 struct TailBand {
@@ -169,6 +177,19 @@ extension SkinSpec {
         marks = try markList.enumerated().map { index, item in
             guard let object = item as? [String: Any] else { throw SkinError("marks[\(index)]: must be an object") }
             return try Self.mark(Fields(object, at: "marks[\(index)]."), body: bodyName)
+        }
+
+        let accessoryList = try fields.array("accessories") ?? []
+        if accessoryList.count > Self.maxMarks { throw SkinError("accessories: at most \(Self.maxMarks)") }
+        accessories = try accessoryList.enumerated().map { index, item in
+            guard let object = item as? [String: Any] else { throw SkinError("accessories[\(index)]: must be an object") }
+            let at = "accessories[\(index)]."
+            let fields = Fields(object, at: at)
+            let mark = try Self.mark(fields, body: bodyName)
+            if mark.part != .head && mark.part != .body { throw SkinError("\(at)part: accessories go on head or body") }
+            let layer = try fields.string("layer") ?? "front"
+            if layer != "front" && layer != "back" { throw SkinError("\(at)layer: expected front or back") }
+            return Accessory(mark: mark, front: layer == "front")
         }
 
         let bandList = try fields.array("tailBands") ?? []

@@ -233,9 +233,11 @@ enum CatRenderer {
             let farPaw = drawFarFrontPaw(g, spec, lift: brace,
                                          foot: PawPress(contact: farContact, direction: -1, press: pose.brace),
                                          tuck: tucks.far)
+            drawAccessories(g, spec, .body, front: false, bodyFrame(brace))
             drawBody(g, body, farPaw, spec, brace)
             drawNearFrontPaw(g, body, spec, lift: brace, press: pose.brace, tuck: tucks.near)
             if spec.isLonghair { drawLonghairRuff(g, brace, spec) }
+            drawAccessories(g, spec, .body, front: true, bodyFrame(brace))
         }
         let lift = brace * fullHeadLift
         if let layers {
@@ -473,6 +475,11 @@ enum CatRenderer {
         }
     }
 
+    private static func drawAccessories(_ g: CGContext, _ spec: SkinSpec, _ part: Mark.Part, front: Bool,
+                                        _ frame: MarkFrame) {
+        drawMarks(g, spec.accessories.filter { $0.mark.part == part && $0.front == front }.map(\.mark), frame)
+    }
+
     private static func markPath(_ mark: Mark, mirrored: Bool, _ frame: MarkFrame) -> CGMutablePath {
         let path = CGMutablePath()
         for (index, command) in mark.path.enumerated() {
@@ -686,6 +693,7 @@ enum CatRenderer {
         defer { g.restoreGState() }
         g.translateBy(x: head.center.x, y: head.center.y)
         g.rotate(by: degrees(head.angle))
+        drawAccessories(g, spec, .head, front: false, frame)
         let silhouette: CGMutablePath
         if spec.isLonghair {
             for side: CGFloat in [-1, 1] {
@@ -727,6 +735,7 @@ enum CatRenderer {
             }
         }
         drawChatterMarks(g, pose)
+        drawAccessories(g, spec, .head, front: true, frame)
     }
 
     private static func drawEye(_ g: CGContext, _ side: CGFloat, _ gaze: Gaze, _ pose: Pose, _ spec: SkinSpec) {
