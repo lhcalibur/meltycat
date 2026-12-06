@@ -1,5 +1,6 @@
 #pragma once
 
+#include "music.h"
 #include "poof.h"
 #include "skin_library.h"
 
@@ -57,7 +58,7 @@ struct EncountersText {
 
 class TrayMenu {
 public:
-    enum class Action { None, SkinChanged, ChangeSkin, OpenEncounters, CheckForUpdates, Exit };
+    enum class Action { None, SkinChanged, ChangeSkin, OpenEncounters, OpenMusicPrivacy, CheckForUpdates, Exit };
 
     explicit TrayMenu(const SkinLibrary& library);
 
@@ -65,6 +66,7 @@ public:
     const std::string& SkinId() const { return skinId_; }
     PoofMode PoofCloudMode() const { return poofMode_; }
     bool EncountersEnabled() const { return encountersEnabled_; }
+    bool MusicEnabled() const { return musicEnabled_; }
     const SkinText& Text() const;
     const UpdateText& UpdateLabels() const;
     const EncountersText& EncountersLabels() const;
@@ -75,7 +77,7 @@ public:
     void SetAutoCheckUpdates(bool enabled);
     void RecordUpdateCheck(std::chrono::seconds time);
     bool SetSkin(std::string_view id);
-    HMENU Create(std::wstring_view availableUpdate = {}) const;
+    HMENU Create(std::wstring_view availableUpdate = {}, music::CaptureStatus musicStatus = music::CaptureStatus::Ready) const;
     Action Select(UINT command);
 
 private:
@@ -83,6 +85,7 @@ private:
     std::filesystem::path languageSettings_;
     std::filesystem::path poofSettings_;
     std::filesystem::path encountersSettings_;
+    std::filesystem::path musicSettings_;
     std::filesystem::path autoUpdateSettings_;
     std::filesystem::path lastUpdateSettings_;
     const SkinLibrary& library_;
@@ -91,6 +94,7 @@ private:
     std::size_t languageIndex_;
     PoofMode poofMode_ = PoofMode::Quiet;
     bool encountersEnabled_ = false;
+    bool musicEnabled_ = false;
     bool autoCheckUpdates_ = true;
     std::optional<std::chrono::seconds> lastUpdateCheck_;
 };

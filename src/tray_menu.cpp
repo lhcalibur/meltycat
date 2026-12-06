@@ -14,6 +14,8 @@ constexpr UINT exitCommand = 1;
 constexpr UINT changeSkinCommand = 25;
 constexpr UINT checkForUpdatesCommand = 30;
 constexpr UINT encountersCommand = 31;
+constexpr UINT musicCommand = 32;
+constexpr UINT musicPrivacyCommand = 33;
 constexpr UINT firstCustomCommand = 1000;
 
 constexpr struct { UINT command; const char* setting; } skinChoices[]{
@@ -60,6 +62,45 @@ constexpr LanguageChoice languageChoices[]{
     {20, "it", L"Italiano", L"Lingua",
      {L"Ragdoll", L"Ragdoll meticcio", L"Maine Coon", L"Siberiano", L"Gatto arancione tigrato", L"Gatto nero", L"Gatto soriano marrone", L"Gatto bianco e nero", L"Uni"}, L"Esci da meltycat"},
 };
+
+constexpr struct {
+    const wchar_t* toggle;
+    const wchar_t* spotifyOnly;
+    const wchar_t* spotifyInaudible;
+    const wchar_t* unavailable;
+} musicTexts[]{
+    {L"跟着音乐点头", L"目前只支持 Spotify",
+     L"听不到 Spotify：打开隐私设置…", L"无法采集 Spotify 音频"},
+    {L"跟著音樂點頭", L"目前只支援 Spotify",
+     L"聽不到 Spotify：打開隱私權設定…", L"無法擷取 Spotify 音訊"},
+    {L"Nod Along to Music", L"Spotify only for now",
+     L"Can't Hear Spotify: Open Privacy Settings…", L"Spotify audio capture unavailable"},
+    {L"音楽に合わせてうなずく", L"現在は Spotify のみ対応",
+     L"Spotify が聞こえません：プライバシー設定を開く…", L"Spotify の音声を取得できません"},
+    {L"음악에 맞춰 고개 끄덕이기", L"현재 Spotify만 지원",
+     L"Spotify가 들리지 않음: 개인정보 보호 설정 열기…", L"Spotify 오디오를 캡처할 수 없음"},
+    {L"Seguir el ritmo de la música", L"Por ahora solo Spotify",
+     L"No se oye Spotify: abrir ajustes de privacidad…", L"Captura de audio de Spotify no disponible"},
+    {L"Hocher la tête en musique", L"Spotify uniquement pour l’instant",
+     L"Spotify inaudible : ouvrir les réglages de confidentialité…", L"Capture audio Spotify indisponible"},
+    {L"Кивать под музыку", L"Пока только Spotify",
+     L"Spotify не слышно: открыть настройки конфиденциальности…", L"Захват звука Spotify недоступен"},
+    {L"พยักหน้าตามเพลง", L"ตอนนี้รองรับเฉพาะ Spotify",
+     L"ไม่ได้ยิน Spotify: เปิดการตั้งค่าความเป็นส่วนตัว…", L"จับเสียงจาก Spotify ไม่ได้"},
+    {L"Gật gù theo nhạc", L"Hiện chỉ hỗ trợ Spotify",
+     L"Không nghe được Spotify: mở cài đặt quyền riêng tư…", L"Không thể thu âm thanh Spotify"},
+    {L"Zur Musik mitnicken", L"Vorerst nur Spotify",
+     L"Spotify nicht hörbar: Datenschutzeinstellungen öffnen …", L"Spotify-Audioaufnahme nicht verfügbar"},
+    {L"Mengangguk mengikuti musik", L"Untuk saat ini hanya Spotify",
+     L"Spotify tidak terdengar: buka pengaturan privasi…", L"Audio Spotify tidak dapat ditangkap"},
+    {L"Acompanhar a música com a cabeça", L"Por enquanto, só o Spotify",
+     L"Não se ouve o Spotify: abrir os ajustes de privacidade…", L"Captura de áudio do Spotify indisponível"},
+    {L"Müzikle kafa salla", L"Şimdilik yalnızca Spotify",
+     L"Spotify duyulmuyor: gizlilik ayarlarını aç…", L"Spotify sesi yakalanamıyor"},
+    {L"Muovi la testa a ritmo di musica", L"Per ora solo Spotify",
+     L"Spotify non si sente: apri le impostazioni della privacy…", L"Acquisizione audio di Spotify non disponibile"},
+};
+static_assert(std::size(musicTexts) == std::size(languageChoices));
 
 constexpr SkinText skinTexts[]{
     {L"换皮肤…", L"把皮肤文件拖到这里，或按 Ctrl+V 粘贴皮肤内容", L"选择文件…", L"粘贴",
@@ -348,6 +389,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
         languageSettings_ = directory / L"meltycat-language.txt";
         poofSettings_ = directory / L"meltycat-poof.txt";
         encountersSettings_ = directory / L"meltycat-encounters.txt";
+        musicSettings_ = directory / L"meltycat-music.txt";
         autoUpdateSettings_ = directory / L"meltycat-update-check.txt";
         lastUpdateSettings_ = directory / L"meltycat-last-update-check.txt";
     }
@@ -366,6 +408,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
         }
     }
     encountersEnabled_ = ReadSetting(encountersSettings_) == "on";
+    musicEnabled_ = music::Supported() && ReadSetting(musicSettings_) == "on";
     autoCheckUpdates_ = ReadSetting(autoUpdateSettings_) != "off";
     const auto lastCheck = ReadSetting(lastUpdateSettings_);
     std::chrono::seconds::rep seconds = 0;
@@ -411,7 +454,7 @@ bool TrayMenu::SetSkin(std::string_view id) {
     return true;
 }
 
-HMENU TrayMenu::Create(std::wstring_view availableUpdate) const {
+HMENU TrayMenu::Create(std::wstring_view availableUpdate, music::CaptureStatus musicStatus) const {
     const HMENU menu = CreatePopupMenu();
     if (!menu) return nullptr;
     const auto& language = languageChoices[languageIndex_];
@@ -440,6 +483,22 @@ HMENU TrayMenu::Create(std::wstring_view availableUpdate) const {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     const std::wstring encountersTitle = std::wstring(EncountersLabels().title) + L"…";
     AppendMenuW(menu, MF_STRING, encountersCommand, encountersTitle.c_str());
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    const auto& text = musicTexts[languageIndex_];
+    if (music::Supported()) {
+        AppendMenuW(menu, MF_STRING | (musicEnabled_ ? MF_CHECKED : MF_UNCHECKED), musicCommand, text.toggle);
+        if (musicEnabled_) {
+            if (musicStatus == music::CaptureStatus::SpotifyInaudible) {
+                AppendMenuW(menu, MF_STRING, musicPrivacyCommand, text.spotifyInaudible);
+            } else {
+                const auto* note = musicStatus == music::CaptureStatus::Unavailable ? text.unavailable : text.spotifyOnly;
+                AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, note);
+            }
+        }
+    } else {
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, musicCommand, text.toggle);
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, text.unavailable);
+    }
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     if (const HMENU languages = CreatePopupMenu()) {
         for (const auto& choice : languageChoices) {
@@ -474,6 +533,11 @@ TrayMenu::Action TrayMenu::Select(UINT command) {
     if (command == changeSkinCommand) return Action::ChangeSkin;
     if (command == checkForUpdatesCommand) return Action::CheckForUpdates;
     if (command == encountersCommand) return Action::OpenEncounters;
+    if (command == musicPrivacyCommand && musicEnabled_ && music::Supported()) return Action::OpenMusicPrivacy;
+    if (command == musicCommand && music::Supported()) {
+        if (SaveSetting(musicSettings_, musicEnabled_ ? "off" : "on")) musicEnabled_ = !musicEnabled_;
+        return Action::None;
+    }
 
     for (std::size_t i = 0; i < std::size(languageChoices); ++i) {
         const auto& choice = languageChoices[i];

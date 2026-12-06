@@ -30,13 +30,19 @@ powershell.exe -NoProfile -NonInteractive -Command ^
 if errorlevel 1 goto failed
 rc /nologo /i build /fo build\meltycat.res src\meltycat.rc
 if errorlevel 1 goto failed
+cl /nologo /c /TC /std:c11 /O2 /MT /Gy /Gw /W3 /wd4244 /wd4305 /D_USE_MATH_DEFINES /Fo:build\ ^
+   third_party\btt\src\BTT.c third_party\btt\src\DFT.c third_party\btt\src\Filter.c ^
+   third_party\btt\src\STFT.c third_party\btt\src\Statistics.c third_party\btt\src\fastsin.c
+if errorlevel 1 goto failed
+lib /nologo /OUT:build\btt.lib build\BTT.obj build\DFT.obj build\Filter.obj build\STFT.obj build\Statistics.obj build\fastsin.obj
+if errorlevel 1 goto failed
 set "MELTYCAT_CXXFLAGS=/nologo /std:c++17 %MELTYCAT_COROUTINES% /O2 /MT /EHsc /W4 /WX /utf-8 /Ibuild /DUNICODE /D_UNICODE /DNOMINMAX /D_WIN32_WINNT=0x0A00"
 cl %MELTYCAT_CXXFLAGS% ^
    /Fo:build\ /Fe:build\meltycat.exe src\main.cpp src\cat.cpp src\animation.cpp src\tray_menu.cpp ^
-   src\skin_spec.cpp src\skin_library.cpp src\skin_window.cpp src\poof.cpp src\updates.cpp ^
+   src\skin_spec.cpp src\skin_library.cpp src\skin_window.cpp src\poof.cpp src\updates.cpp src\music.cpp build\btt.lib ^
    src\encounters.cpp src\scripted.cpp src\encounter_library.cpp src\encounter_stage.cpp src\encounters_window.cpp src\crab_scene.cpp src\crab_renderer.cpp build\meltycat.res ^
    /link /MACHINE:X64 /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:src\meltycat.manifest ^
-   user32.lib gdi32.lib gdiplus.lib dwmapi.lib shell32.lib shcore.lib ole32.lib comdlg32.lib comctl32.lib advapi32.lib windowsapp.lib winhttp.lib wtsapi32.lib uuid.lib
+   user32.lib gdi32.lib gdiplus.lib dwmapi.lib shell32.lib shcore.lib ole32.lib comdlg32.lib comctl32.lib advapi32.lib windowsapp.lib winhttp.lib wtsapi32.lib uuid.lib mmdevapi.lib
 if errorlevel 1 goto failed
 echo Built "%CD%\build\meltycat.exe"
 cl %MELTYCAT_CXXFLAGS% /Fo:build\codex-adapter.obj /Fe:build\meltycat-signal.exe ^
@@ -73,13 +79,17 @@ if /i "%~1"=="--test" (
     if errorlevel 1 goto failed
     cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-encounter-files.exe tests\windows-encounter-files.cpp ^
        build\cat.obj build\animation.obj build\tray_menu.obj build\skin_spec.obj build\skin_library.obj ^
-       build\skin_window.obj build\poof.obj build\updates.obj build\encounters.obj build\scripted.obj ^
+       build\skin_window.obj build\poof.obj build\updates.obj build\encounters.obj build\scripted.obj build\music.obj build\btt.lib ^
        build\encounter_library.obj build\encounter_stage.obj build\encounters_window.obj ^
        build\crab_scene.obj build\crab_renderer.obj build\meltycat.res ^
        /link /MACHINE:X64 /SUBSYSTEM:CONSOLE /MANIFEST:EMBED /MANIFESTINPUT:src\meltycat.manifest ^
-       user32.lib gdi32.lib gdiplus.lib dwmapi.lib shell32.lib shcore.lib ole32.lib comdlg32.lib comctl32.lib advapi32.lib windowsapp.lib winhttp.lib wtsapi32.lib uuid.lib
+       user32.lib gdi32.lib gdiplus.lib dwmapi.lib shell32.lib shcore.lib ole32.lib comdlg32.lib comctl32.lib advapi32.lib windowsapp.lib winhttp.lib wtsapi32.lib uuid.lib mmdevapi.lib
     if errorlevel 1 goto failed
     build\windows-encounter-files.exe || goto failed
+    cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-music.exe tests\windows-music.cpp ^
+       build\btt.lib /link /MACHINE:X64 /SUBSYSTEM:CONSOLE mmdevapi.lib ole32.lib
+    if errorlevel 1 goto failed
+    build\windows-music.exe || goto failed
     cl %MELTYCAT_CXXFLAGS% /DMELTYCAT_ADAPTER_TEST /Fo:build\codex-adapter-test.obj /Fe:build\codex-adapter-test.exe ^
        encounters\adapters\codex\windows.cpp /link /MACHINE:X64 /SUBSYSTEM:WINDOWS shell32.lib ole32.lib windowsapp.lib
     if errorlevel 1 goto failed

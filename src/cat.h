@@ -46,6 +46,8 @@ struct Pose {
     bool petIsNote = false;
     bool blendDozeEyes = false;
     std::optional<Gdiplus::PointF> peekTarget = std::nullopt;
+    float musicX = 0;
+    float musicY = 0;
 
     bool SameDrawing(const Pose& other) const;
 };

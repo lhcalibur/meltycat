@@ -32,6 +32,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist/meltycat-windows-x64 | Out-Null
           Copy-Item build/meltycat.exe, build/meltycat-signal.exe, LICENSE dist/meltycat-windows-x64
+          Copy-Item third_party/btt/LICENSE dist/meltycat-windows-x64/LICENSE-BTT.txt
           Copy-Item encounters/adapters/codex/codex-hooks.windows.json, encounters/GUIDE.md dist/meltycat-windows-x64
           Compress-Archive -Path dist/meltycat-windows-x64/* -DestinationPath dist/meltycat-windows-x64.zip -Force
 

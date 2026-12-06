@@ -1,4 +1,5 @@
 #include "animation.h"
+#include "music.h"
 #include "encounters.h"
 #include "encounter_stage.h"
 #include "poof.h"
@@ -496,6 +497,9 @@ struct App {
     Surface surface;
     DreamRaster dreams;
     cat::Animation animation;
+    music::Capture musicCapture;
+    music::Motion musicPose;
+    Clock::time_point musicPoseAt{};
     encounters::Runtime encounters;
     encounters::Library encounterLibrary;
     encounters::ScriptedStage scriptedStage;
@@ -615,22 +619,30 @@ struct App {
                              cat::HitsPettingArea(localCursor, displayed->pose, *displayed->skin, headroom);
         LASTINPUTINFO input{sizeof(input), 0};
         const auto inputTick = GetLastInputInfo(&input) ? std::optional<DWORD>(input.dwTime) : std::nullopt;
-        animation.Observe(now, cursor, inputTick, placement.scale, overCat);
+        const bool paused = Paused();
+        musicCapture.SetEnabled(trayMenu.MusicEnabled() && !paused);
+        const auto sound = musicCapture.Read();
+        const bool musicPresent = sound.Present(now);
+        const bool switchedWindow = observed && displayed && displayed->placement.target != placement.target;
+        animation.Observe(now, cursor, inputTick, placement.scale, overCat, switchedWindow,
+                          encounters.SleepGameActive(), musicPresent);
 
         const bool crabEnabled = trayMenu.EncountersEnabled();
         encounters.SetEnabled(crabEnabled);
-        const bool paused = Paused();
         encounters.SetPaused(paused);
         const auto listener = encounterLibrary.FirstTrashListener();
         const bool scriptedWasActive = static_cast<bool>(scriptedStage.Active());
         const bool crabWasActive = encounters.HoldsStage();
-        const bool reduceMotion = (crabEnabled || listener || scriptedWasActive || encountersFocused) && ReduceMotion();
+        const bool reduceMotion = (crabEnabled || listener || scriptedWasActive || encountersFocused || musicPresent) &&
+                                  ReduceMotion();
         const bool available = observed && hasPerch && !paused && !reduceMotion;
         auto scripted = scriptedStage.Frame(now, available, encounterLibrary);
         const auto room = hasPerch ? std::optional<float>(placement.GuestRoom()) : std::nullopt;
         const auto guest = encounters.Frame(now, room, reduceMotion,
-                                            {animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest()},
-                                            animation.AsleepFromInput(), !scriptedStage.Active());
+                                            {animation.CatLooking(), animation.AttentionOnGuest(), animation.BracedAtGuest(),
+                                             animation.AsleepFromInput(), animation.DeepAsleep(), animation.SleepInterrupted(),
+                                             animation.SleepInterruption() == cat::Animation::Interruption::Music},
+                                            !scriptedStage.Active());
         const bool free = available && !scriptedStage.Active() && !encounters.HoldsStage() && !guest.visible;
         const bool eventFree = free && !scriptedWasActive && !crabWasActive;
         if (trashWatcher.Poll(now, static_cast<bool>(listener) && !paused, eventFree)) {
@@ -648,7 +660,16 @@ struct App {
             return poofs.empty() && !presence.Settling() ? noPerchInterval : frameInterval;
         }
 
-        const auto pose = animation.Sample(now, localCursor, placement.tailDirection, newPerch);
+        auto pose = animation.Sample(now, localCursor, placement.tailDirection, newPerch);
+        if (!musicPresent || reduceMotion || scriptedStage.Active() || pose.hunt > 0 || pose.eyeOpen == 0) {
+            musicPose = {};
+            musicPoseAt = {};
+        } else if (now - musicPoseAt >= frameInterval * 2) {
+            musicPose = music::HeadMotion(sound, now, reduceMotion);
+            musicPoseAt = now;
+        }
+        pose.musicX = musicPose.x;
+        pose.musicY = musicPose.y;
         const bool arriving = arrival.has_value();
         BYTE opacity = 255;
         if (arrival) {
@@ -659,11 +680,13 @@ struct App {
         const bool guestChanged = !displayed || !guest.SameDrawing(displayed->guest) ||
                                   scriptedStage.Active() != displayed->scripted || !(scripted.asset == displayed->asset);
         const bool guestAnimating = guest.visible && (guestChanged || pose.eyeOpen != displayed->pose.eyeOpen);
-        const auto nextFrame = (presence.Settling() || arrival || !poofs.empty() || guestAnimating ||
+        auto nextFrame = (presence.Settling() || arrival || !poofs.empty() || guestAnimating ||
                                 scriptedStage.Active()) ? frameInterval
             : PerchFrameInterval(pose, inputTick && GetTickCount() - *inputTick < 800);
+        if (musicPresent && !reduceMotion && !scriptedStage.Active()) nextFrame = std::min(nextFrame, frameInterval * 2);
         const bool resting = pose.alert == 0 && pose.eyeOpen == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 &&
-                             pose.earTwitch == 0 && pose.squint == 0 && pose.petSymbolCount == 0;
+                             pose.earTwitch == 0 && pose.squint == 0 && pose.petSymbolCount == 0 &&
+                             pose.musicX == 0 && pose.musicY == 0;
         const auto& skin = trayMenu.ActiveSkin();
         if (!arriving && resting && samePlacement && displayed->resting && displayed->skin == skin &&
             !guestChanged &&
@@ -771,6 +794,10 @@ struct App {
             encountersWindow.Show();
             return;
         }
+        if (action == TrayMenu::Action::OpenMusicPrivacy) {
+            ShellExecuteW(nullptr, L"open", L"ms-settings:privacy", nullptr, nullptr, SW_SHOWNORMAL);
+            return;
+        }
         if (action == TrayMenu::Action::ChangeSkin) {
             skinWindow.Show();
         } else {
@@ -803,7 +830,7 @@ struct App {
 
     void ShowTrayMenu() {
         if (menuOpen) return;
-        const HMENU menu = trayMenu.Create(availableUpdate);
+        const HMENU menu = trayMenu.Create(availableUpdate, musicCapture.Read().status);
         if (!menu) return;
         RememberTrayPerch();
         menuOpen = true;
