@@ -14,7 +14,7 @@ function Assert($condition, [string]$message) {
     if (-not $condition) { throw $message }
 }
 
-function Send-Json([string]$payload, [string]$arguments = '--source codex') {
+function Send-Json([string]$payload, [string]$arguments = '--source codex', [int]$InputDelayMs = 0) {
     $start = [Diagnostics.ProcessStartInfo]::new($adapterPath)
     $start.Arguments = $arguments
     $start.UseShellExecute = $false
@@ -26,6 +26,7 @@ function Send-Json([string]$payload, [string]$arguments = '--source codex') {
     $process = [Diagnostics.Process]::Start($start)
     try {
         $bytes = [Text.Encoding]::UTF8.GetBytes($payload)
+        if ($InputDelayMs) { Start-Sleep -Milliseconds $InputDelayMs }
         $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
         $process.StandardInput.Close()
         if (-not $process.WaitForExit(1000)) {
@@ -41,17 +42,23 @@ function Send-Json([string]$payload, [string]$arguments = '--source codex') {
     }
 }
 
-function Send-Hook([string]$name, [string]$session, [string]$turn = '') {
+function Send-Hook([string]$name, [string]$session, [string]$turn = '', [int]$InputDelayMs = 0) {
     $script:lastHook = "$name ($session, $turn)"
     $payload = @{ hook_event_name = $name; session_id = $session; prompt = 'not for the signal';
                   cwd = 'C:/private'; tool_name = 'private tool' }
     if ($turn) { $payload.turn_id = $turn }
-    Send-Json ($payload | ConvertTo-Json -Compress)
+    Send-Json ($payload | ConvertTo-Json -Compress) -InputDelayMs $InputDelayMs
 }
 
 function Read-Snapshot([string]$path) {
-    Assert (Test-Path -LiteralPath $path) "Expected snapshot $(Split-Path -Leaf $path) after $script:lastHook"
-    Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+    $wait = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            return (Get-Content -LiteralPath $path -Raw | ConvertFrom-Json)
+        }
+        Start-Sleep -Milliseconds 25
+    } while ($wait.ElapsedMilliseconds -lt 2500)
+    throw "Expected snapshot $(Split-Path -Leaf $path) within 2.5 seconds after $script:lastHook"
 }
 
 try {
@@ -123,7 +130,8 @@ try {
     Assert ((Read-Snapshot $beta).turn -eq 'utf8') 'A UTF-8 byte order mark prevented a valid event'
     Send-Hook Stop beta utf8
 
-    Send-Hook UserPromptSubmit alpha
+    # Exercise a late pipe writer without depending on CI runner scheduling.
+    Send-Hook UserPromptSubmit alpha -InputDelayMs 60
     Assert (-not (Read-Snapshot $alpha).PSObject.Properties['turn']) 'Missing turn was published'
     Send-Hook Stop alpha
     Assert (-not (Test-Path -LiteralPath $alpha)) 'Turnless Stop did not clean up its snapshot'

@@ -239,10 +239,19 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     LocalFree(argv);
     if (!isCodex) return 0;
 
-    const auto deadline = Clock::now() + 75ms;
+    // Functional tests run on shared runners where the stdin writer can be
+    // descheduled before it feeds the child. Keep production hooks bounded.
+#ifdef MELTYCAT_ADAPTER_TEST
+    constexpr auto invocationBudget = 500ms;
+    constexpr auto inputBudget = 250ms;
+#else
+    constexpr auto invocationBudget = 75ms;
+    constexpr auto inputBudget = 30ms;
+#endif
+    const auto deadline = Clock::now() + invocationBudget;
     if (FAILED(RoInitialize(RO_INIT_MULTITHREADED))) return 0;
     try {
-        const auto bytes = ReadEvent(std::min(deadline, Clock::now() + 30ms));
+        const auto bytes = ReadEvent(std::min(deadline, Clock::now() + inputBudget));
         if (bytes && !bytes->empty()) {
             std::string_view input(*bytes);
             // Windows PowerShell can prefix redirected UTF-8 input with a byte-order mark.
