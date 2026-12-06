@@ -317,7 +317,8 @@ do {
     check(perchWindowIndex(twins) == 0, "keeps the front of two windows with the same frame")
     check(perchWindowIndex([]) == nil, "finds nothing without windows")
 
-    // Every app's windows, front to back. Clicking the desktop brings Finder forward without raising its windows.
+    // Every app's windows, front to back. Clicking the desktop, or dragging from it, brings Finder forward without
+    // raising its windows.
     let editor = FrontWindow(pid: 2, id: 20, frame: CGRect(x: 200, y: 100, width: 1000, height: 700))
     let buried = FrontWindow(pid: 1, id: 10, frame: CGRect(x: 300, y: 200, width: 800, height: 500))
     let open = FrontWindow(pid: 1, id: 11, frame: CGRect(x: 1300, y: 200, width: 400, height: 300))
@@ -330,11 +331,15 @@ do {
     let small = FrontWindow(pid: 3, id: 30, frame: CGRect(x: 1100, y: 50, width: 200, height: 200))
     check(perchWindow(in: [small, editor, buried], app: 1, previous: 20) == small,
           "nor on one whose corner another window now covers")
-    check(perchWindow(in: [editor, open, buried], app: 1, previous: 20) == open,
-          "moves to the front app's window when nothing covers its corner")
+    check(perchWindow(in: [editor, open, buried], app: 1, previous: 20) == editor,
+          "stays when the front app's windows were not raised, even one whose corner shows, as after dragging a file from the desktop")
+    check(perchWindow(in: [open, editor, buried], app: 1, previous: 20) == open,
+          "moves to the front app's window once it is raised above the others")
     let beside = FrontWindow(pid: 2, id: 21, frame: CGRect(x: 0, y: 600, width: 400, height: 300))
-    check(perchWindow(in: [beside, buried], app: 1, previous: 21) == buried,
-          "moves when another app's window overlaps away from the corner")
+    check(perchWindow(in: [beside, buried], app: 1, previous: 21) == beside,
+          "stays on a window that is still above the front app's, even away from its corner")
+    check(perchWindow(in: [buried, beside], app: 1, previous: 21) == buried,
+          "moves once the front app's window is raised over it")
     let field = FrontWindow(pid: 1, id: 12, frame: CGRect(x: 1000, y: 210, width: 90, height: 20))
     check(perchWindow(in: [field, buried], app: 1, previous: 20) == buried,
           "the app's own small windows don't count as covering it")
