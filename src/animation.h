@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cat.h"
+#include "groove.h"
 
 #include <chrono>
 #include <optional>
@@ -17,7 +18,8 @@ public:
 
     void Observe(Clock::time_point now, POINT cursor, std::optional<DWORD> inputTick, float scale, bool overCat,
                  bool windowChanged = false, bool sleepGame = false, bool music = false);
-    Pose Sample(Clock::time_point now, Gdiplus::PointF cursor, float tailDirection, bool newPerch);
+    Pose Sample(Clock::time_point now, Gdiplus::PointF cursor, float tailDirection, bool newPerch,
+                music::Motion groove = {});
 
     void AttendGuest(Gdiplus::PointF target, GuestHuntLevel level);
     void DozeForGuest(bool peek, std::optional<Gdiplus::PointF> target = std::nullopt);
@@ -81,6 +83,7 @@ private:
     bool attentionOnGuest_ = false;
     bool bracedAtGuest_ = false;
     float peek_ = 0;
+    float grooveWeight_ = 0;
 
     std::optional<Clock::time_point> petStarted_;
     Clock::time_point lastPetMotion_{};

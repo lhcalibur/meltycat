@@ -16,6 +16,7 @@
 #include <cwchar>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace music {
 namespace {
@@ -27,7 +28,7 @@ constexpr int captureRate = 44100;
 constexpr int analysisRate = captureRate / 2;
 constexpr double captureFrameMs = 1000.0 / captureRate;
 constexpr auto hold = 5s;
-constexpr auto recentSound = 200ms;
+constexpr auto quietGap = 600ms;
 
 void Check(HRESULT result) {
     if (FAILED(result)) throw std::runtime_error("process audio capture failed");
@@ -155,70 +156,72 @@ Clock::time_point AudioTime(UINT64 timestamp, Clock::time_point now) {
     return now - Milliseconds(std::clamp(age, -1000., 1000.));
 }
 
+Clock::duration OutputLatency() {
+    ComPtr<IMMDeviceEnumerator> devices;
+    ComPtr<IMMDevice> endpoint;
+    ComPtr<IAudioClient> render;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices))) ||
+        FAILED(devices->GetDefaultAudioEndpoint(eRender, eConsole, &endpoint)) ||
+        FAILED(endpoint->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
+                                  reinterpret_cast<void**>(render.GetAddressOf())))) return {};
+
+    WAVEFORMATEX* format = nullptr;
+    if (FAILED(render->GetMixFormat(&format))) return {};
+    const std::unique_ptr<WAVEFORMATEX, decltype(&CoTaskMemFree)> mix(format, CoTaskMemFree);
+    REFERENCE_TIME latency = 0, period = 0;
+    // Query the real output path without starting a rendering stream.
+    if (FAILED(render->Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 0, 0, mix.get(), nullptr)) ||
+        FAILED(render->GetStreamLatency(&latency)) ||
+        FAILED(render->GetDevicePeriod(&period, nullptr))) return {};
+    return Milliseconds((static_cast<double>(latency) + static_cast<double>(period)) / 10000.0);
+}
+
 class HalfRateMono {
 public:
-    void Reset() { previous_.reset(); }
+    void Reset() { next_ = 0; }
 
     template<class Emit>
-    void Consume(const short* pcm, UINT32 frames, Clock::time_point at, Emit emit) {
-        const auto mono = [pcm](UINT32 i) {
-            return pcm ? (pcm[2 * i] + pcm[2 * i + 1]) / 65536.0f : 0.0f;
-        };
-        UINT32 i = 0;
-        if (previous_ && frames) {
-            emit((previous_->mono + mono(0)) * 0.5f, previous_->at, 0.5);
-            previous_.reset();
-            i = 1;
-        }
-        // Linear interpolation at the midpoint of each pair. Keep an unpaired
-        // frame across packets so odd WASAPI packet sizes cannot shift phase.
-        for (; i + 1 < frames; i += 2)
-            emit((mono(i) + mono(i + 1)) * 0.5f, at, i + 0.5);
-        if (i < frames) previous_ = Frame{mono(i), at + Milliseconds(i * captureFrameMs)};
+    void Consume(const short* pcm, UINT32 frames, Emit emit) {
+        // The Mac linear resampler lands on integer sample indices at 2:1.
+        for (UINT32 i = next_; i < frames; i += 2)
+            emit(Mono(pcm, i), i);
+        next_ = (next_ + frames) % 2;
+    }
+
+    static float Mono(const short* pcm, UINT32 i) {
+        return pcm ? (pcm[2 * i] + pcm[2 * i + 1]) / 65536.0f : 0.0f;
     }
 
 private:
-    struct Frame { float mono; Clock::time_point at; };
-    std::optional<Frame> previous_;
+    UINT32 next_ = 0;
 };
 
 class Tracker {
 public:
+    explicit Tracker(Clock::duration outputLatency = {}) : outputLatency_(outputLatency) {}
+
+    std::vector<Clock::time_point> TakeBeats() { return std::exchange(beats_, {}); }
+    bool HasBeats() const { return !beats_.empty(); }
+
     void Gap() {
         tracker_.reset();
         resampler_.Reset();
-        audibleSince_.reset();
-        stableSince_.reset();
-        lastSound_.reset();
         beat_.reset();
         count_ = 0;
         processed_ = 0;
-        tempo_ = 0;
     }
 
-    void Consume(const short* pcm, UINT32 frames, Clock::time_point at, Clock::time_point now, Snapshot& state) {
-        double energy = 0;
+    void Consume(const short* pcm, UINT32 frames, Clock::time_point at, Snapshot& state) {
+        float energy = 0;
         if (pcm) {
-            for (UINT32 i = 0; i < 2 * frames; ++i) {
-                const double value = pcm[i] / 32768.0;
+            for (UINT32 i = 0; i < frames; ++i) {
+                const float value = HalfRateMono::Mono(pcm, i);
                 energy += value * value;
             }
         }
-        const bool audible = frames && energy / (2.0 * frames) >= .003 * .003;
-        if (audible) {
-            if (!lastSound_ || now - *lastSound_ > 250ms) Gap();
-            if (!audibleSince_) audibleSince_ = now;
-            lastSound_ = now;
-            if (now - *audibleSince_ >= 120ms) {
-                state.heardAt = now;
-                state.status = CaptureStatus::Ready;
-            }
-        } else if (lastSound_ && now - *lastSound_ > 250ms) {
-            Gap();
-        }
-        if (!lastSound_) {
-            state.beatAt.reset();
-            return;
+        if (frames && energy / static_cast<float>(frames) > .001f * .001f) {
+            state.heardAt = at + outputLatency_;
+            state.status = CaptureStatus::Ready;
         }
         if (!tracker_) {
             tracker_.reset(btt_new(512, 4, 15, 512, 512, 512, analysisRate, 429, 1098));
@@ -230,16 +233,17 @@ public:
             btt_set_predicted_beat_gaussian_width(tracker_.get(), 5);
             btt_set_beat_tracking_callback(tracker_.get(), OnBeat, this);
         }
-        resampler_.Consume(pcm, frames, at, [this](float sample, Clock::time_point origin, double offset) {
-            if (!count_) blockTime_ = origin + Milliseconds(offset * captureFrameMs);
+        resampler_.Consume(pcm, frames, [this, at](float sample, UINT32 offset) {
+            if (!count_) blockTime_ = at + Milliseconds(offset * captureFrameMs);
             block_[count_++] = sample;
             if (count_ != block_.size()) return;
             btt_process(tracker_.get(), block_.data(), static_cast<int>(block_.size()));
             processed_ += block_.size();
             count_ = 0;
         });
-        state.beatAt = stableSince_ && beat_ && *beat_ - *stableSince_ >= 4s && now - *beat_ < 600ms
-            ? beat_ : std::nullopt;
+        state.beatAt = beat_;
+        state.tempo = btt_get_tempo_bpm(tracker_.get());
+        state.certainty = btt_get_tempo_certainty(tracker_.get());
     }
 
 private:
@@ -248,19 +252,10 @@ private:
 
     void Beat(unsigned long long sample) {
         const double relative = static_cast<double>(sample) - static_cast<double>(processed_);
-        const double bpm = btt_get_tempo_bpm(tracker_.get());
-        if (std::abs(relative) > analysisRate || bpm < 65 || bpm > 190 ||
-            btt_get_tempo_certainty(tracker_.get()) < .50) {
-            stableSince_.reset();
-            return;
-        }
+        if (std::abs(relative) > analysisRate) return;
         // BTT counts half-rate samples, while the block origin is on the capture clock.
-        const auto at = blockTime_ + Milliseconds(relative * 1000.0 / analysisRate);
-        const double gap = beat_ ? std::chrono::duration<double>(at - *beat_).count() * bpm / 60.0 : 0;
-        // Histogram certainty alone can be high on a weak or wrong phase. Require an ongoing stable pulse as well.
-        if (!stableSince_ || std::abs(bpm - tempo_) > .04 * bpm || gap < .75 || gap > 1.25) stableSince_ = at;
-        tempo_ = bpm;
-        beat_ = at;
+        beat_ = blockTime_ + Milliseconds(relative * 1000.0 / analysisRate) + outputLatency_;
+        beats_.push_back(*beat_);
     }
 
     std::unique_ptr<BTT, Destroy> tracker_;
@@ -268,9 +263,10 @@ private:
     std::array<dft_sample_t, 64> block_{};
     std::size_t count_ = 0;
     unsigned long long processed_ = 0;
-    double tempo_ = 0;
     Clock::time_point blockTime_{};
-    std::optional<Clock::time_point> audibleSince_, lastSound_, stableSince_, beat_;
+    Clock::duration outputLatency_;
+    std::optional<Clock::time_point> beat_;
+    std::vector<Clock::time_point> beats_;
 };
 
 template<class Publish>
@@ -291,9 +287,10 @@ void ReadPackets(IAudioClient& client, HANDLE stop, HANDLE target, DWORD pid, Sn
     ComPtr<IAudioCaptureClient> packets;
     Check(client.GetService(IID_PPV_ARGS(&packets)));
     RunningAudio running(client);
-    Tracker tracker;
+    Tracker tracker(OutputLatency());
     const HANDLE events[] = {stop, target, ready.Get()};
-    auto nextPublish = Clock::now();
+    const auto started = Clock::now();
+    auto nextPublish = started;
     auto nextCheck = nextPublish + 2s;
     for (;;) {
         const DWORD result = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE, 500);
@@ -305,6 +302,7 @@ void ReadPackets(IAudioClient& client, HANDLE stop, HANDLE target, DWORD pid, Sn
                 const auto audible = AudibleSpotify();
                 if (audible && audible != pid) break;
                 if (audible) throw std::runtime_error("Spotify has output but capture is inaudible");
+                if (checkAt - std::max(started, state.heardAt.value_or(started)) >= hold) break;
             }
         }
         if (result == WAIT_TIMEOUT) continue;
@@ -324,21 +322,23 @@ void ReadPackets(IAudioClient& client, HANDLE stop, HANDLE target, DWORD pid, Sn
                     tracker.Gap();
                 if (!(flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR)) {
                     const auto* pcm = flags & AUDCLNT_BUFFERFLAGS_SILENT ? nullptr : reinterpret_cast<const short*>(bytes);
-                    tracker.Consume(pcm, frames, AudioTime(timestamp, now), now, state);
+                    tracker.Consume(pcm, frames, AudioTime(timestamp, now), state);
                 } else {
                     state.beatAt.reset();
+                    state.tempo = state.certainty = 0;
                 }
             } catch (...) {
                 packets->ReleaseBuffer(frames);
                 throw;
             }
             Check(packets->ReleaseBuffer(frames));
-            if (now >= nextPublish) {
-                publish(state);
+            if (now >= nextPublish || tracker.HasBeats()) {
+                publish(state, tracker.TakeBeats());
                 nextPublish = now + 25ms;
             }
         }
     }
+    publish(state, tracker.TakeBeats());
 }
 
 } // namespace
@@ -361,15 +361,52 @@ bool Snapshot::Present(Clock::time_point now) const {
     return status == CaptureStatus::Ready && heardAt && now - *heardAt < hold;
 }
 
-Motion HeadMotion(const Snapshot& sound, Clock::time_point now, bool reduceMotion) {
-    if (reduceMotion || !sound.Present(now) || now - *sound.heardAt > recentSound) return {};
-    constexpr double pi = 3.141592653589793;
-    if (sound.beatAt) {
-        const double phase = std::chrono::duration<double>(now - *sound.beatAt).count() / .27;
-        return {0, phase > 0 && phase < 1 ? static_cast<float>(2.4 * std::sin(pi * phase)) : 0};
+GrooveMode MusicMood::Update(Clock::time_point now, const Snapshot& sound) {
+    const bool audible = sound.Present(now) && now - *sound.heardAt <= quietGap;
+    if (!audible || !std::isfinite(sound.tempo) || sound.tempo <= 0) {
+        steady_ = false;
+        anchor_.reset();
+        recent_.clear();
+        return audible ? GrooveMode::Sway : GrooveMode::Off;
     }
-    const auto seconds = std::chrono::duration<double>(now.time_since_epoch()).count();
-    return {static_cast<float>(1.15 * std::sin(2 * pi * std::fmod(seconds, 1.45) / 1.45)), 0};
+    Hold(sound.tempo, now);
+    const auto current = std::find_if(recent_.begin(), recent_.end(), [now](const Sample& sample) {
+        return now - sample.at < 4s;
+    });
+    recent_.erase(recent_.begin(), current);
+    recent_.push_back({now, sound.certainty});
+    sorted_.clear();
+    for (const auto& sample : recent_) sorted_.push_back(sample.certainty);
+    std::sort(sorted_.begin(), sorted_.end());
+    const auto middle = sorted_.size() / 2;
+    const double median = sorted_.size() % 2 ? sorted_[middle] : (sorted_[middle - 1] + sorted_[middle]) / 2;
+    const bool held = now - holdStart_ >= 4s;
+    const bool recentBeat = sound.beatAt && now - *sound.beatAt <= 2s;
+    steady_ = recentBeat && (sound.certainty >= (steady_ ? 0.4 : 0.5) ||
+                            (held && median >= (steady_ ? 0.2 : 0.3)));
+    return steady_ ? GrooveMode::Nod : GrooveMode::Sway;
+}
+
+void MusicMood::Hold(double tempo, Clock::time_point now) {
+    if (!anchor_) {
+        anchor_ = tempo;
+        holdStart_ = now;
+        offSince_.reset();
+        return;
+    }
+    double ratio = tempo / *anchor_;
+    while (ratio >= 1.5) ratio /= 2;
+    while (ratio < 0.75) ratio *= 2;
+    if (std::abs(std::log2(ratio)) < 0.04) {
+        offSince_.reset();
+        return;
+    }
+    if (!offSince_) offSince_ = now;
+    if (now - *offSince_ >= 2s) {
+        anchor_ = tempo;
+        holdStart_ = now;
+        offSince_.reset();
+    }
 }
 
 Capture::~Capture() { SetEnabled(false); }
@@ -383,7 +420,9 @@ void Capture::SetEnabled(bool enabled) {
         if (worker_.joinable()) worker_.join();
         if (stop_) CloseHandle(stop_);
         stop_ = nullptr;
-        Publish({});
+        const std::lock_guard<std::mutex> guard(lock_);
+        state_ = {};
+        beats_.clear();
         return;
     }
     stop_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -405,9 +444,19 @@ Snapshot Capture::Read() {
     return state_;
 }
 
-void Capture::Publish(Snapshot state) {
+Snapshot Capture::Take(std::vector<Clock::time_point>& beats) {
+    beats.clear();
+    if (!enabled_) return {};
+    const std::lock_guard<std::mutex> guard(lock_);
+    beats.swap(beats_);
+    return state_;
+}
+
+void Capture::Publish(Snapshot state, const std::vector<Clock::time_point>& beats) {
     const std::lock_guard<std::mutex> guard(lock_);
     state_ = state;
+    if (state.status != CaptureStatus::Ready) beats_.clear();
+    else beats_.insert(beats_.end(), beats.begin(), beats.end());
 }
 
 void Capture::Run() {
@@ -425,8 +474,11 @@ void Capture::Run() {
                         auto client = Activate(pid, stop_);
                         if (client) {
                             ReadPackets(*client.Get(), stop_, target.Get(), pid, state,
-                                        [this](Snapshot value) { Publish(value); });
+                                        [this](Snapshot value, const std::vector<Clock::time_point>& beats) {
+                                            Publish(value, beats);
+                                        });
                             state.beatAt.reset();
+                            state.tempo = state.certainty = 0;
                             Publish(state);
                         }
                     }
