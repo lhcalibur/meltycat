@@ -19,16 +19,10 @@ a{color:inherit}
 .brand img{width:30px;height:30px}
 .nav .lnk{font-weight:800;text-decoration:none;opacity:.75}
 .nav .lnk:hover{opacity:1}
-/* The language menu: a globe, the current language and a chevron; on a phone, the globe alone. */
-.lang{position:relative}
-.lang>button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 12px;border:0;border-radius:999px;font:inherit;font-weight:800;color:inherit;background:rgba(255,255,255,.28);box-shadow:inset 0 0 0 1.5px rgba(29,27,46,.14);cursor:pointer}
-.nav.dark .lang>button{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(244,240,255,.25)}
-.lmenu{display:none;position:absolute;right:0;top:calc(100% + 10px);min-width:168px;padding:6px;border-radius:16px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 12px 32px rgba(29,27,46,.18),inset 0 0 0 1px rgba(255,255,255,.6);color:var(--ink)}
-.lang.open .lmenu{display:block}
-.lmenu a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border-radius:10px;font-weight:800;font-size:15px;text-decoration:none;opacity:.75}
-.lmenu a:hover{opacity:1;background:rgba(29,27,46,.05)}
-.lmenu a[aria-current]{opacity:1;background:rgba(29,27,46,.07)}
-.lmenu a:not([aria-current]) svg{display:none}
+/* The other language, named in itself, so a reader of either page sees at a glance where to switch. */
+.lang{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;font-weight:800;text-decoration:none;background:rgba(255,255,255,.28);box-shadow:inset 0 0 0 1.5px rgba(29,27,46,.14)}
+.lang:hover{background:rgba(255,255,255,.42)}
+.nav.dark .lang{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(244,240,255,.25)}
 .flang{display:flex;align-items:center;gap:8px;margin-top:14px;font-weight:800}
 .flang svg{opacity:.7}.flang a{text-decoration:none;opacity:.6}.flang a:hover{opacity:1}
 .flang a[aria-current]{opacity:1;text-decoration:underline;text-underline-offset:3px}
@@ -111,8 +105,7 @@ footer nav a:hover{text-decoration:underline}
   .act p{font-size:17px}
   .faq{grid-template-columns:minmax(0,1fr)}
   .nav .lnk{display:none}
-  .lang>button{width:40px;padding:0;justify-content:center}
-  .lang .lcode,.lang .lchev{display:none}
+  .lang{padding:0 12px}
   /* The phone's window is short: keep the picker on one row and everything above the fold of the pane. */
   .install{gap:5px;padding:4px 14px 14px}
   .install h3{font-size:19px}
