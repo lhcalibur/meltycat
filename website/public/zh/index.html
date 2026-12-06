@@ -37,6 +37,7 @@
   <i style="background:linear-gradient(160deg,#FFD3A1,#F7A3B5)"></i>
   <i style="background:linear-gradient(160deg,#8FC8FF,#B9A6FF)"></i>
   <i style="background:linear-gradient(160deg,#FF9F6E,#C266C9)"></i>
+  <i style="background:linear-gradient(160deg,#E88AAE,#8C7BDD)"></i>
   <i style="background:linear-gradient(170deg,#1F2460,#3E2B6E)"></i>
   <i style="background:linear-gradient(160deg,#FFE3A6,#FFC2B4)"></i>
 </div>
@@ -58,13 +59,18 @@
     </section>
     <section class="act" data-title="照片">
       <h2>它有自己的<br>小日子。</h2>
-      <p>有动静时，它会盯着你的鼠标看；没什么事，它就打个盹。</p>
+      <p>有动静时，它会盯着你的鼠标看；没什么事，它就打个盹，越久没人理，睡得越沉。</p>
       <p class="fine">停下鼠标几秒钟，看看会怎样。</p>
     </section>
     <section class="act" data-title="涂鸦">
       <h2>好奇心上来了。</h2>
       <p>晃一晃鼠标，它就开始捕猎。晃得越久，它越当真。</p>
       <p class="fine">在窗口里乱画几笔试试。</p>
+    </section>
+    <section class="act" data-title="正在播放">
+      <h2>它听得见节拍。</h2>
+      <p>打开“跟着音乐点头”，猫就会跟着 Spotify 正在放的歌点头。一首歌能把它从午睡里叫醒，音乐响着的时候，它也不会睡沉。</p>
+      <p class="fine">点播放器上的按钮就有声音，换首歌，看它换个节奏。</p>
     </section>
     <section class="act n" data-title="终端">
       <h2>有什么在动……</h2>
@@ -90,6 +96,7 @@
             <b style="background:linear-gradient(160deg,#f4e1c1,#d9b48a)"></b><b style="background:linear-gradient(160deg,#c9b8ff,#7d6bd6)"></b><b style="background:linear-gradient(160deg,#ffe9a6,#ffb95c)"></b>
           </div><div class="wait"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="3"/><circle id="ring" cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="56.5" stroke-dashoffset="56.5"/></svg><span id="waitText">先别动……</span></div></div>
           <div class="pane sketch"><canvas id="pad"></canvas><span>在这里飞快地乱画</span></div>
+          <div class="pane player"><div class="track"><div class="art" id="art"></div><div><b id="song"></b><span id="artist"></span></div></div><div class="eq" id="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="prog"><i id="prog"></i></div><div class="ctl"><button type="button" id="prev"><svg viewBox="0 0 24 24"><path d="M7 5v14M18 6v12l-9-6z"/></svg></button><button type="button" id="play" class="big"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5h3v14H8zM14 5h3v14h-3z"/></svg></button><button type="button" id="next"><svg viewBox="0 0 24 24"><path d="M17 5v14M6 6v12l9-6z"/></svg></button><button type="button" id="sound" class="sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none"/><path class="x" d="M17 9.5l5 5M22 9.5l-5 5" fill="none"/></svg></button></div></div>
           <div class="pane term" id="term"></div>
           <div class="pane install"><h3>安装 MeltyCat？</h3><p>挑一只猫，之后随时可以换。</p><div class="heads" id="heads"></div><a class="own" href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md#把你家的猫做成皮肤">或者用你家猫的照片做一只 →</a><div class="row"><a class="pill" id="dl3" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a class="pill ghost" id="dl4" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a></div></div>
         </div>
@@ -103,7 +110,7 @@
 <section class="end">
   <div class="faq">
     <div><h3>免费吗？</h3><p>免费。MeltyCat 以 MIT 协议开源，随便改、随便分享，做成你自己的猫。</p></div>
-    <div><h3>它会往外发什么？</h3><p>不用注册账号，也不做任何统计。它唯一会上网问的，是 GitHub 上有没有新版本。</p></div>
+    <div><h3>它会往外发什么？</h3><p>不用注册账号，也不做任何统计。它唯一会上网问的，是 GitHub 上有没有新版本。“跟着音乐点头”只听 Spotify，只在你的电脑上分析，不录音也不保存。</p></div>
     <div><h3>电脑弹出了安全提示。</h3><p>这是正常的：MeltyCat 还没有经过 Apple 或 Microsoft 签名，所以第一次打开要多点一下。它的每一行代码都在 GitHub 上公开。<a href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md#macos-11apple-芯片和-intel">Mac 步骤</a> · <a href="https://github.com/viztopia/meltycat/blob/main/README.zh-CN.md#windows-10--11x64">Windows 步骤</a></p></div>
   </div>
   <footer>
@@ -115,6 +122,7 @@
 </section>
 
 <script src="/cat.js"></script>
+<script src="/music.js"></script>
 <script src="/site.js"></script>
 </body>
 </html>

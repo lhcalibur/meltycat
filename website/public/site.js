@@ -9,12 +9,14 @@ const TEXT = {
     downloadWindows: 'Download for Windows', napping: 'Napping. Move to wake it.', hunting: 'Not now, it’s hunting.',
     holdStill: 'Hold still…', ask: '> tidy up the settings page', done: '● Done. The page is tidier now.',
     catLabel: name => `${name}, on the corner of the window`,
+    play: 'Play', pause: 'Pause', previous: 'Previous song', next: 'Next song', soundOn: 'Turn the sound on', mute: 'Mute',
   },
   'zh-CN': {
     names: ['海胆（Uni）', '橘虎斑', '奶牛猫', '黑猫', '狸花猫', '布偶猫', '布偶混血', '缅因猫', '西伯利亚猫'],
     downloadWindows: '下载 Windows 版', napping: '睡着了，动一动鼠标叫醒它。', hunting: '现在不行，它在捕猎。',
     holdStill: '先别动……', ask: '> 把设置页整理一下', done: '● 好了，设置页清爽多了。',
     catLabel: name => `${name}，趴在窗口的角上`,
+    play: '播放', pause: '暂停', previous: '上一首', next: '下一首', soundOn: '打开声音', mute: '静音',
   },
 }[document.documentElement.lang];
 const SKINS = [['uni', 'tuxedo'], ['orange-tabby', 'orange-tabby'], ['tuxedo', 'classic-tuxedo'], ['black', 'black'], ['li-hua', 'li-hua'], ['ragdoll', 'ragdoll'], ['ragdoll-mix', 'ragdoll-mix'], ['maine-coon', 'maine-coon'], ['siberian', 'siberian']].map(([id, file], i) => [id, TEXT.names[i], file]);
@@ -33,6 +35,8 @@ const $ = id => document.getElementById(id);
 const cat = $('cat'), crab = $('crab'), bubble = $('bubble'), win = $('win'), nav = $('nav');
 const acts = [...document.querySelectorAll('.act')], panes = [...document.querySelectorAll('.pane')], skies = [...$('sky').children];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MUSIC = panes.findIndex(p => p.classList.contains('player'));
+const NIGHT = acts.findIndex(a => a.classList.contains('n'));
 // The page's height in px. On a phone it's measured when the page loads or its width changes (a rotation), never
 // as toolbars slide; a desktop window is measured whenever it's resized.
 let screenWidth = 0, screenHeight = 0;
@@ -53,6 +57,10 @@ if (/Win/.test(navigator.userAgent)) {
 
 let k = 1, act = 0, drawn = '';
 let mouse = null, lastInput = null, night = null, pose = null;
+// Scribbling on a pad is slower work than shaking a mouse, so the page's cat takes the hunt's later stages twice as
+// soon as the app's does.
+MeltyCat.timing.levelTwoDelay /= 2;
+MeltyCat.timing.levelThreeDelay /= 2;
 const anim = new MeltyCat.Animation();
 const ctx = cat.getContext('2d');
 function sizeCat() {
@@ -137,23 +145,24 @@ function onScroll() {
   if (now !== act) setAct(now);
 }
 
-const SKY_TRACK = ['#F9B9AD', '#A8B6FF', '#DD7FA6', '#2F2866', '#FFD0AE'];
-const SKY_THUMB = ['#D58F86', '#7C88DB', '#AE5480', '#8F88CF', '#DDA27F'];
+const SKY_TRACK = ['#F9B9AD', '#A8B6FF', '#DD7FA6', '#BA82C6', '#2F2866', '#FFD0AE'];
+const SKY_THUMB = ['#D58F86', '#7C88DB', '#AE5480', '#8C5AA0', '#8F88CF', '#DDA27F'];
 function setAct(i) {
   const was = act;
   act = i;
   panes.forEach((p, j) => p.classList.toggle('on', j === i));
   $('wtitle').textContent = acts[i].dataset.title;
-  win.classList.toggle('dark', i === 3);
-  nav.classList.toggle('dark', i === 3);
-  document.documentElement.classList.toggle('night', i === 3);
+  win.classList.toggle('dark', i === NIGHT);
+  nav.classList.toggle('dark', i === NIGHT);
+  document.documentElement.classList.toggle('night', i === NIGHT);
   // A classic scrollbar sits outside the fixed sky and over whatever hosts the page, so it gets opaque colours
   // of its own that follow the sky.
   const root = document.documentElement.style;
   root.backgroundColor = SKY_TRACK[i];
   root.scrollbarColor = `${SKY_THUMB[i]} ${SKY_TRACK[i]}`;
-  if (i === 3) startNight();
-  else if (was === 3) endNight();
+  if (i === NIGHT) startNight();
+  else if (was === NIGHT) endNight();
+  if (i === MUSIC && player.playing) startSong();
 }
 
 // Pointer, buttons, wheel and keys alike count as input, as the session's idle time does in the app.
@@ -270,6 +279,90 @@ function stepNight(now, dt) {
   else anim.dozeForGuest(null);
 }
 
+// The cat gets beats at each song's tempo, as the app's beat tracker gives it Spotify's, and music.js plays the song
+// on the same steps once the reader turns the sound on. A song opens with a sway while the beat is still being found,
+// then the cat nods, as in the app.
+const FIND_BEAT = 1.6, AHEAD = .3;
+const groove = new MeltyCat.Groove(), bars = [...$('eq').children];
+const player = {song: 0, playing: true, sound: false, started: 0, step: 0, nextStep: null, firstBeat: null};
+const playIcon = $('playIcon'), soundButton = $('sound');
+function showSong() {
+  const {title, artist, bpm, art} = Band.songs[player.song];
+  $('song').textContent = title;
+  $('artist').textContent = `${artist} · ${bpm} BPM`;
+  $('art').style.background = art;
+  $('play').setAttribute('aria-label', player.playing ? TEXT.pause : TEXT.play);
+  playIcon.setAttribute('d', player.playing ? 'M8 5h3v14H8zM14 5h3v14h-3z' : 'M8 5v14l11-7z');
+  soundButton.setAttribute('aria-label', player.sound ? TEXT.mute : TEXT.soundOn);
+  soundButton.classList.toggle('on', player.sound);
+}
+// A song starting wakes the cat, as music does in the app.
+function startSong() {
+  player.started = performance.now() / 1000; player.nextStep = null; player.step = 0;
+  anim.lastActivity = player.started;
+  if (player.sound) Band.begin(player.song);
+}
+function stopSong() {
+  player.nextStep = null;
+  Band.end();
+}
+function changeSong(by) {
+  player.song = (player.song + by + Band.songs.length) % Band.songs.length; player.playing = true;
+  showSong(); startSong();
+}
+// Any of the player's buttons turns the sound on: pressing one is the reader asking for music.
+// Every press wakes the audio again, as a phone can suspend it at any time; turning the sound on lays the song's
+// steps out afresh, so none are lost to audio that was still starting.
+function hear() {
+  if (!Band.unlock() || player.sound) return;
+  player.sound = true;
+  if (player.playing) { player.nextStep = null; Band.begin(player.song); }
+  showSong();
+}
+$('prev').setAttribute('aria-label', TEXT.previous);
+$('next').setAttribute('aria-label', TEXT.next);
+$('prev').addEventListener('click', () => { hear(); changeSong(-1); });
+$('next').addEventListener('click', () => { hear(); changeSong(1); });
+$('play').addEventListener('click', () => {
+  hear();
+  player.playing = !player.playing;
+  showSong();
+  if (player.playing) startSong(); else stopSong();
+});
+soundButton.addEventListener('click', () => {
+  if (player.sound) { player.sound = false; Band.end(); showSong(); } else hear();
+});
+showSong();
+function stepMusic(now, dt) {
+  const on = act === MUSIC && player.playing;
+  const song = Band.songs[player.song], period = 60 / song.bpm;
+  const length = song.bars * 4 * period;
+  if (on) {
+    if (player.firstBeat !== null && now >= player.firstBeat + length) changeSong(1);
+    if (player.nextStep === null) { player.nextStep = now + .15; player.firstBeat = player.nextStep - player.step * period / 4; }
+    while (player.nextStep <= now + AHEAD && player.step < song.bars * 16) {
+      if (player.step % 4 === 0) groove.add([player.nextStep]);
+      if (player.sound) Band.play(player.song, player.step, player.nextStep);
+      player.step += 1; player.nextStep += period / 4;
+    }
+  } else if (player.nextStep !== null) stopSong();
+  const mode = reduce || !on ? 'off' : now - player.started < FIND_BEAT ? 'sway' : 'nod';
+  anim.groove = groove.update(now, mode);
+  if (act !== MUSIC) return;
+  const played = player.firstBeat === null ? 0 : Math.max(0, now - player.firstBeat);
+  $('prog').style.width = `${Math.min(100, 100 * played / length).toFixed(2)}%`;
+  const since = on && player.firstBeat !== null && now >= player.firstBeat ? now - player.firstBeat : -1;
+  const beat = Math.floor(since / period), age = since - beat * period;
+  const level = since >= 0 && !reduce ? Math.max(0, 1 - age / (.8 * period)) : 0;
+  // With the sound on, the bars show the music itself; without it, a bounce on each beat.
+  const heard = player.sound && on ? Band.levels(bars.length) : null;
+  bars.forEach((b, i) => {
+    if (heard) { b.style.transform = `scaleY(${(.08 + .92 * heard[i] ** 1.4).toFixed(3)})`; return; }
+    const r = Math.abs(Math.sin(beat * 12.9898 + i * 78.233) * 43758.5453) % 1, h = .35 + .65 * r;
+    b.style.transform = `scaleY(${(.15 + (on ? .3 : 0) + .55 * level * h).toFixed(3)})`;
+  });
+}
+
 const heads = $('heads');
 heads.innerHTML = SKINS.map(([id, name], i) => `<button type="button" data-id="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === skin}" style="background-position:${i * 12.5}% 0"></button>`).join('');
 heads.addEventListener('click', e => {
@@ -321,7 +414,8 @@ function tick(ms) {
   render(pose);
   if (act === 1) drawRing(now);
   if (act === 2) fadePad();
-  if (act === 3) drawTerm(ms);
+  if (act === NIGHT) drawTerm(ms);
+  stepMusic(now, dt);
   if (poof) {
     drawPoof(pp);
     if (pp >= 1) { poof = null; drawn = ''; }

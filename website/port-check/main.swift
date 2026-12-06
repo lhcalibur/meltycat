@@ -51,6 +51,12 @@ var petted = Pose(cursor: CGPoint(x: 60, y: 20)); petted.squint = 1; petted.eyeO
 poses.append(petted)
 var note = petted; note.petIsNote = true; note.petSymbolCount = 1; note.tailDirection = -1; note.tailWave = 0.8; note.tailWavePhase = 2
 poses.append(note)
+// Nodding to music moves and turns the head as a whole, awake and in a light sleep.
+for (nod, tilt, alert) in [(1.0, 0.0, 1.0), (0.6, 1.0, 1.0), (0.0, -1.0, 1.0), (0.8, -0.6, 0.0)] {
+    var groove = Pose(cursor: CGPoint(x: 260, y: 40)); groove.grooveNod = nod; groove.grooveTilt = tilt
+    if alert == 0 { groove.alert = 0; groove.eyeOpen = 0; groove.tailMotion = 0.5 }
+    poses.append(groove)
+}
 
 func json(_ p: Pose) -> [String: Any] {
     ["cursor": ["x": p.cursor.x, "y": p.cursor.y], "swing": p.swing, "curl": p.curl, "eyeOpen": p.eyeOpen,
@@ -58,7 +64,8 @@ func json(_ p: Pose) -> [String: Any] {
      "dreamCount": p.dreamCount, "hunt": p.hunt, "brace": p.brace, "tailTwitch": p.tailTwitch, "chatter": p.chatter,
      "chatterAge": p.chatterAge, "earTwitch": p.earTwitch, "chatterCode": p.chatterCode, "squint": p.squint,
      "petSymbolAge": p.petSymbolAge, "petSymbolCount": p.petSymbolCount, "pawTuckLeft": p.pawTuckLeft,
-     "pawTuckRight": p.pawTuckRight, "tailWave": p.tailWave, "tailWavePhase": p.tailWavePhase, "petIsNote": p.petIsNote]
+     "pawTuckRight": p.pawTuckRight, "tailWave": p.tailWave, "tailWavePhase": p.tailWavePhase, "petIsNote": p.petIsNote,
+     "grooveNod": p.grooveNod, "grooveTilt": p.grooveTilt]
 }
 try! JSONSerialization.data(withJSONObject: poses.map(json)).write(to: URL(fileURLWithPath: "\(out)/poses.json"))
 

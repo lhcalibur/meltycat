@@ -18,7 +18,7 @@ After a change to the renderer, the animation or a built-in skin:
    cd macos/Sources
    swiftc -O -swift-version 5 -framework CoreGraphics -framework ImageIO -framework CoreText \
      CatRenderer.swift Animation.swift Placement.swift Cadence.swift Localization.swift MenuIcon.swift SkinSpec.swift \
-     SkinLibrary.swift Poof.swift Updates.swift Encounters.swift CrabRenderer.swift \
+     SkinLibrary.swift Poof.swift Updates.swift Encounters.swift Scripted.swift CrabRenderer.swift Groove.swift \
      ../../website/port-check/main.swift -o /tmp/meltycat-port-check
    cd ../..
    mkdir -p /tmp/port-check && /tmp/meltycat-port-check . /tmp/port-check
@@ -26,8 +26,8 @@ After a change to the renderer, the animation or a built-in skin:
    python3 -m http.server 8766 --bind 127.0.0.1 --directory /tmp/port-check
    ```
 
-   Open http://127.0.0.1:8766/. A faithful port differs only in anti-aliased edges: on 2026-12-02 the worst cell had
-   166 pixels (of 206,080) off by more than 64, and the picture below the numbers shows reference, port and
+   Open http://127.0.0.1:8766/. A faithful port differs only in anti-aliased edges: on 2026-12-05 (46 poses, nodding
+   included) the worst cell had 166 pixels (of 206,080) off by more than 64, and the picture below the numbers shows reference, port and
    difference for the four worst cells.
 
 ## The small sprites
