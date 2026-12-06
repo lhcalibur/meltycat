@@ -228,6 +228,7 @@ enum CatRenderer {
         let tucks = pawTucks(pose, spec)
         let brace = upperBodyBrace(pose, headroom)
         drawTail(g, pose, spec, brace)
+        drawTailAccessories(g, pose, spec)
         let paintBody = { (g: CGContext) in
             let body = bodyOutline(brace, spec)
             let farPaw = drawFarFrontPaw(g, spec, lift: brace,
@@ -479,6 +480,22 @@ enum CatRenderer {
     private static func drawAccessories(_ g: CGContext, _ spec: SkinSpec, _ part: Mark.Part, front: Bool,
                                         _ frame: MarkFrame) {
         drawMarks(g, spec.accessories.filter { $0.mark.part == part && $0.front == front }.map(\.mark), frame)
+    }
+
+    // Tail accessories: x along the tail toward the tip, y across it, from the spine point they are tied at.
+    private static func drawTailAccessories(_ g: CGContext, _ pose: Pose, _ spec: SkinSpec) {
+        let worn = spec.accessories.filter { $0.mark.part == .tail }
+        if worn.isEmpty { return }
+        let spine = tailSpine(pose, longhair: spec.isLonghair)
+        for item in worn {
+            let i = Int(item.at.rounded())
+            let before = spine[max(0, i - 1)], after = spine[min(tailSegments, i + 1)]
+            g.saveGState()
+            g.translateBy(x: spine[i].x, y: spine[i].y)
+            g.rotate(by: atan2(after.y - before.y, after.x - before.x))
+            drawMarks(g, [item.mark], MarkFrame(settle: 0, brace: 0) { _, _, p in p })
+            g.restoreGState()
+        }
     }
 
     private static func markPath(_ mark: Mark, mirrored: Bool, _ frame: MarkFrame) -> CGMutablePath {

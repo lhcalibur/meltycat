@@ -61,6 +61,8 @@ struct Accessory {
     var mark: Mark
     // Behind the head or body it rides on, or over it.
     var front: Bool
+    // For the tail: the segment, 0 at the base to 24 at the tip, that the shape is tied at.
+    var at: CGFloat
 }
 
 struct TailBand {
@@ -185,11 +187,19 @@ extension SkinSpec {
             guard let object = item as? [String: Any] else { throw SkinError("accessories[\(index)]: must be an object") }
             let at = "accessories[\(index)]."
             let fields = Fields(object, at: at)
-            let mark = try Self.mark(fields, body: bodyName)
-            if mark.part != .head && mark.part != .body { throw SkinError("\(at)part: accessories go on head or body") }
+            // Every body has a tail to tie something to, so tail accessories skip the longhair-only check of marks.
+            let onTail = try fields.string("part") == "tail"
+            var mark = try Self.mark(fields, body: onTail ? "longhair" : bodyName)
+            if mark.part != .head && mark.part != .body && mark.part != .tail {
+                throw SkinError("\(at)part: accessories go on head, body or tail")
+            }
+            // Worn things sit on the head, so they turn with it instead of floating in front of its curve.
+            let depth = try fields.number("depth")
+            if mark.part == .head && depth == nil { mark.depth = 0 }
             let layer = try fields.string("layer") ?? "front"
             if layer != "front" && layer != "back" { throw SkinError("\(at)layer: expected front or back") }
-            return Accessory(mark: mark, front: layer == "front")
+            let segment = (try fields.number("at")).map { min(max($0, 0), 24) } ?? 20
+            return Accessory(mark: mark, front: layer == "front", at: segment)
         }
 
         let bandList = try fields.array("tailBands") ?? []
