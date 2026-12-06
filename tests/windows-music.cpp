@@ -9,14 +9,27 @@ int main() {
     const music::Snapshot quiet;
     const music::Snapshot failed{now, {}, music::CaptureStatus::Unavailable};
     const music::Snapshot sounded{now, now - 100ms};
-    const auto nod = music::HeadMotion(sounded, now, false);
-    const auto reduced = music::HeadMotion(sounded, now, true);
-    const auto paused = music::HeadMotion(sounded, now + 1s, false);
     if (music::SupportsBuild(19045) || !music::SupportsBuild(20348) || !music::SupportsBuild(22000) ||
         quiet.Present(now) || failed.Present(now) || !sounded.Present(now + 4999ms) ||
-        sounded.Present(now + 5s) || nod.y <= 0 || reduced.x != 0 || reduced.y != 0 ||
-        paused.x != 0 || paused.y != 0) return 1;
-    std::cout << "PASS music build gate, failure and silence, five-second presence, reduced motion and nod\n";
+        sounded.Present(now + 5s) || failed.Mode(now) != music::GrooveMode::Off ||
+        sounded.Mode(now) != music::GrooveMode::Nod || sounded.Mode(now + 601ms) != music::GrooveMode::Off ||
+        music::Snapshot{now, {}}.Mode(now) != music::GrooveMode::Sway) return 1;
+    std::cout << "PASS music build gate, failure and silence, and separate audio and head-motion holds\n";
+
+    music::Groove groove;
+    groove.Add({now + 2500ms, now + 500ms, now + 1s, now + 1500ms, now + 2s});
+    music::Motion firstPeak, nextPeak, between, faded;
+    for (int i = 0; i <= 335; ++i) {
+        const auto motion = groove.Update(now + i * 10ms, i < 260 ? music::GrooveMode::Nod : music::GrooveMode::Off);
+        if (i == 205) firstPeak = motion;
+        if (i == 235) between = motion;
+        if (i == 255) nextPeak = motion;
+        faded = motion;
+    }
+    if (std::abs(firstPeak.nod - 1) > 1e-9 || std::abs(nextPeak.nod - 1) > 1e-9 ||
+        firstPeak.tilt < 0.5 || nextPeak.tilt > -0.5 || between.nod != 0 ||
+        faded.nod != 0 || faded.tilt != 0 || groove.Amount() != 0) return 1;
+    std::cout << "PASS Mac groove peaks once per beat, alternates lean, and fades to rest\n";
 
     music::Tracker tracker;
     music::Snapshot stream{{}, {}, music::CaptureStatus::SpotifyInaudible};
@@ -78,6 +91,10 @@ int main() {
             errors.push_back(std::abs(seconds - std::round(2 * seconds) / 2) * 1000);
         }
     }
+    const auto allBeats = beats.TakeBeats();
+    if (allBeats.size() <= errors.size() || !std::is_sorted(allBeats.begin(), allBeats.end()) ||
+        !beats.TakeBeats().empty()) return 1;
+    std::cout << "PASS raw BTT timestamps are delivered once as a batch, including beats before nod mode\n";
     std::sort(errors.begin(), errors.end());
     if (errors.size() < 30 || errors[errors.size() / 2] > 35) {
         std::cerr << "FAIL 120 BPM capture-clock test: " << errors.size() << " beats, median error "

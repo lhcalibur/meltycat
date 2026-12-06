@@ -25,12 +25,13 @@ struct Driver {
     cat::Animation::Clock::time_point now = cat::Animation::Clock::time_point{} + 120s;
     LONG previousX = 100;
     DWORD inputTick = 1000;
+    music::Motion groove;
 
     cat::Pose Frame(LONG x, bool overCat = false, bool newPerch = false, bool sleepGame = false, bool music = false) {
         if (x != previousX) ++inputTick;
         previousX = x;
         animation.Observe(now, POINT{x, 80}, inputTick, 1.0f, overCat, newPerch, sleepGame, music);
-        const auto pose = animation.Sample(now, Gdiplus::PointF{static_cast<float>(x), 80.0f}, 1.0f, newPerch);
+        const auto pose = animation.Sample(now, Gdiplus::PointF{static_cast<float>(x), 80.0f}, 1.0f, newPerch, groove);
         now += 10ms;
         return pose;
     }
@@ -249,14 +250,18 @@ void CheckMusicLife(int& failures) {
     cat.Frame(100, false, false, false, true);
     Check(cat.animation.SleepInterruption() == cat::Animation::Interruption::Music && !cat.animation.AsleepFromInput(),
           "music: confirmed playback wakes deep sleep without a hunt gesture", failures);
-    bool deepWhilePlaying = false, hunted = false;
+    cat.groove = {1, -1};
+    bool deepWhilePlaying = false, hunted = false, noddedWithEyesClosed = false;
     for (int i = 0; i < 5000; ++i) {
         const auto pose = cat.Frame(100, false, false, false, true);
         deepWhilePlaying |= cat.animation.DeepAsleep();
         hunted |= pose.hunt > 0;
+        noddedWithEyesClosed |= cat.animation.AsleepFromInput() && pose.eyeOpen == 0 &&
+                                pose.grooveNod > 0.9f && pose.grooveTilt < -0.9f;
     }
     Check(!deepWhilePlaying && !hunted && cat.animation.AsleepFromInput(),
           "music: a long song permits light sleep but prevents deep sleep and hunting", failures);
+    Check(noddedWithEyesClosed, "music: light sleep keeps the full groove", failures);
     cat.Frame(100);
     cat.Hold(100, 2999);
     Check(!cat.animation.DeepAsleep(), "music: a full light phase follows logical playback end", failures);
@@ -269,6 +274,23 @@ void CheckMusicLife(int& failures) {
     Check(!shortSong.animation.DeepAsleep(), "music: the normal six-second idle follows a short song ending awake", failures);
     shortSong.Frame(100);
     Check(shortSong.animation.DeepAsleep(), "music: a short song leaves both idle and first-light intervals", failures);
+
+    Driver yielding;
+    yielding.groove = {1, 1};
+    const auto full = yielding.Hold(100, 40);
+    yielding.animation.AttendGuest(guest, Level::LevelZero);
+    const auto entering = yielding.Frame(100);
+    const auto attending = yielding.Hold(100, 30);
+    yielding.animation.ReleaseGuest();
+    const auto leaving = yielding.Frame(100);
+    const auto released = yielding.Hold(100, 30);
+    Check(full.grooveNod == 1 && entering.grooveNod > 0.9f && entering.grooveNod < 1 &&
+          attending.grooveNod == 0 && leaving.grooveNod > 0 && leaving.grooveNod < 0.1f && released.grooveNod == 1,
+          "music: an attending guest smoothly takes and releases the groove", failures);
+    cat::Pose hunting{};
+    for (int i = 0; i < 70; ++i) hunting = yielding.Frame(i % 2 ? 100 : 124);
+    Check(hunting.hunt > 0 && hunting.grooveNod == 0 && hunting.grooveTilt == 0,
+          "music: a real hunt takes priority over nod and tilt", failures);
 }
 
 void CheckDozeAndPeek(int& failures) {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "groove.h"
+
 #include <windows.h>
 
 #include <chrono>
@@ -9,7 +11,6 @@
 
 namespace music {
 
-using Clock = std::chrono::steady_clock;
 constexpr bool SupportsBuild(DWORD build) { return build >= 20348; }
 bool Supported();
 
@@ -21,23 +22,23 @@ struct Snapshot {
     CaptureStatus status = CaptureStatus::Ready;
 
     bool Present(Clock::time_point now) const;
+    GrooveMode Mode(Clock::time_point now) const;
 };
-
-struct Motion { float x = 0, y = 0; };
-Motion HeadMotion(const Snapshot& sound, Clock::time_point now, bool reduceMotion);
 
 class Capture {
 public:
     ~Capture();
     void SetEnabled(bool enabled);
     Snapshot Read();
+    Snapshot Take(std::vector<Clock::time_point>& beats);
 
 private:
     void Run();
-    void Publish(Snapshot state);
+    void Publish(Snapshot state, const std::vector<Clock::time_point>& beats = {});
 
     std::mutex lock_;
     Snapshot state_;
+    std::vector<Clock::time_point> beats_;
     std::thread worker_;
     HANDLE stop_ = nullptr;
     bool enabled_ = false;

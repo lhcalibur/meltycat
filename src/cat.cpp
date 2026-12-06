@@ -241,9 +241,9 @@ HeadPosition PositionHead(const Pose& pose, float lift, bool longhair) {
     const float droop = 1.0f - pose.alert;
     const float settle = droop * droop;
     const float sleepDrop = 5.8f + (longhair ? 3.0f : 0.0f);
-    return {gaze, {center.X + gaze.x * 1.6f + settle * 5.5f + pose.musicX,
-                   center.Y + gaze.y * 1.25f + droop * sleepDrop + pose.musicY},
-            -4.0f * gaze.x - 17.0f * droop, settle};
+    return {gaze, {center.X + gaze.x * 1.6f + settle * 5.5f + pose.grooveTilt * 1.2f,
+                   center.Y + gaze.y * 1.25f + droop * sleepDrop + pose.grooveNod * 2.4f},
+            -4.0f * gaze.x - 17.0f * droop + 5.0f * pose.grooveTilt, settle};
 }
 
 void DrawEye(Graphics& g, float side, const Gaze& gaze, const Gaze& pupilAim, const Pose& pose,
@@ -846,7 +846,7 @@ bool Pose::SameDrawing(const Pose& other) const {
         chatter != other.chatter || earTwitch != other.earTwitch || squint != other.squint ||
         pawTuckLeft != other.pawTuckLeft || pawTuckRight != other.pawTuckRight ||
         tailWave != other.tailWave || blendDozeEyes != other.blendDozeEyes ||
-        musicX != other.musicX || musicY != other.musicY) return false;
+        grooveNod != other.grooveNod || grooveTilt != other.grooveTilt) return false;
     if (alert != 0 && (cursor.X != other.cursor.X || cursor.Y != other.cursor.Y)) return false;
     if (tailWave != 0 && tailWavePhase != other.tailWavePhase) return false;
     if (chatter != 0 && (chatterAge != other.chatterAge || chatterCode != other.chatterCode)) return false;

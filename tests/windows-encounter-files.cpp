@@ -388,10 +388,10 @@ void CheckPerchRasterReuse() {
             PresentCat(window, reused, cache, after, before, false) &&
             std::memcmp(full.Pixels(), reused.Pixels(), bytes) == 0;
     };
-    musicFrame.pose.musicX = 1.0f;
+    musicFrame.pose.grooveTilt = 1.0f;
     Check(provesRedraw(frame, musicFrame), L"a sway-only pose change redraws the Win32 layer");
-    musicFrame.pose.musicX = 0;
-    musicFrame.pose.musicY = 2.0f;
+    musicFrame.pose.grooveTilt = 0;
+    musicFrame.pose.grooveNod = 1.0f;
     Check(provesRedraw(frame, musicFrame), L"a nod-only pose change redraws the Win32 layer");
     if (window) DestroyWindow(window);
     frame.pose.eyeOpen = 0.6f;

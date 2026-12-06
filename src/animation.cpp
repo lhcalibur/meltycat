@@ -298,7 +298,8 @@ std::string_view Animation::AdvanceChatter(float dt) {
     return morseLetters[chatterWords[chatterWord_][chatterLetter_] - 'a'];
 }
 
-Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tailDirection, bool newPerch) {
+Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tailDirection, bool newPerch,
+                       music::Motion groove) {
     const auto elapsed = lastFrame_ ? now - *lastFrame_ : Clock::duration::zero();
     const float dt = std::min(std::chrono::duration<float>(elapsed).count(), 0.08f);
     lastFrame_ = now;
@@ -479,13 +480,18 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
     // While the tail ripples, the ordinary swing eases down to half its reach.
     const auto peekTarget = peeking && guestRequest_->aimedPeek
         ? std::optional<Gdiplus::PointF>(guestRequest_->target) : std::nullopt;
+    const bool playerHasCat = petting_ || playerHunting;
+    const bool free = !playerHasCat && !attentionOnGuest_ && !dozing && peek_ == 0;
+    grooveWeight_ = Approach(grooveWeight_, free ? 1.0f : 0.0f, dt / 0.25f);
+    const float yielding = grooveWeight_ * (1.0f - hunt) * (1.0f - brace) * (1.0f - squint);
     return {gaze_, swing * (1.0f - 0.5f * poseAmount) * tailMotion_, curl * curl * tailMotion_ * alert_, eyelid,
             tailDirection, alert_,
             tailMotion_, dreamAge, visibleDreams, hunt, brace, tailTwitch, chatter_,
             chatterCode.empty() ? -1.0f : chatterAge_, earTwitch, chatterCode, squint, petSymbolAge,
             sleepGame_ ? 0 : petSymbolCount_,
             smooth(pawTuckLeft_), smooth(pawTuckRight_), poseAmount,
-            wavePhase, petIsNote_, dozing && alert_ > 0, peekTarget};
+            wavePhase, petIsNote_, dozing && alert_ > 0, peekTarget,
+            static_cast<float>(groove.nod * yielding), static_cast<float>(groove.tilt * yielding)};
 }
 
 } // namespace cat

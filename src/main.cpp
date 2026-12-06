@@ -26,6 +26,7 @@
 #include <optional>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -498,8 +499,10 @@ struct App {
     DreamRaster dreams;
     cat::Animation animation;
     music::Capture musicCapture;
-    music::Motion musicPose;
-    Clock::time_point musicPoseAt{};
+    music::Groove groove;
+    std::vector<Clock::time_point> heardBeats;
+    music::Motion groovePose;
+    std::optional<Clock::time_point> grooveAt;
     encounters::Runtime encounters;
     encounters::Library encounterLibrary;
     encounters::ScriptedStage scriptedStage;
@@ -621,7 +624,8 @@ struct App {
         const auto inputTick = GetLastInputInfo(&input) ? std::optional<DWORD>(input.dwTime) : std::nullopt;
         const bool paused = Paused();
         musicCapture.SetEnabled(trayMenu.MusicEnabled() && !paused);
-        const auto sound = musicCapture.Read();
+        const auto sound = musicCapture.Take(heardBeats);
+        groove.Add(heardBeats);
         const bool musicPresent = sound.Present(now);
         const bool switchedWindow = observed && displayed && displayed->placement.target != placement.target;
         animation.Observe(now, cursor, inputTick, placement.scale, overCat, switchedWindow,
@@ -653,6 +657,10 @@ struct App {
         else guest.ApplyRequest(animation);
         encountersWindow.SetTryAvailable(encountersFocused && free && !scriptedStage.Active());
 
+        if (!grooveAt || now - *grooveAt >= frameInterval * 2) {
+            groovePose = groove.Update(now, reduceMotion ? music::GrooveMode::Off : sound.Mode(now));
+            grooveAt = now;
+        }
         if (!hasPerch) {
             if (displayed) ShowWindow(overlay, SW_HIDE);
             displayed.reset();
@@ -660,16 +668,7 @@ struct App {
             return poofs.empty() && !presence.Settling() ? noPerchInterval : frameInterval;
         }
 
-        auto pose = animation.Sample(now, localCursor, placement.tailDirection, newPerch);
-        if (!musicPresent || reduceMotion || scriptedStage.Active() || pose.hunt > 0 || pose.eyeOpen == 0) {
-            musicPose = {};
-            musicPoseAt = {};
-        } else if (now - musicPoseAt >= frameInterval * 2) {
-            musicPose = music::HeadMotion(sound, now, reduceMotion);
-            musicPoseAt = now;
-        }
-        pose.musicX = musicPose.x;
-        pose.musicY = musicPose.y;
+        const auto pose = animation.Sample(now, localCursor, placement.tailDirection, newPerch, groovePose);
         const bool arriving = arrival.has_value();
         BYTE opacity = 255;
         if (arrival) {
@@ -683,10 +682,11 @@ struct App {
         auto nextFrame = (presence.Settling() || arrival || !poofs.empty() || guestAnimating ||
                                 scriptedStage.Active()) ? frameInterval
             : PerchFrameInterval(pose, inputTick && GetTickCount() - *inputTick < 800);
-        if (musicPresent && !reduceMotion && !scriptedStage.Active()) nextFrame = std::min(nextFrame, frameInterval * 2);
+        if ((musicPresent && !reduceMotion) || groove.Amount() > 0)
+            nextFrame = std::min(nextFrame, frameInterval * 2);
         const bool resting = pose.alert == 0 && pose.eyeOpen == 0 && pose.tailMotion == 0 && pose.dreamCount == 0 &&
                              pose.earTwitch == 0 && pose.squint == 0 && pose.petSymbolCount == 0 &&
-                             pose.musicX == 0 && pose.musicY == 0;
+                             pose.grooveNod == 0 && pose.grooveTilt == 0;
         const auto& skin = trayMenu.ActiveSkin();
         if (!arriving && resting && samePlacement && displayed->resting && displayed->skin == skin &&
             !guestChanged &&
