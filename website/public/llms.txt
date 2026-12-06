@@ -5,7 +5,8 @@
 What it does:
 
 - Lounges on the top-right corner of the window you're using, and follows you when you switch windows.
-- Watches your pointer, naps when nothing's going on, and hunts when you shake the pointer; the longer you shake, the more seriously it takes the job. It likes being petted.
+- Watches your pointer, naps when nothing's going on (more deeply the longer it's left alone), and hunts when you shake the pointer; the longer you shake, the more seriously it takes the job. It likes being petted.
+- Nods along to music if you turn it on in the menu (Spotify only for now; macOS 14.2+ or Windows 11). The sound is analysed on the computer and never recorded or saved.
 - Nine built-in cats (tuxedo, orange tabby, black, li hua, ragdoll, Maine Coon, Siberian and more). You can make your own: paste the built-in guide into an AI that can read images, add photos of your cat, and import the .meltycat file it writes.
 - Encounters (optional, off by default): a little crab sometimes sneaks over while the cat naps. Connect Claude Code or Codex and it also visits while your AI is working on a request. The Paper Ball drops onto the cat's head when you throw a file away; MeltyCat only counts the items in the Trash or Recycle Bin. Encounters are small .meltyencounter data files, so you can add ones others made or have an AI write one. The connection only signals that the AI is busy; it never shares prompts, files, paths or tool names.
 - No account, no analytics. The only network request is a check for a newer GitHub release.
