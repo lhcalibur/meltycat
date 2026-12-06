@@ -9,12 +9,14 @@ const TEXT = {
     downloadWindows: 'Download for Windows', napping: 'Napping. Move to wake it.', hunting: 'Not now, it’s hunting.',
     holdStill: 'Hold still…', ask: '> tidy up the settings page', done: '● Done. The page is tidier now.',
     catLabel: name => `${name}, on the corner of the window`,
+    play: 'Play', pause: 'Pause', previous: 'Previous song', next: 'Next song',
   },
   'zh-CN': {
     names: ['海胆（Uni）', '橘虎斑', '奶牛猫', '黑猫', '狸花猫', '布偶猫', '布偶混血', '缅因猫', '西伯利亚猫'],
     downloadWindows: '下载 Windows 版', napping: '睡着了，动一动鼠标叫醒它。', hunting: '现在不行，它在捕猎。',
     holdStill: '先别动……', ask: '> 把设置页整理一下', done: '● 好了，设置页清爽多了。',
     catLabel: name => `${name}，趴在窗口的角上`,
+    play: '播放', pause: '暂停', previous: '上一首', next: '下一首',
   },
 }[document.documentElement.lang];
 const SKINS = [['uni', 'tuxedo'], ['orange-tabby', 'orange-tabby'], ['tuxedo', 'classic-tuxedo'], ['black', 'black'], ['li-hua', 'li-hua'], ['ragdoll', 'ragdoll'], ['ragdoll-mix', 'ragdoll-mix'], ['maine-coon', 'maine-coon'], ['siberian', 'siberian']].map(([id, file], i) => [id, TEXT.names[i], file]);
@@ -33,6 +35,8 @@ const $ = id => document.getElementById(id);
 const cat = $('cat'), crab = $('crab'), bubble = $('bubble'), win = $('win'), nav = $('nav');
 const acts = [...document.querySelectorAll('.act')], panes = [...document.querySelectorAll('.pane')], skies = [...$('sky').children];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MUSIC = panes.findIndex(p => p.classList.contains('player'));
+const NIGHT = acts.findIndex(a => a.classList.contains('n'));
 // The page's height in px. On a phone it's measured when the page loads or its width changes (a rotation), never
 // as toolbars slide; a desktop window is measured whenever it's resized.
 let screenWidth = 0, screenHeight = 0;
@@ -137,23 +141,24 @@ function onScroll() {
   if (now !== act) setAct(now);
 }
 
-const SKY_TRACK = ['#F9B9AD', '#A8B6FF', '#DD7FA6', '#2F2866', '#FFD0AE'];
-const SKY_THUMB = ['#D58F86', '#7C88DB', '#AE5480', '#8F88CF', '#DDA27F'];
+const SKY_TRACK = ['#F9B9AD', '#A8B6FF', '#DD7FA6', '#BA82C6', '#2F2866', '#FFD0AE'];
+const SKY_THUMB = ['#D58F86', '#7C88DB', '#AE5480', '#8C5AA0', '#8F88CF', '#DDA27F'];
 function setAct(i) {
   const was = act;
   act = i;
   panes.forEach((p, j) => p.classList.toggle('on', j === i));
   $('wtitle').textContent = acts[i].dataset.title;
-  win.classList.toggle('dark', i === 3);
-  nav.classList.toggle('dark', i === 3);
-  document.documentElement.classList.toggle('night', i === 3);
+  win.classList.toggle('dark', i === NIGHT);
+  nav.classList.toggle('dark', i === NIGHT);
+  document.documentElement.classList.toggle('night', i === NIGHT);
   // A classic scrollbar sits outside the fixed sky and over whatever hosts the page, so it gets opaque colours
   // of its own that follow the sky.
   const root = document.documentElement.style;
   root.backgroundColor = SKY_TRACK[i];
   root.scrollbarColor = `${SKY_THUMB[i]} ${SKY_TRACK[i]}`;
-  if (i === 3) startNight();
-  else if (was === 3) endNight();
+  if (i === NIGHT) startNight();
+  else if (was === NIGHT) endNight();
+  if (i === MUSIC && player.playing) startSong();
 }
 
 // Pointer, buttons, wheel and keys alike count as input, as the session's idle time does in the app.
@@ -270,6 +275,62 @@ function stepNight(now, dt) {
   else anim.dozeForGuest(null);
 }
 
+// The page makes no sound: it hands the cat beats at each song's tempo, as the app's beat tracker does for Spotify.
+// A song opens with a sway while the beat is still being found, then the cat nods, as in the app.
+const SONGS = [
+  ['Window Seat', 'The Tabbies', 84, 'linear-gradient(150deg,#FFD3A1,#F7A3B5)'],
+  ['Tail Up', 'Velvet Paws', 118, 'linear-gradient(150deg,#8FC8FF,#B9A6FF)'],
+  ['Midnight Zoomies', 'Kit & the Kaboodles', 146, 'linear-gradient(150deg,#3E2B6E,#E88AAE)'],
+];
+const SONG_SECONDS = 45, FIND_BEAT = 1.6;
+const groove = new MeltyCat.Groove(), bars = [...$('eq').children], heights = bars.map(() => .2);
+const player = {song: 0, playing: true, at: 0, started: 0, nextBeat: null, lastBeat: null};
+const playIcon = $('playIcon');
+function showSong() {
+  const [title, artist, bpm, art] = SONGS[player.song];
+  $('song').textContent = title;
+  $('artist').textContent = `${artist} · ${bpm} BPM`;
+  $('art').style.background = art;
+  $('play').setAttribute('aria-label', player.playing ? TEXT.pause : TEXT.play);
+  playIcon.setAttribute('d', player.playing ? 'M8 5h3v14H8zM14 5h3v14h-3z' : 'M8 5v14l11-7z');
+}
+// A song starting wakes the cat, as music does in the app.
+function startSong() {
+  player.started = performance.now() / 1000; player.nextBeat = null;
+  anim.lastActivity = player.started;
+}
+function changeSong(by) {
+  player.song = (player.song + by + SONGS.length) % SONGS.length; player.at = 0; player.playing = true;
+  showSong(); startSong();
+}
+$('prev').setAttribute('aria-label', TEXT.previous);
+$('next').setAttribute('aria-label', TEXT.next);
+$('prev').addEventListener('click', () => changeSong(-1));
+$('next').addEventListener('click', () => changeSong(1));
+$('play').addEventListener('click', () => {
+  player.playing = !player.playing;
+  showSong();
+  if (player.playing) startSong();
+});
+showSong();
+function stepMusic(now, dt) {
+  const on = act === MUSIC && player.playing;
+  const period = 60 / SONGS[player.song][2];
+  if (on) {
+    player.at += dt;
+    if (player.at >= SONG_SECONDS) changeSong(1);
+    if (player.nextBeat === null) player.nextBeat = now + period / 2;
+    while (player.nextBeat <= now) { groove.add([player.nextBeat]); player.lastBeat = player.nextBeat; player.nextBeat += period; bars.forEach((_, i) => { heights[i] = .35 + .65 * Math.random(); }); }
+  } else player.nextBeat = null;
+  const mode = reduce || !on ? 'off' : now - player.started < FIND_BEAT ? 'sway' : 'nod';
+  anim.groove = groove.update(now, mode);
+  if (act !== MUSIC) return;
+  $('prog').style.width = `${(100 * player.at / SONG_SECONDS).toFixed(2)}%`;
+  const age = player.lastBeat === null ? 1e9 : now - player.lastBeat;
+  const level = on && !reduce ? Math.max(0, 1 - age / (.8 * period)) : 0;
+  bars.forEach((b, i) => { b.style.transform = `scaleY(${(.15 + (on ? .3 : 0) + .55 * level * heights[i]).toFixed(3)})`; });
+}
+
 const heads = $('heads');
 heads.innerHTML = SKINS.map(([id, name], i) => `<button type="button" data-id="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === skin}" style="background-position:${i * 12.5}% 0"></button>`).join('');
 heads.addEventListener('click', e => {
@@ -321,7 +382,8 @@ function tick(ms) {
   render(pose);
   if (act === 1) drawRing(now);
   if (act === 2) fadePad();
-  if (act === 3) drawTerm(ms);
+  if (act === NIGHT) drawTerm(ms);
+  stepMusic(now, dt);
   if (poof) {
     drawPoof(pp);
     if (pp >= 1) { poof = null; drawn = ''; }

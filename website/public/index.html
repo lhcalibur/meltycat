@@ -36,6 +36,7 @@
   <i style="background:linear-gradient(160deg,#FFD3A1,#F7A3B5)"></i>
   <i style="background:linear-gradient(160deg,#8FC8FF,#B9A6FF)"></i>
   <i style="background:linear-gradient(160deg,#FF9F6E,#C266C9)"></i>
+  <i style="background:linear-gradient(160deg,#E88AAE,#8C7BDD)"></i>
   <i style="background:linear-gradient(170deg,#1F2460,#3E2B6E)"></i>
   <i style="background:linear-gradient(160deg,#FFE3A6,#FFC2B4)"></i>
 </div>
@@ -57,13 +58,18 @@
     </section>
     <section class="act" data-title="photos">
       <h2>A life of its own.</h2>
-      <p>It watches your pointer when something catches its eye, and naps when nothing's going on.</p>
+      <p>It watches your pointer when something catches its eye, and naps when nothing's going on, more deeply the longer it's left alone.</p>
       <p class="fine">Hold still for a few seconds and see.</p>
     </section>
     <section class="act" data-title="sketch">
       <h2>Curiosity happens.</h2>
       <p>Shake the pointer and it starts to hunt. The longer you shake, the more seriously it takes the job.</p>
       <p class="fine">Scribble in the window to try it.</p>
+    </section>
+    <section class="act" data-title="Now Playing">
+      <h2>It feels the beat.</h2>
+      <p>Turn on Nod Along to Music and the cat nods to whatever Spotify is playing. A song wakes it from a nap, and it won't sleep deeply while the music's on.</p>
+      <p class="fine">Skip to another song and watch it change pace.</p>
     </section>
     <section class="act n" data-title="terminal">
       <h2>Something's moving…</h2>
@@ -89,6 +95,7 @@
             <b style="background:linear-gradient(160deg,#f4e1c1,#d9b48a)"></b><b style="background:linear-gradient(160deg,#c9b8ff,#7d6bd6)"></b><b style="background:linear-gradient(160deg,#ffe9a6,#ffb95c)"></b>
           </div><div class="wait"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="3"/><circle id="ring" cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="56.5" stroke-dashoffset="56.5"/></svg><span id="waitText">Hold still…</span></div></div>
           <div class="pane sketch"><canvas id="pad"></canvas><span>Scribble here, fast</span></div>
+          <div class="pane player"><div class="track"><div class="art" id="art"></div><div><b id="song"></b><span id="artist"></span></div></div><div class="eq" id="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="prog"><i id="prog"></i></div><div class="ctl"><button type="button" id="prev"><svg viewBox="0 0 24 24"><path d="M7 5v14M18 6v12l-9-6z"/></svg></button><button type="button" id="play" class="big"><svg viewBox="0 0 24 24"><path id="playIcon" d="M8 5h3v14H8zM14 5h3v14h-3z"/></svg></button><button type="button" id="next"><svg viewBox="0 0 24 24"><path d="M17 5v14M6 6v12l9-6z"/></svg></button></div></div>
           <div class="pane term" id="term"></div>
           <div class="pane install"><h3>Install MeltyCat?</h3><p>Pick a cat. You can change it anytime.</p><div class="heads" id="heads"></div><a class="own" href="https://github.com/viztopia/meltycat#make-your-own-cat">Or make one from a photo of your cat →</a><div class="row"><a class="pill" id="dl3" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-macos-universal.zip">macOS</a><a class="pill ghost" id="dl4" href="https://github.com/viztopia/meltycat/releases/latest/download/meltycat-windows-x64.zip">Windows</a></div></div>
         </div>
@@ -102,7 +109,7 @@
 <section class="end">
   <div class="faq">
     <div><h3>Is it free?</h3><p>Yes. MeltyCat is open source under the MIT License. Change it, share it, make it your own cat.</p></div>
-    <div><h3>What does it send?</h3><p>No account and no analytics. The only thing it asks the internet is whether GitHub has a newer release.</p></div>
+    <div><h3>What does it send?</h3><p>No account and no analytics. The only thing it asks the internet is whether GitHub has a newer release. Nod Along to Music listens only to Spotify, on your computer, and never records or saves the sound.</p></div>
     <div><h3>My computer warns me.</h3><p>That's expected: MeltyCat isn't signed by Apple or Microsoft yet, so the first launch needs one extra click. Every line of it is open on GitHub. <a href="https://github.com/viztopia/meltycat#macos-11-apple-silicon-and-intel">Mac steps</a> · <a href="https://github.com/viztopia/meltycat#windows-10--11-x64">Windows steps</a></p></div>
   </div>
   <footer>

@@ -17,7 +17,7 @@ function newPose(cursor) {
   return {cursor, swing: 0, curl: 0, eyeOpen: 1, tailDirection: 1, alert: 1, tailMotion: 1, dreamAge: 0,
     dreamCount: 0, hunt: 0, brace: 0, tailTwitch: 0, chatter: 0, chatterAge: -1, earTwitch: 0, chatterCode: '',
     squint: 0, petSymbolAge: 0, petSymbolCount: 0, pawTuckLeft: 0, pawTuckRight: 0, tailWave: 0, tailWavePhase: 0,
-    petIsNote: false};
+    petIsNote: false, grooveNod: 0, grooveTilt: 0};
 }
 
 // Affine transforms as CoreGraphics has them: x' = a x + c y + e, y' = b x + d y + f.
@@ -362,9 +362,9 @@ function positionHead(pose, lift, longhair) {
   const droop = 1 - pose.alert;
   const settle = droop * droop;
   return {gaze,
-    center: pt(center.x + gaze.x * 1.6 + settle * 5.5,
-      center.y + gaze.y * 1.25 + droop * (5.8 + (longhair ? longhairSleepDrop : 0))),
-    angle: -4 * gaze.x - 17 * droop, settle};
+    center: pt(center.x + gaze.x * 1.6 + settle * 5.5 + pose.grooveTilt * 1.2,
+      center.y + gaze.y * 1.25 + droop * (5.8 + (longhair ? longhairSleepDrop : 0)) + pose.grooveNod * 2.4),
+    angle: -4 * gaze.x - 17 * droop + 5 * pose.grooveTilt, settle};
 }
 
 function earPoint(side, x, y, twitch) {
@@ -866,6 +866,7 @@ class Animation {
     this.followingPlayer = false; this.guestKeptAwake = false; this.presentedAwake = false;
     this.lastCursorMotion = longAgo;
     this.attentionOnGuest = false; this.bracedAtGuest = false; this.catLooking = false;
+    this.groove = {nod: 0, tilt: 0}; this.grooveWeight = 0;
     this.nextCurl = this.uniform(10.5, 21);
     this.nextBlink = this.uniform(3, 7);
     this.nextTailPose = this.uniform(28, 52);
@@ -1250,9 +1251,56 @@ class Animation {
     pose.tailWave = poseAmount;
     pose.tailWavePhase = 2 * Math.PI * this.waveCycles * clamp01(posePhase);
     pose.petIsNote = this.petIsNote;
+    const free = !playerHasCat && guest === null && !dozing && this.peek === 0;
+    this.grooveWeight = approach(this.grooveWeight, free ? 1 : 0, dt / 0.25);
+    const yielding = this.grooveWeight * (1 - smoothHunt) * (1 - smoothBrace) * (1 - smoothSquint);
+    pose.grooveNod = this.groove.nod * yielding;
+    pose.grooveTilt = this.groove.tilt * yielding;
     return pose;
   }
 }
+
+// The head's motion, from -1 to 1: a dip on each beat with a lean that swaps sides, or a slow sway of its own
+// (Groove.swift). mode is 'off', 'sway' or 'nod'.
+class Groove {
+  constructor() {
+    this.amount = 0; this.nodBlend = 0; this.pending = []; this.lastBeat = null; this.period = 0.5; this.count = 0;
+    this.lastNow = null;
+  }
+
+  add(beats) {
+    this.pending.push(...beats);
+    this.pending.sort((a, b) => a - b);
+  }
+
+  update(now, mode) {
+    const dt = Math.min(Math.max(now - (this.lastNow ?? now), 0), 0.1);
+    this.lastNow = now;
+    while (this.pending.length && this.pending[0] <= now) {
+      const beat = this.pending.shift();
+      if (this.lastBeat !== null) this.period = Math.min(Math.max(beat - this.lastBeat, 0.25), 1.5);
+      this.lastBeat = beat;
+      this.count += 1;
+    }
+    this.amount = approach(this.amount, mode === 'off' ? 0 : 1, dt / (mode === 'off' ? 0.6 : 0.8));
+    this.nodBlend = approach(this.nodBlend, mode === 'nod' ? 1 : 0, dt / 0.5);
+    if (!(this.amount > 0)) return {nod: 0, tilt: 0};
+    const sway = Math.sin(2 * Math.PI * now / Groove.swayPeriod);
+    let dip = 0, lean = 0;
+    if (this.lastBeat !== null) {
+      const age = now - this.lastBeat;
+      const fall = 0.45 * this.period - Groove.attack;
+      const raw = age < Groove.attack ? age / Groove.attack : Math.max(0, 1 - (age - Groove.attack) / fall);
+      const u = clamp01(raw);
+      dip = u * u * (3 - 2 * u);
+      lean = (this.count % 2 === 0 ? 1 : -1) * Math.cos(Math.PI * Math.min(age / this.period, 1));
+    }
+    return {nod: this.amount * this.nodBlend * dip,
+      tilt: this.amount * ((1 - this.nodBlend) * sway + this.nodBlend * 0.6 * lean)};
+  }
+}
+Groove.swayPeriod = 2.6;
+Groove.attack = 0.05;
 
 // Skins: the .meltycat parser of SkinSpec.swift, format in skins/AI-GUIDE.md.
 
@@ -1514,5 +1562,5 @@ function parseSkin(text) {
   return spec;
 }
 
-return {GEO, newPose, draw, drawTrayIcon, hitsPettingArea, Animation, parseSkin};
+return {GEO, newPose, draw, drawTrayIcon, hitsPettingArea, Animation, Groove, parseSkin};
 })();
