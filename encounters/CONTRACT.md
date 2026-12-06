@@ -569,8 +569,11 @@ cat; unlike other input it doesn't reset the idle time, so the cat may doze ligh
 
 - **Presence.** Only sound confirmed audible counts: the build's own nod or sway decision is on. Output that is
   merely active, or a stream of exact zeros (as with a refused permission), never does. Presence holds through gaps
-  of up to 5 s *(provisional)*: a track change, a seek, a short pause. Not every song makes the cat nod, and nodding
-  needn't match between builds sample for sample.
+  of up to 5 s *(provisional)*: a track change, a seek, a short pause. Not every song makes the cat nod, and which
+  beats a build hears needn't match sample for sample.
+- **The motion** is the cat's own vocabulary and the same in every build: a dip on each beat with a lean that swaps
+  sides, a slow sway while the beat is unsure, eased in and out and giving way to petting, the hunt and guests
+  (macOS `Groove.swift` and the end of `Animation.sample`). It goes on in light sleep.
 - **Start** interrupts sleep: the cat wakes, not into the hunt.
 - **While it plays** the cat is awake or in light sleep, never deep.
 - **After.** A full first light phase (30 s) before deep sleep, counted from music's end (the last audible sound plus

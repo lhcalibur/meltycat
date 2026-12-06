@@ -37,9 +37,10 @@ struct FrontWindow: Equatable {
     var frame: CGRect
 }
 
-// Every app's windows, front to back. Clicking the desktop brings Finder forward without raising its windows: it may
-// have none on screen, or its front one may lie under another app's, where the cat would float over that one. Then
-// the cat stays on the window it was on if that one's corner still shows, or else takes the top window.
+// Every app's windows, front to back. The cat moves to the front app's window once that app has raised it above every
+// other app's. Clicking the desktop, or dragging a file from it to the Trash, brings Finder forward without raising
+// its windows: one of them may show elsewhere on the screen, but the reader is still where they were. Then the cat
+// stays on the window it was on if that one's corner still shows, or else takes the top window.
 func perchWindow(in windows: [FrontWindow], app pid: pid_t, previous: CGWindowID?) -> FrontWindow? {
     func front(of pid: pid_t) -> FrontWindow? {
         let own = windows.filter { $0.pid == pid }
@@ -49,7 +50,10 @@ func perchWindow(in windows: [FrontWindow], app pid: pid_t, previous: CGWindowID
         let corner = CGPoint(x: window.frame.maxX - 2, y: window.frame.minY + 2)
         return !windows.prefix { $0.id != window.id }.contains { $0.pid != window.pid && $0.frame.contains(corner) }
     }
-    if let chosen = front(of: pid), shows(chosen) { return chosen }
+    func raised(_ window: FrontWindow) -> Bool {
+        !windows.prefix { $0.id != window.id }.contains { $0.pid != window.pid }
+    }
+    if let chosen = front(of: pid), raised(chosen) { return chosen }
     if let kept = windows.first(where: { $0.id == previous }), shows(kept) { return kept }
     return windows.first.flatMap { front(of: $0.pid) }
 }
