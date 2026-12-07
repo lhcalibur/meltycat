@@ -55,6 +55,26 @@ struct Mark {
     var mirror: Bool
     var depth: CGFloat
     var side: Side
+    var dome: Dome? = nil
+    // Worn on the head with no depth of its own: it lies on the head's curved front.
+    var onHead = false
+}
+
+// A worn thing's volume: each point stands out from its depth by the height of an ellipsoid over this ellipse, so a
+// hat's crown turns further than its rim and the hat keeps its round look as the head turns.
+struct Dome {
+    // The front of the head as an ellipsoid that flattens to nothing at the outline, so braids and bows hung at the
+    // cheeks stay on it; the eyes (depth 15) and whiskers (10) sit close to its surface.
+    static let head = Dome(center: .zero, radius: CGSize(width: 32, height: 30), height: 16)
+
+    var center: CGPoint
+    var radius: CGSize
+    var height: CGFloat
+
+    func depth(at p: CGPoint, base: CGFloat) -> CGFloat {
+        let u = (p.x - center.x) / radius.width, v = (p.y - center.y) / radius.height
+        return base + height * max(1 - u * u - v * v, 0).squareRoot()
+    }
 }
 
 struct Accessory {
@@ -195,7 +215,11 @@ extension SkinSpec {
             }
             // Worn things sit on the head, so they turn with it instead of floating in front of its curve.
             let depth = try fields.number("depth")
-            if mark.part == .head && depth == nil { mark.depth = 0 }
+            if mark.part == .head && depth == nil { mark.depth = 0; mark.onHead = true }
+            if let dome = object["dome"] {
+                if mark.part != .head || mark.space != .head { throw SkinError("\(at)dome: only for head accessories in head space") }
+                mark.dome = try Self.dome(dome, at: "\(at)dome")
+            }
             let layer = try fields.string("layer") ?? "front"
             if layer != "front" && layer != "back" { throw SkinError("\(at)layer: expected front or back") }
             let segment = (try fields.number("at")).map { min(max($0, 0), 24) } ?? 20
@@ -225,6 +249,23 @@ extension SkinSpec {
         .head: [.head, .skull, .ear], .ear: [.ear], .body: [.body], .ruff: [.body], .tail: [.tail],
         .farPaw: [.body, .foot], .nearPaw: [.body, .foot], .paws: [.body, .foot],
     ]
+
+    private static func dome(_ value: Any, at: String) throws -> Dome {
+        let message = SkinError("\(at): expected {\"center\": [x, y], \"radius\": [rx, ry], \"height\": h} with radii of at least 1")
+        guard let object = value as? [String: Any] else { throw message }
+        let fields = Fields(object, at: "\(at).")
+        let pair = { (key: String) throws -> (CGFloat, CGFloat) in
+            guard let list = try fields.array(key), list.count == 2,
+                  let a = list[0] as? NSNumber, let b = list[1] as? NSNumber,
+                  a.doubleValue.isFinite, b.doubleValue.isFinite else { throw message }
+            return (CGFloat(a.doubleValue), CGFloat(b.doubleValue))
+        }
+        let center = try pair("center"), radius = try pair("radius")
+        guard let height = try fields.number("height"), radius.0 >= 1, radius.1 >= 1 else { throw message }
+        return Dome(center: CGPoint(x: min(max(center.0, -500), 500), y: min(max(center.1, -500), 500)),
+                    radius: CGSize(width: min(radius.0, 500), height: min(radius.1, 500)),
+                    height: min(max(height, 0), 30))
+    }
 
     private static func mark(_ fields: Fields, body: String) throws -> Mark {
         let at = fields.prefix

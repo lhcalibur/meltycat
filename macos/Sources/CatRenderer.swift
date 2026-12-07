@@ -161,7 +161,11 @@ private struct Gaze {
 
     // Project features from the front of a shallow head volume onto the drawing plane.
     func project(_ localX: CGFloat, _ localY: CGFloat, _ depth: CGFloat) -> CGPoint {
-        let turnedDepth = depth * cos(yaw) - localX * sin(yaw)
+        project(localX, localY, depth, pitchDepth: depth)
+    }
+
+    func project(_ localX: CGFloat, _ localY: CGFloat, _ depth: CGFloat, pitchDepth: CGFloat) -> CGPoint {
+        let turnedDepth = pitchDepth * cos(yaw) - localX * sin(yaw)
         return pt(localX * cos(yaw) + depth * sin(yaw), localY * cos(pitch) + turnedDepth * sin(pitch))
     }
 }
@@ -696,9 +700,15 @@ enum CatRenderer {
     private static func headFrame(_ pose: Pose, _ head: HeadPosition) -> MarkFrame {
         MarkFrame(settle: head.settle, brace: 0) { mark, mirrored, p in
             switch mark.space {
-            case .skull: longhairCheek(p.x, p.y, head.settle)
-            case .ear: earPoint(earSide(mark, mirrored: mirrored), p.x, p.y, pose.earTwitch)
-            default: head.gaze.project(p.x, p.y, mark.depth)
+            case .skull: return longhairCheek(p.x, p.y, head.settle)
+            case .ear: return earPoint(earSide(mark, mirrored: mirrored), p.x, p.y, pose.earTwitch)
+            default:
+                let base = { (q: CGPoint) in mark.onHead ? Dome.head.depth(at: q, base: 0) : mark.depth }
+                guard let dome = mark.dome else { return head.gaze.project(p.x, p.y, base(p)) }
+                // A hat turns sideways with its curve but moves up and down as one piece, with the top of the head it
+                // sits on: bands stacked down it stay joined, and it doesn't lift off the skull as the cat looks up.
+                let crown = pt(dome.center.x, dome.center.y - dome.radius.height)
+                return head.gaze.project(p.x, p.y, dome.depth(at: p, base: base(p)), pitchDepth: base(crown))
             }
         }
     }
