@@ -4,6 +4,7 @@
 #include <winrt/Windows.Data.Json.h>
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -28,6 +29,18 @@ std::vector<BYTE> Render(const Pose& pose, const SkinSpec& skin, int extraTop = 
     Gdiplus::Graphics graphics(&bitmap);
     graphics.TranslateTransform(0, float(cat::topPadding + extraTop));
     cat::Draw(graphics, pose, skin, float(cat::topPadding));
+    return pixels;
+}
+
+auto RenderTrayIcon(const SkinSpec& skin) {
+    constexpr int size = 32;
+    constexpr int stride = size * 4;
+    std::array<BYTE, size * stride> pixels{};
+    Gdiplus::Bitmap bitmap(size, size, stride, PixelFormat32bppPARGB, pixels.data());
+    {
+        Gdiplus::Graphics graphics(&bitmap);
+        cat::DrawTrayIcon(graphics, skin);
+    }
     return pixels;
 }
 
@@ -67,6 +80,7 @@ void CheckFixture(const char* filename, int& failures) {
     }
     auto bare = *skin;
     bare.accessories.clear();
+    Check(RenderTrayIcon(*skin) == RenderTrayIcon(bare), "tray icon draws the bare head", failures);
     const Pose awake{{56, 53}, 0, 0, 1, 1, 1, 1, 0, 0};
     auto left = awake;
     left.cursor = {-100, 53};

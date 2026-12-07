@@ -105,9 +105,9 @@ void DrawBodyMarks(Graphics& g, const GraphicsPath& clip, const SkinSpec& skin, 
 }
 
 template <typename Transform>
-void DrawAccessories(Graphics& g, const SkinSpec& skin, Part part, bool front, float settle,
-                     float brace, const Transform& transform) {
-    for (const auto& accessory : skin.accessories) {
+void DrawAccessories(Graphics& g, const std::vector<Accessory>& accessories, Part part, bool front,
+                     float settle, float brace, const Transform& transform) {
+    for (const auto& accessory : accessories) {
         const auto& mark = accessory.mark;
         if (mark.part != part || accessory.front != front) continue;
         if (mark.mirror) DrawMark(g, mark, true, settle, brace, transform);
@@ -524,7 +524,8 @@ void ShorthairHeadOutline(GraphicsPath& silhouette, const Pose& pose, float sett
     silhouette.CloseFigure();
 }
 
-void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift = 0) {
+void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift,
+              const std::vector<Accessory>& accessories) {
     const auto head = PositionHead(pose, lift, skin.longhair);
     const auto& gaze = head.gaze;
     const float settle = head.settle;
@@ -539,7 +540,7 @@ void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift = 
         default: return ProjectHeadMark(gaze, mark, point);
         }
     };
-    DrawAccessories(g, skin, Part::Head, false, settle, 0, transform);
+    DrawAccessories(g, accessories, Part::Head, false, settle, 0, transform);
     GraphicsPath face;
     if (longhair) {
         for (float side : {-1.0f, 1.0f}) {
@@ -574,7 +575,7 @@ void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift = 
         }
     }
     DrawChatterMarks(g, pose);
-    DrawAccessories(g, skin, Part::Head, true, settle, 0, transform);
+    DrawAccessories(g, accessories, Part::Head, true, settle, 0, transform);
     g.Restore(state);
 }
 
@@ -894,12 +895,12 @@ void Draw(Graphics& g, const Pose& pose, const SkinSpec& skin, float headroom) {
     const PawPress farFoot({70, 90}, -1.0f, pose.brace);
     const auto [farTuck, nearTuck] = PawTucks(pose, skin);
     DrawFarFrontPaw(g, farPaw, skin, upperBodyBrace, farFoot, farTuck);
-    DrawAccessories(g, skin, Part::Body, false, 0, upperBodyBrace, BodyMarkPoint);
+    DrawAccessories(g, skin.accessories, Part::Body, false, 0, upperBodyBrace, BodyMarkPoint);
     DrawBody(g, body, farPaw, skin, upperBodyBrace);
-    DrawAccessories(g, skin, Part::Body, true, 0, upperBodyBrace, BodyMarkPoint);
+    DrawAccessories(g, skin.accessories, Part::Body, true, 0, upperBodyBrace, BodyMarkPoint);
     DrawNearFrontPaw(g, body, skin, upperBodyBrace, pose.brace, nearTuck);
     if (skin.longhair) DrawLonghairRuff(g, upperBodyBrace, skin);
-    DrawHead(g, pose, skin, upperBodyBrace * fullHeadLift);
+    DrawHead(g, pose, skin, upperBodyBrace * fullHeadLift, skin.accessories);
     DrawDreams(g, pose);
     DrawPetSymbols(g, pose);
 }
@@ -934,7 +935,7 @@ void DrawTrayIcon(Graphics& g, const SkinSpec& skin) {
     const float scale = longhair ? 0.33f : 0.36f;
     g.ScaleTransform(scale, scale);
     g.TranslateTransform(longhair ? -11.0f : -15.5f, -2.0f);
-    DrawHead(g, {faceCenter, 0, 0, 1, 1, 1, 1, 0, 0}, skin);
+    DrawHead(g, {faceCenter, 0, 0, 1, 1, 1, 1, 0, 0}, skin, 0, {});
 }
 
 } // namespace cat
