@@ -708,7 +708,7 @@ enum CatRenderer {
                 // A hat turns sideways with its curve but moves up and down as one piece, with the top of the head it
                 // sits on: bands stacked down it stay joined, and it doesn't lift off the skull as the cat looks up.
                 let crown = pt(dome.center.x, dome.center.y - dome.radius.height)
-                return head.gaze.project(p.x, p.y, dome.depth(at: p, base: base(p)), pitchDepth: base(crown))
+                return head.gaze.project(p.x, p.y, dome.depth(at: p, base: dome.base ?? base(p)), pitchDepth: dome.base ?? base(crown))
             }
         }
     }

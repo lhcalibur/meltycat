@@ -70,6 +70,9 @@ struct Dome {
     var center: CGPoint
     var radius: CGSize
     var height: CGFloat
+    // Given, the dome turns and tips as one rigid piece on this depth instead of following the head's front point by
+    // point, so a brim low on the forehead keeps up with a crown above the skull.
+    var base: CGFloat? = nil
 
     func depth(at p: CGPoint, base: CGFloat) -> CGFloat {
         let u = (p.x - center.x) / radius.width, v = (p.y - center.y) / radius.height
@@ -264,7 +267,7 @@ extension SkinSpec {
         guard let height = try fields.number("height"), radius.0 >= 1, radius.1 >= 1 else { throw message }
         return Dome(center: CGPoint(x: min(max(center.0, -500), 500), y: min(max(center.1, -500), 500)),
                     radius: CGSize(width: min(radius.0, 500), height: min(radius.1, 500)),
-                    height: min(max(height, 0), 30))
+                    height: min(max(height, 0), 30), base: try fields.number("base").map { min(max($0, 0), 30) })
     }
 
     private static func mark(_ fields: Fields, body: String) throws -> Mark {

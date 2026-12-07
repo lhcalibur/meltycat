@@ -75,4 +75,15 @@ func domeTests() {
     if let lift = dotMove(-24, hat, up), let flat = dotMove(-24, #", "depth": 0"#, up) {
         check(flat - lift < 1.5, "a hat lifts off the skull by less than its overlap when the cat looks up (\(lift) vs \(flat))")
     }
+    // A dome with its own base turns and tips as one rigid piece on that base: its brim on the forehead and its crown
+    // above the skull move alike, as a dot at that depth does, so stacked bands and small crowns keep their shape.
+    let rigid = #", "dome": {"center": [2, -30], "radius": [40, 30], "height": 0, "base": 8}"#, eight = #", "depth": 8"#
+    for y in [-20, -44] {
+        let turn = dotShift(4, y, rigid), atBase = dotShift(4, y, eight)
+        check(Swift.abs(turn - atBase) < 1, "a dome with a base turns at that depth at y \(y) (\(turn) vs \(atBase))")
+        if let tip = dotMove(y, rigid, down), let baseTip = dotMove(y, eight, down) {
+            check(Swift.abs(tip - baseTip) < 1, "a dome with a base tips at that depth at y \(y) (\(tip) vs \(baseTip))")
+        }
+    }
 }
+
