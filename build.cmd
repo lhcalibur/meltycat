@@ -50,6 +50,10 @@ cl %MELTYCAT_CXXFLAGS% /Fo:build\codex-adapter.obj /Fe:build\meltycat-signal.exe
 if errorlevel 1 goto failed
 echo Built "%CD%\build\meltycat-signal.exe"
 if /i "%~1"=="--test" (
+    cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-accessories.exe tests\windows-accessories.cpp ^
+       build\cat.obj build\skin_spec.obj /link /MACHINE:X64 /SUBSYSTEM:CONSOLE gdiplus.lib windowsapp.lib
+    if errorlevel 1 goto failed
+    build\windows-accessories.exe || goto failed
     cl %MELTYCAT_CXXFLAGS% /Fo:build\ /Fe:build\windows-tripod-paws.exe tests\windows-tripod-paws.cpp ^
        build\cat.obj build\skin_spec.obj build\skin_library.obj build\meltycat.res ^
        /link /MACHINE:X64 /SUBSYSTEM:CONSOLE gdiplus.lib shell32.lib ole32.lib advapi32.lib windowsapp.lib

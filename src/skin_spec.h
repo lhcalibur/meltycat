@@ -28,6 +28,13 @@ using MarkPath = std::vector<PathCommand>;
 std::optional<Gdiplus::Color> ParsePaint(std::wstring_view text);
 std::optional<MarkPath> ParseVectorPath(std::wstring_view path, std::wstring& error);
 
+struct Dome {
+    Gdiplus::PointF center;
+    Gdiplus::PointF radius;
+    float height;
+    std::optional<float> base;
+};
+
 struct Mark {
     Part part;
     Space space;
@@ -38,6 +45,14 @@ struct Mark {
     bool mirror;
     float depth;
     bool left;
+    bool onHead = false;
+    std::optional<Dome> dome = std::nullopt;
+};
+
+struct Accessory {
+    Mark mark;
+    bool front;
+    double at;
 };
 
 struct TailBand {
@@ -61,6 +76,7 @@ struct SkinSpec {
     float eyeShine = 0;
     std::vector<Mark> marks;
     std::vector<TailBand> tailBands;
+    std::vector<Accessory> accessories;
 };
 
 std::optional<SkinSpec> ParseSkin(std::string_view bytes, std::wstring& error);
