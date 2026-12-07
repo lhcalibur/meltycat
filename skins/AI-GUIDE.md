@@ -34,6 +34,8 @@ anything you are not changing on purpose: they were tuned by hand.
 | `face` | no | Longhair only: `"fluffy"` (default; long cheek locks, like a Ragdoll) or `"round"` (full round cheeks, like a Siberian) |
 | `palette` | yes | Colours, below |
 | `marks` | no | Up to 200 marks, below |
+| `accessories` | no | Up to 200 things the cat wears, below. Apps before 0.6 ignore them |
+| `outfit` | no | Written by the Cattery on meltycat.app to remember what it dressed the cat in. Apps ignore it |
 | `tailBands` | no | Shorthair only: stripes across the tail, below |
 | `faceOutlineWidth` | no | Longhair face edge width, 0.5 to 2, default 1 |
 | `eyeShine` | no | 0 to 1, a small glint in the pupils; default 0 |
@@ -144,6 +146,53 @@ body. For a body point (x, y) the raised position is (x, y − 23 × clamp((129 
 where clamp limits a value to 0…1. Marks entirely right of x = 129 or below y = 79 need no `braced`. `asleep` is
 rarely needed; the templates use it only where a white patch touches the lower left cheek.
 
+## Accessories
+
+Accessories are things the cat wears: a hat, a bow, glasses, a scarf, a cape, a bell on the tail. They are written
+like marks, with the same `part`, `space`, `color`, `path`, `mirror`, `side`, `braced` and `asleep`, but they are
+**not clipped** to the cat, so a hat can rise above the head and a cape can hang past the body.
+
+```json
+{"part": "head", "space": "head", "color": "#D63A3A", "layer": "front",
+ "dome": {"center": [6, -34], "radius": [30, 16], "height": 8, "base": 5},
+ "path": "M -24 -26 C -18 -48 22 -52 34 -30 C 20 -24 -10 -22 -24 -26 Z"}
+```
+
+| Field | Required | Value |
+| --- | --- | --- |
+| `part` | yes | `head`, `body` or `tail` (a tail accessory works on both bodies) |
+| `space` | yes | As for marks: `head`, `skull` or `ear` on the head, `body` on the body, `tail` on the tail |
+| `layer` | no | `"front"` (default) or `"back"`, below |
+| `depth` | no | `head` space: 0 to 30. Given, the accessory turns with the head like a mark at that depth, as one stiff piece; use it for things that stick out, like a leaf or a feather (about 15 to 25). Omitted, it lies on the curved front of the head, below |
+| `dome` | no | `head` space only: `{"center": [x, y], "radius": [rx, ry], "height": h, "base": b}` gives the accessory volume, below |
+| `at` | no | Tail only: the tail segment it is tied at, 0 (base) to 24 (tip), default 20 |
+
+**Layers.** On the head, `back` is painted behind the head (braids that hang behind the cheeks, a hat brim behind
+the ears) and `front` over everything on the head, eyes and whiskers included (glasses, a bow, a hat). On the body,
+`back` is painted behind the body and `front` over the body and its marks but under the near front paw, so a cape's
+hem can reach the ledge while the paw still hangs over it. Tail accessories are painted over the tail and under the
+body; `layer` does not change them.
+
+**The head's surface.** A head accessory without `depth` lies on the front of the head: a point (x, y) sits at depth
+16 × √(1 − (x / 32)² − (y / 30)²), or 0 where that is negative. So something by the eye turns with the eye, and
+something at the cheek or above the skull barely moves.
+
+**Domes.** A dome bulges the accessory out of the head like the crown of a hat. Each point stands out by
+h × √(1 − u² − v²) (0 where negative), with u = (x − cx) / rx and v = (y − cy) / ry, on top of its base: `base` if
+given, otherwise the head's surface or `depth` at that point. As the head turns sideways every point moves by its
+own depth, so the crown turns further than the rim. As the head tilts up or down the whole accessory moves as one
+piece, at `base`, or without one at the depth of the dome's top point (cx, cy − ry). Give hats a `base` (about 5,
+or 7 for one pulled down over the forehead) so a brim and a crown stacked on it stay together. `height` and `base`
+are 0 to 30; the radii must be at least 1. A dome of height 0 with a base is a flat piece that still moves as one.
+
+**Tail accessories** are drawn at the point of the tail's centre line given by `at`, turned with the tail: x runs
+along the tail toward the tip, y across it, in canvas units. The tail is about 10 wide, so a band is about
+`M -2 -5 L 2 -5 L 2 5 L -2 5 Z`.
+
+The Cattery on meltycat.app dresses cats from a wardrobe and writes the result as accessories. It also adds an
+`outfit` key to each accessory it made, and an `outfit` object to the skin, so it can undress the cat later; apps
+ignore both.
+
 ## Recipes
 
 - **Solid colour** (black, grey, cream): `coat`, `iris`, no marks. Black cats look best without `outline`.
@@ -155,6 +204,12 @@ rarely needed; the templates use it only where a white patch touches the lower l
   marks). The appended longhair template is a Ragdoll.
 - **Calico / tortoiseshell**: patches of two or three colours as large `body` and `head` marks; let them overflow
   the edges and rely on clipping for clean silhouettes.
+- **A hat**: a few `head` accessories in `head` space, each with the same `dome` and a `base`; brim first, then
+  the crown and trim on top. Something that sticks up from it, like a feather, gets its own `depth` instead.
+- **Braids or long hair**: `head` accessories with `"layer": "back"`, starting under the hat or at the ears.
+- **A scarf or a collar**: `head` accessories in `head` space at the chin (y about 20 to 40), `front`; part of it
+  can go `back` to wrap behind the chin.
+- **A cape or wings**: `body` accessories, `front` for a cape over the back, `back` for wings behind it.
 
 ## Complete minimal example
 
@@ -185,3 +240,4 @@ rarely needed; the templates use it only where a white patch touches the lower l
 4. `braced` and `asleep`, when present, have exactly the same commands as `path`.
 5. Parts and spaces match the table; longhair-only parts are not used on a shorthair body, and `tailBands` only
    appear on shorthair.
+6. Accessories use only `head`, `body` or `tail`; `dome` appears only on `head` accessories in `head` space.
