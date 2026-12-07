@@ -418,7 +418,10 @@ enum CatRenderer {
         let scale: CGFloat = spec.isLonghair ? 0.33 : 0.36
         g.scaleBy(x: scale, y: scale)
         g.translateBy(x: spec.isLonghair ? -11 : -15.5, y: -2)
-        drawHead(g, Pose(cursor: faceCenter), spec, lift: 0)
+        // The icon is the cat's bare head: a hat would be cut off by the menu bar and squeeze the face.
+        var bare = spec
+        bare.accessories = []
+        drawHead(g, Pose(cursor: faceCenter), bare, lift: 0)
     }
 
     static func hitsPettingArea(_ cursor: CGPoint, _ pose: Pose, spec: SkinSpec, headroom: CGFloat) -> Bool {

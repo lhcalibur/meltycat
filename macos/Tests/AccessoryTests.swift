@@ -36,6 +36,7 @@ func accessoryTests() {
         var bare = spec
         bare.accessories = []
         check(render(.awake, spec: spec) != render(.awake, spec: bare), "\(name): its accessories are drawn")
+        check(trayIcon(spec) == trayIcon(bare), "\(name): the menu bar icon is the bare head")
     }
 
     func parses(_ accessory: String) -> SkinSpec? {
@@ -49,4 +50,15 @@ func accessoryTests() {
           "a dome only goes on the head")
     check(parses(#""part": "tail", "space": "tail""#)?.accessories.first?.at == 20,
           "a tail accessory on a shorthair is tied at segment 20 by default")
+}
+
+private func trayIcon(_ spec: SkinSpec) -> [UInt8] {
+    let size = 44
+    let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.scaleBy(x: 2, y: 2)
+    CatRenderer.drawTrayIcon(in: context, spec: spec)
+    let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
+    return Array(UnsafeBufferPointer(start: bytes, count: size * size * 4))
 }

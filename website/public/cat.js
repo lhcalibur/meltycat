@@ -182,7 +182,8 @@ function drawTrayIcon(g, spec) {
   const scale = spec.isLonghair ? 0.33 : 0.36;
   g.scale(scale, scale);
   g.translate(spec.isLonghair ? -11 : -15.5, -2);
-  drawHead(g, newPose(faceCenter), spec, 0);
+  // The icon is the cat's bare head: a hat would be cut off by the menu bar and squeeze the face.
+  drawHead(g, newPose(faceCenter), {...spec, accessories: []}, 0);
   g.restore();
 }
 
