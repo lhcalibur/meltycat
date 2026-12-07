@@ -49,6 +49,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Website renderer reads the skins
+        run: node tests/website-skins.mjs
+
       - name: Look for macOS sources
         id: probe
         run: |
