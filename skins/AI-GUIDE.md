@@ -165,7 +165,7 @@ like marks, with the same `part`, `space`, `color`, `path`, `mirror`, `side`, `b
 | `layer` | no | `"front"` (default) or `"back"`, below |
 | `depth` | no | `head` space: 0 to 30. Given, the accessory turns with the head like a mark at that depth, as one stiff piece; use it for things that stick out, like a leaf or a feather (about 15 to 25). Omitted, it lies on the curved front of the head, below |
 | `dome` | no | `head` space only: `{"center": [x, y], "radius": [rx, ry], "height": h, "base": b}` gives the accessory volume, below |
-| `at` | no | Tail only: the tail segment it is tied at, 0 (base) to 24 (tip), default 20 |
+| `at` | no | Tail only: the tail segment it is tied at, 0 (base) to 24 (tip), default 20; a fraction rounds to the nearest segment |
 
 **Layers.** On the head, `back` is painted behind the head (braids that hang behind the cheeks, a hat brim behind
 the ears) and `front` over everything on the head, eyes and whiskers included (glasses, a bow, a hat). On the body,
@@ -183,7 +183,7 @@ given, otherwise the head's surface or `depth` at that point. As the head turns 
 own depth, so the crown turns further than the rim. As the head tilts up or down the whole accessory moves as one
 piece, at `base`, or without one at the depth of the dome's top point (cx, cy − ry). Give hats a `base` (about 5,
 or 7 for one pulled down over the forehead) so a brim and a crown stacked on it stay together. `height` and `base`
-are 0 to 30; the radii must be at least 1. A dome of height 0 with a base is a flat piece that still moves as one.
+are 0 to 30; the radii must be at least 1 and are capped at 500; the centre is clamped to −500 … 500. A dome of height 0 with a base is a flat piece that still moves as one.
 
 **Tail accessories** are drawn at the point of the tail's centre line given by `at`, turned with the tail: x runs
 along the tail toward the tip, y across it, in canvas units. The tail is about 10 wide, so a band is about
