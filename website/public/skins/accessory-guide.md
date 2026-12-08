@@ -43,7 +43,7 @@ Each shape:
 | `d` | yes | An SVG path with absolute commands only: `M`, `L`, `C`, `Q`, `Z`. No `H`, `V`, `A` or lowercase. Every number within ±200 |
 | `layer` | no | `"back"` puts the shape behind the head (for the back of a collar, the far side of a scarf) |
 | `asleep` | neck only | The same path where it sits while the cat sleeps: every point moved by (+2.5, −7) |
-| `depth` | face only | 0 to 30: the shape stands off the face at this depth as one stiff piece, below |
+| `lift` | face only | `true`: the shape stands off the face with the others marked so; `"arm"`: it joins them at one end and comes back to the face at the other. Below |
 
 A path may hold several closed parts; overlapping parts are filled even-odd, so a circle inside a circle makes a ring.
 
@@ -55,11 +55,13 @@ eyes at (−13.6, −1) and (13.6, −1), the chin near y 27. The cat's head tur
 
 - `head` is for things that sit on top of the skull: hats, crowns, berets. A hat's brim should sit near y −24 and run
   from about x −16 to x 28. The site gives every head item a gentle dome so it turns with the head as one piece.
-- `face` is for things on the face or by the ears: glasses, clips, flowers, bows, blush. A face shape without `depth`
-  lies on the curved face like a sticker, which suits blush, a painted mark or a shadow cast on the face. Give the
-  parts that stand in front of the face a `depth`: the eyes are at 15, so glasses' rims, lenses and bridge take about
-  19 and then lead the face a little as the head turns. Leave the arms running back to the ears without one, so they
-  stay on the head.
+- `face` is for things on the face or by the ears: glasses, clips, flowers, bows, blush. A face shape lies on the
+  curved face like a sticker, which suits blush, a painted mark or a shadow cast on the face. Mark the shapes that
+  stand in front of the face `"lift": true`: the site puts all of them on one gentle dome a little in front of the
+  eyes, highest in the middle, so they turn with the head as one piece. Mark a long part that runs from that piece back
+  to the face `"lift": "arm"`, such as a glasses' arm or a mask's strap: it starts as high as the piece where they meet
+  and comes down to the face at its far end, so it stays joined and its tip stays on the head. For glasses: rims,
+  lenses and bridge `true`, each arm `"arm"`, and a shadow on the face nothing.
 - `neck` is for collars, bow ties and scarves. The neck is near y 24 to 30, from about x −16 to x 22.
 
 **Back** (`back`) is drawn on the body, in the cat's canvas units. The cat lies facing left: the shoulders are near
