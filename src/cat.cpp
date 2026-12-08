@@ -96,8 +96,23 @@ void DrawMarks(Graphics& g, const GraphicsPath& clip, const SkinSpec& skin, Part
     g.Restore(state);
 }
 
+PointF BodyMarkPoint(const Mark&, bool, PointF point) {
+    return point;
+}
+
 void DrawBodyMarks(Graphics& g, const GraphicsPath& clip, const SkinSpec& skin, Part part, float brace) {
-    DrawMarks(g, clip, skin, part, 0, brace, [](const Mark&, bool, PointF point) { return point; });
+    DrawMarks(g, clip, skin, part, 0, brace, BodyMarkPoint);
+}
+
+template <typename Transform>
+void DrawAccessories(Graphics& g, const std::vector<Accessory>& accessories, Part part, bool front,
+                     float settle, float brace, const Transform& transform) {
+    for (const auto& accessory : accessories) {
+        const auto& mark = accessory.mark;
+        if (mark.part != part || accessory.front != front) continue;
+        if (mark.mirror) DrawMark(g, mark, true, settle, brace, transform);
+        DrawMark(g, mark, false, settle, brace, transform);
+    }
 }
 
 void Stroke(Graphics& g, std::initializer_list<PointF> points, Color color, float thickness) {
@@ -157,8 +172,7 @@ void DrawLonghairTail(Graphics& g, const TailPoints& spine, bool inward, const S
     g.Restore(state);
 }
 
-void DrawTail(Graphics& g, const Pose& pose, const SkinSpec& skin, float brace) {
-    const bool longhair = skin.longhair;
+TailPoints TailSpine(const Pose& pose, bool longhair) {
     const float step = (longhair ? 68.0f : 59.0f) / tailSegments;
     const float restingAngle = pose.tailDirection < 0 ? 0.86f : 0.22f;
     constexpr float raisedAngle = 1.77f;
@@ -187,8 +201,12 @@ void DrawTail(Graphics& g, const Pose& pose, const SkinSpec& skin, float brace) 
                      points[i - 1].Y + step * std::cos(angle)};
     }
 
-    if (longhair) {
-        DrawLonghairTail(g, points, pose.tailDirection < 0, skin, brace);
+    return points;
+}
+
+void DrawTail(Graphics& g, const TailPoints& points, bool inward, const SkinSpec& skin, float brace) {
+    if (skin.longhair) {
+        DrawLonghairTail(g, points, inward, skin, brace);
         return;
     }
 
@@ -201,6 +219,22 @@ void DrawTail(Graphics& g, const Pose& pose, const SkinSpec& skin, float brace) 
         Pen stripe(band.color, 9.2f);
         if (band.to == tailSegments) stripe.SetEndCap(LineCapRound);
         g.DrawCurve(&stripe, points.data(), tailSegments + 1, band.from, band.to - band.from, tension);
+    }
+}
+
+void DrawTailAccessories(Graphics& g, const TailPoints& spine, const SkinSpec& skin) {
+    constexpr float degreesPerRadian = 180.0f / 3.14159265f;
+    for (const auto& accessory : skin.accessories) {
+        if (accessory.mark.part != Part::Tail) continue;
+        const int index = static_cast<int>(std::lround(accessory.at));
+        const auto& before = spine[std::max(0, index - 1)];
+        const auto& after = spine[std::min(tailSegments, index + 1)];
+        const float angle = std::atan2(after.Y - before.Y, after.X - before.X);
+        const auto state = g.Save();
+        g.TranslateTransform(spine[index].X, spine[index].Y);
+        g.RotateTransform(angle * degreesPerRadian);
+        DrawMark(g, accessory.mark, false, 0, 0, BodyMarkPoint);
+        g.Restore(state);
     }
 }
 
@@ -217,7 +251,11 @@ struct Gaze {
 
     // Project features from the front of a shallow head volume onto the drawing plane.
     PointF Project(float localX, float localY, float depth) const {
-        const float turnedDepth = depth * std::cos(yaw) - localX * std::sin(yaw);
+        return Project(localX, localY, depth, depth);
+    }
+
+    PointF Project(float localX, float localY, float depth, float pitchDepth) const {
+        const float turnedDepth = pitchDepth * std::cos(yaw) - localX * std::sin(yaw);
         return {localX * std::cos(yaw) + depth * std::sin(yaw),
                 localY * std::cos(pitch) + turnedDepth * std::sin(pitch)};
     }
@@ -227,6 +265,27 @@ struct Gaze {
     float yaw;
     float pitch;
 };
+
+float DomeDepth(const Dome& dome, PointF point, float base) {
+    const float u = (point.X - dome.center.X) / dome.radius.X;
+    const float v = (point.Y - dome.center.Y) / dome.radius.Y;
+    return base + dome.height * std::sqrt(std::max(1.0f - u * u - v * v, 0.0f));
+}
+
+PointF ProjectHeadMark(const Gaze& gaze, const Mark& mark, PointF point) {
+    static const Dome headDome{{0, 0}, {32, 30}, 16, std::nullopt};
+    const auto base = [&](PointF position) {
+        return mark.onHead ? DomeDepth(headDome, position, 0) : mark.depth;
+    };
+    if (!mark.dome) return gaze.Project(point.X, point.Y, base(point));
+
+    // The dome's curvature affects yaw while all its points share the crown's pitch depth.
+    const auto& dome = *mark.dome;
+    const PointF crown{dome.center.X, dome.center.Y - dome.radius.Y};
+    const float surface = DomeDepth(dome, point, dome.base ? *dome.base : base(point));
+    const float pitchDepth = dome.base ? *dome.base : base(crown);
+    return gaze.Project(point.X, point.Y, surface, pitchDepth);
+}
 
 struct HeadPosition {
     Gaze gaze;
@@ -465,7 +524,8 @@ void ShorthairHeadOutline(GraphicsPath& silhouette, const Pose& pose, float sett
     silhouette.CloseFigure();
 }
 
-void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift = 0) {
+void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift,
+              const std::vector<Accessory>& accessories) {
     const auto head = PositionHead(pose, lift, skin.longhair);
     const auto& gaze = head.gaze;
     const float settle = head.settle;
@@ -477,9 +537,10 @@ void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift = 
         switch (mark.space) {
         case Space::Skull: return LonghairCheek(point.X, point.Y, settle);
         case Space::Ear: return EarPoint(EarSide(mark, mirrored), point.X, point.Y, pose.earTwitch);
-        default: return gaze.Project(point.X, point.Y, mark.depth);
+        default: return ProjectHeadMark(gaze, mark, point);
         }
     };
+    DrawAccessories(g, accessories, Part::Head, false, settle, 0, transform);
     GraphicsPath face;
     if (longhair) {
         for (float side : {-1.0f, 1.0f}) {
@@ -514,6 +575,7 @@ void DrawHead(Graphics& g, const Pose& pose, const SkinSpec& skin, float lift = 
         }
     }
     DrawChatterMarks(g, pose);
+    DrawAccessories(g, accessories, Part::Head, true, settle, 0, transform);
     g.Restore(state);
 }
 
@@ -827,14 +889,18 @@ void Draw(Graphics& g, const Pose& pose, const SkinSpec& skin, float headroom) {
     const float upperBodyBrace = UpperBodyBrace(pose, headroom);
     GraphicsPath body, farPaw;
     BodyOutline(body, upperBodyBrace, skin);
-    DrawTail(g, pose, skin, upperBodyBrace);
+    const auto spine = TailSpine(pose, skin.longhair);
+    DrawTail(g, spine, pose.tailDirection < 0, skin, upperBodyBrace);
+    DrawTailAccessories(g, spine, skin);
     const PawPress farFoot({70, 90}, -1.0f, pose.brace);
     const auto [farTuck, nearTuck] = PawTucks(pose, skin);
     DrawFarFrontPaw(g, farPaw, skin, upperBodyBrace, farFoot, farTuck);
+    DrawAccessories(g, skin.accessories, Part::Body, false, 0, upperBodyBrace, BodyMarkPoint);
     DrawBody(g, body, farPaw, skin, upperBodyBrace);
+    DrawAccessories(g, skin.accessories, Part::Body, true, 0, upperBodyBrace, BodyMarkPoint);
     DrawNearFrontPaw(g, body, skin, upperBodyBrace, pose.brace, nearTuck);
     if (skin.longhair) DrawLonghairRuff(g, upperBodyBrace, skin);
-    DrawHead(g, pose, skin, upperBodyBrace * fullHeadLift);
+    DrawHead(g, pose, skin, upperBodyBrace * fullHeadLift, skin.accessories);
     DrawDreams(g, pose);
     DrawPetSymbols(g, pose);
 }
@@ -869,7 +935,7 @@ void DrawTrayIcon(Graphics& g, const SkinSpec& skin) {
     const float scale = longhair ? 0.33f : 0.36f;
     g.ScaleTransform(scale, scale);
     g.TranslateTransform(longhair ? -11.0f : -15.5f, -2.0f);
-    DrawHead(g, {faceCenter, 0, 0, 1, 1, 1, 1, 0, 0}, skin);
+    DrawHead(g, {faceCenter, 0, 0, 1, 1, 1, 1, 0, 0}, skin, 0, {});
 }
 
 } // namespace cat

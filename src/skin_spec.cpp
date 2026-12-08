@@ -7,6 +7,7 @@
 #include <charconv>
 #include <cmath>
 #include <cwctype>
+#include <limits>
 
 namespace cat {
 
@@ -48,9 +49,11 @@ public:
         throw SkinError{prefix_ + std::wstring(key) + L": " + std::wstring(problem)};
     }
 
+    IJsonValue Lookup(std::wstring_view key) const { return object_.TryLookup(key); }
+
     IJsonValue Value(std::wstring_view key, JsonValueType type, std::wstring_view description,
                      bool required = false) const {
-        const auto value = object_.TryLookup(key);
+        const auto value = Lookup(key);
         if (!value && required) Fail(key, L"required");
         if (value && value.ValueType() != type) Fail(key, description);
         return value;
@@ -194,7 +197,7 @@ MarkPath ParsePath(const std::wstring& path, const Fields& fields, std::wstring_
 }
 
 
-Mark ParseMark(const Fields& fields, bool longhair) {
+Mark ParseMark(const Fields& fields, bool longhair, bool accessory = false) {
     constexpr std::pair<std::wstring_view, Part> parts[]{
         {L"head", Part::Head}, {L"ear", Part::Ear}, {L"body", Part::Body}, {L"farPaw", Part::FarPaw},
         {L"nearPaw", Part::NearPaw}, {L"paws", Part::Paws}, {L"ruff", Part::Ruff}, {L"tail", Part::Tail}
@@ -205,6 +208,9 @@ Mark ParseMark(const Fields& fields, bool longhair) {
     };
     constexpr std::pair<std::wstring_view, bool> sides[]{{L"left", true}, {L"right", false}};
     const auto part = fields.Choice(L"part", parts);
+    if (accessory && part != Part::Head && part != Part::Body && part != Part::Tail) {
+        fields.Fail(L"part", L"accessories go on head, body or tail");
+    }
     const auto space = fields.Choice(L"space", spaces);
     const bool headSpace = space == Space::Head || space == Space::Skull || space == Space::Ear;
     bool allowed = false;
@@ -219,7 +225,7 @@ Mark ParseMark(const Fields& fields, bool longhair) {
     case Part::Paws: allowed = space == Space::Body || space == Space::Foot; break;
     }
     if (!allowed) fields.Fail(L"space", L"incompatible with this part");
-    if (!longhair && (part == Part::Ear || part == Part::Ruff || part == Part::Tail)) {
+    if (!longhair && (part == Part::Ear || part == Part::Ruff || (part == Part::Tail && !accessory))) {
         fields.Fail(L"part", L"exists only on longhair bodies");
     }
     const auto color = *fields.Paint(L"color", true);
@@ -240,9 +246,53 @@ Mark ParseMark(const Fields& fields, bool longhair) {
     auto braced = morph(L"braced");
     const bool mirror = fields.Bool(L"mirror");
     if (mirror && !headSpace) fields.Fail(L"mirror", L"only head, skull and ear spaces can be mirrored");
-    const float depth = static_cast<float>(std::clamp(fields.Number(L"depth", 14), 0.0, 30.0));
+    const bool onHead = accessory && part == Part::Head && !fields.Lookup(L"depth");
+    const float depth = static_cast<float>(std::clamp(fields.Number(L"depth", onHead ? 0 : 14), 0.0, 30.0));
     const bool left = fields.Choice(L"side", sides, std::optional{false});
-    return {part, space, color, std::move(path), std::move(asleep), std::move(braced), mirror, depth, left};
+    return {part, space, color, std::move(path), std::move(asleep), std::move(braced), mirror, depth, left, onHead};
+}
+
+Dome ParseDome(const Fields& accessory, const IJsonValue& value, const std::wstring& prefix) {
+    const auto invalidDome = [&] {
+        accessory.Fail(L"dome", LR"(expected {"center": [x, y], "radius": [rx, ry], "height": h} with radii of at least 1)");
+    };
+    if (value.ValueType() != JsonValueType::Object) invalidDome();
+    const Fields fields(value.GetObject(), prefix + L"dome.");
+    const auto pair = [&](std::wstring_view key, double minimum) {
+        const auto array = fields.Array(key);
+        if (!array || array.Size() != 2) invalidDome();
+        const auto coordinate = [&](unsigned int index) {
+            const auto number = array.GetAt(index);
+            if (number.ValueType() != JsonValueType::Number) invalidDome();
+            const double component = number.GetNumber();
+            if (!std::isfinite(component) || component < minimum) invalidDome();
+            return static_cast<float>(std::clamp(component, -coordinateLimit, coordinateLimit));
+        };
+        return PointF{coordinate(0), coordinate(1)};
+    };
+    const auto center = pair(L"center", std::numeric_limits<double>::lowest());
+    const auto radius = pair(L"radius", 1);
+    if (!fields.Lookup(L"height")) invalidDome();
+    const float height = static_cast<float>(std::clamp(fields.Number(L"height", 0), 0.0, 30.0));
+    std::optional<float> base;
+    if (fields.Lookup(L"base")) base = static_cast<float>(std::clamp(fields.Number(L"base", 0), 0.0, 30.0));
+    return {center, radius, height, base};
+}
+
+Accessory ParseAccessory(const JsonObject& object, const std::wstring& prefix, bool longhair) {
+    const Fields fields(object, prefix);
+    auto mark = ParseMark(fields, longhair, true);
+    if (const auto dome = fields.Lookup(L"dome")) {
+        if (mark.part != Part::Head || mark.space != Space::Head) {
+            fields.Fail(L"dome", L"only for head accessories in head space");
+        }
+        mark.dome = ParseDome(fields, dome, prefix);
+    }
+    const auto layer = fields.Value(L"layer", JsonValueType::String, L"must be a string");
+    const bool front = !layer || layer.GetString() == L"front";
+    if (!front && layer.GetString() != L"back") fields.Fail(L"layer", L"expected front or back");
+    const double at = std::clamp(fields.Number(L"at", 20), 0.0, double(tailSegments));
+    return {std::move(mark), front, at};
 }
 
 std::wstring Label(std::wstring text) {
@@ -319,6 +369,16 @@ SkinSpec ParseObject(const JsonObject& object) {
             const auto item = marks.GetAt(i);
             if (item.ValueType() != JsonValueType::Object) root.Fail(key, L"must be an object");
             spec.marks.push_back(ParseMark(Fields(item.GetObject(), key + L"."), spec.longhair));
+        }
+    }
+    if (const auto accessories = root.Array(L"accessories")) {
+        if (accessories.Size() > maxMarks) root.Fail(L"accessories", L"at most 200");
+        spec.accessories.reserve(accessories.Size());
+        for (unsigned int i = 0; i < accessories.Size(); ++i) {
+            const auto key = L"accessories[" + std::to_wstring(i) + L"]";
+            const auto item = accessories.GetAt(i);
+            if (item.ValueType() != JsonValueType::Object) root.Fail(key, L"must be an object");
+            spec.accessories.push_back(ParseAccessory(item.GetObject(), key + L".", spec.longhair));
         }
     }
     if (const auto bands = root.Array(L"tailBands")) {
