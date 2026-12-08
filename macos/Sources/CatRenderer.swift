@@ -161,7 +161,11 @@ private struct Gaze {
 
     // Project features from the front of a shallow head volume onto the drawing plane.
     func project(_ localX: CGFloat, _ localY: CGFloat, _ depth: CGFloat) -> CGPoint {
-        let turnedDepth = depth * cos(yaw) - localX * sin(yaw)
+        project(localX, localY, depth, pitchDepth: depth)
+    }
+
+    func project(_ localX: CGFloat, _ localY: CGFloat, _ depth: CGFloat, pitchDepth: CGFloat) -> CGPoint {
+        let turnedDepth = pitchDepth * cos(yaw) - localX * sin(yaw)
         return pt(localX * cos(yaw) + depth * sin(yaw), localY * cos(pitch) + turnedDepth * sin(pitch))
     }
 }
@@ -228,12 +232,16 @@ enum CatRenderer {
         let tucks = pawTucks(pose, spec)
         let brace = upperBodyBrace(pose, headroom)
         drawTail(g, pose, spec, brace)
+        drawTailAccessories(g, pose, spec)
         let paintBody = { (g: CGContext) in
             let body = bodyOutline(brace, spec)
             let farPaw = drawFarFrontPaw(g, spec, lift: brace,
                                          foot: PawPress(contact: farContact, direction: -1, press: pose.brace),
                                          tuck: tucks.far)
+            drawAccessories(g, spec, .body, front: false, bodyFrame(brace))
             drawBody(g, body, farPaw, spec, brace)
+            // Worn over the body but under the near paw, so a cape's hem can reach the ledge.
+            drawAccessories(g, spec, .body, front: true, bodyFrame(brace))
             drawNearFrontPaw(g, body, spec, lift: brace, press: pose.brace, tuck: tucks.near)
             if spec.isLonghair { drawLonghairRuff(g, brace, spec) }
         }
@@ -410,7 +418,10 @@ enum CatRenderer {
         let scale: CGFloat = spec.isLonghair ? 0.33 : 0.36
         g.scaleBy(x: scale, y: scale)
         g.translateBy(x: spec.isLonghair ? -11 : -15.5, y: -2)
-        drawHead(g, Pose(cursor: faceCenter), spec, lift: 0)
+        // The icon is the cat's bare head: a hat would be cut off by the menu bar and squeeze the face.
+        var bare = spec
+        bare.accessories = []
+        drawHead(g, Pose(cursor: faceCenter), bare, lift: 0)
     }
 
     static func hitsPettingArea(_ cursor: CGPoint, _ pose: Pose, spec: SkinSpec, headroom: CGFloat) -> Bool {
@@ -470,6 +481,27 @@ enum CatRenderer {
             for mirrored in mark.mirror ? [true, false] : [false] where include(mark, mirrored) {
                 fill(g, mark.color, markPath(mark, mirrored: mirrored, frame))
             }
+        }
+    }
+
+    private static func drawAccessories(_ g: CGContext, _ spec: SkinSpec, _ part: Mark.Part, front: Bool,
+                                        _ frame: MarkFrame) {
+        drawMarks(g, spec.accessories.filter { $0.mark.part == part && $0.front == front }.map(\.mark), frame)
+    }
+
+    // Tail accessories: x along the tail toward the tip, y across it, from the spine point they are tied at.
+    private static func drawTailAccessories(_ g: CGContext, _ pose: Pose, _ spec: SkinSpec) {
+        let worn = spec.accessories.filter { $0.mark.part == .tail }
+        if worn.isEmpty { return }
+        let spine = tailSpine(pose, longhair: spec.isLonghair)
+        for item in worn {
+            let i = Int(item.at.rounded())
+            let before = spine[max(0, i - 1)], after = spine[min(tailSegments, i + 1)]
+            g.saveGState()
+            g.translateBy(x: spine[i].x, y: spine[i].y)
+            g.rotate(by: atan2(after.y - before.y, after.x - before.x))
+            drawMarks(g, [item.mark], MarkFrame(settle: 0, brace: 0) { _, _, p in p })
+            g.restoreGState()
         }
     }
 
@@ -671,9 +703,15 @@ enum CatRenderer {
     private static func headFrame(_ pose: Pose, _ head: HeadPosition) -> MarkFrame {
         MarkFrame(settle: head.settle, brace: 0) { mark, mirrored, p in
             switch mark.space {
-            case .skull: longhairCheek(p.x, p.y, head.settle)
-            case .ear: earPoint(earSide(mark, mirrored: mirrored), p.x, p.y, pose.earTwitch)
-            default: head.gaze.project(p.x, p.y, mark.depth)
+            case .skull: return longhairCheek(p.x, p.y, head.settle)
+            case .ear: return earPoint(earSide(mark, mirrored: mirrored), p.x, p.y, pose.earTwitch)
+            default:
+                let base = { (q: CGPoint) in mark.onHead ? Dome.head.depth(at: q, base: 0) : mark.depth }
+                guard let dome = mark.dome else { return head.gaze.project(p.x, p.y, base(p)) }
+                // A hat turns sideways with its curve but moves up and down as one piece, with the top of the head it
+                // sits on: bands stacked down it stay joined, and it doesn't lift off the skull as the cat looks up.
+                let crown = pt(dome.center.x, dome.center.y - dome.radius.height)
+                return head.gaze.project(p.x, p.y, dome.depth(at: p, base: dome.base ?? base(p)), pitchDepth: dome.base ?? base(crown))
             }
         }
     }
@@ -686,6 +724,7 @@ enum CatRenderer {
         defer { g.restoreGState() }
         g.translateBy(x: head.center.x, y: head.center.y)
         g.rotate(by: degrees(head.angle))
+        drawAccessories(g, spec, .head, front: false, frame)
         let silhouette: CGMutablePath
         if spec.isLonghair {
             for side: CGFloat in [-1, 1] {
@@ -727,6 +766,7 @@ enum CatRenderer {
             }
         }
         drawChatterMarks(g, pose)
+        drawAccessories(g, spec, .head, front: true, frame)
     }
 
     private static func drawEye(_ g: CGContext, _ side: CGFloat, _ gaze: Gaze, _ pose: Pose, _ spec: SkinSpec) {

@@ -33,6 +33,8 @@ struct SkinSpec {
     var tailBands: [TailBand]
     // Sides are the cat's own: its right front paw is the far one, drawn on the viewer's left.
     var missingFrontPaws: Set<Mark.Side>
+    // Things the cat wears: shapes on the head or body that are not cut to its outline.
+    var accessories: [Accessory]
 
     var isLonghair: Bool { body == .longhair }
     // The colour that fills most of the head, which decides how the menu bar icon is outlined.
@@ -53,6 +55,37 @@ struct Mark {
     var mirror: Bool
     var depth: CGFloat
     var side: Side
+    var dome: Dome? = nil
+    // Worn on the head with no depth of its own: it lies on the head's curved front.
+    var onHead = false
+}
+
+// A worn thing's volume: each point stands out from its depth by the height of an ellipsoid over this ellipse, so a
+// hat's crown turns further than its rim and the hat keeps its round look as the head turns.
+struct Dome {
+    // The front of the head as an ellipsoid that flattens to nothing at the outline, so braids and bows hung at the
+    // cheeks stay on it; the eyes (depth 15) and whiskers (10) sit close to its surface.
+    static let head = Dome(center: .zero, radius: CGSize(width: 32, height: 30), height: 16)
+
+    var center: CGPoint
+    var radius: CGSize
+    var height: CGFloat
+    // Given, the dome turns and tips as one rigid piece on this depth instead of following the head's front point by
+    // point, so a brim low on the forehead keeps up with a crown above the skull.
+    var base: CGFloat? = nil
+
+    func depth(at p: CGPoint, base: CGFloat) -> CGFloat {
+        let u = (p.x - center.x) / radius.width, v = (p.y - center.y) / radius.height
+        return base + height * max(1 - u * u - v * v, 0).squareRoot()
+    }
+}
+
+struct Accessory {
+    var mark: Mark
+    // Behind the head or body it rides on, or over it.
+    var front: Bool
+    // For the tail: the segment, 0 at the base to 24 at the tip, that the shape is tied at.
+    var at: CGFloat
 }
 
 struct TailBand {
@@ -171,6 +204,31 @@ extension SkinSpec {
             return try Self.mark(Fields(object, at: "marks[\(index)]."), body: bodyName)
         }
 
+        let accessoryList = try fields.array("accessories") ?? []
+        if accessoryList.count > Self.maxMarks { throw SkinError("accessories: at most \(Self.maxMarks)") }
+        accessories = try accessoryList.enumerated().map { index, item in
+            guard let object = item as? [String: Any] else { throw SkinError("accessories[\(index)]: must be an object") }
+            let at = "accessories[\(index)]."
+            let fields = Fields(object, at: at)
+            // Every body has a tail to tie something to, so tail accessories skip the longhair-only check of marks.
+            let onTail = try fields.string("part") == "tail"
+            var mark = try Self.mark(fields, body: onTail ? "longhair" : bodyName)
+            if mark.part != .head && mark.part != .body && mark.part != .tail {
+                throw SkinError("\(at)part: accessories go on head, body or tail")
+            }
+            // Worn things sit on the head, so they turn with it instead of floating in front of its curve.
+            let depth = try fields.number("depth")
+            if mark.part == .head && depth == nil { mark.depth = 0; mark.onHead = true }
+            if let dome = object["dome"] {
+                if mark.part != .head || mark.space != .head { throw SkinError("\(at)dome: only for head accessories in head space") }
+                mark.dome = try Self.dome(dome, at: "\(at)dome")
+            }
+            let layer = try fields.string("layer") ?? "front"
+            if layer != "front" && layer != "back" { throw SkinError("\(at)layer: expected front or back") }
+            let segment = (try fields.number("at")).map { min(max($0, 0), 24) } ?? 20
+            return Accessory(mark: mark, front: layer == "front", at: segment)
+        }
+
         let bandList = try fields.array("tailBands") ?? []
         if !bandList.isEmpty && body == .longhair {
             throw SkinError("tailBands: only for shorthair bodies; draw longhair tail markings as marks with part \"tail\"")
@@ -194,6 +252,23 @@ extension SkinSpec {
         .head: [.head, .skull, .ear], .ear: [.ear], .body: [.body], .ruff: [.body], .tail: [.tail],
         .farPaw: [.body, .foot], .nearPaw: [.body, .foot], .paws: [.body, .foot],
     ]
+
+    private static func dome(_ value: Any, at: String) throws -> Dome {
+        let message = SkinError("\(at): expected {\"center\": [x, y], \"radius\": [rx, ry], \"height\": h} with radii of at least 1")
+        guard let object = value as? [String: Any] else { throw message }
+        let fields = Fields(object, at: "\(at).")
+        let pair = { (key: String) throws -> (CGFloat, CGFloat) in
+            guard let list = try fields.array(key), list.count == 2,
+                  let a = list[0] as? NSNumber, let b = list[1] as? NSNumber,
+                  a.doubleValue.isFinite, b.doubleValue.isFinite else { throw message }
+            return (CGFloat(a.doubleValue), CGFloat(b.doubleValue))
+        }
+        let center = try pair("center"), radius = try pair("radius")
+        guard let height = try fields.number("height"), radius.0 >= 1, radius.1 >= 1 else { throw message }
+        return Dome(center: CGPoint(x: min(max(center.0, -500), 500), y: min(max(center.1, -500), 500)),
+                    radius: CGSize(width: min(radius.0, 500), height: min(radius.1, 500)),
+                    height: min(max(height, 0), 30), base: try fields.number("base").map { min(max($0, 0), 30) })
+    }
 
     private static func mark(_ fields: Fields, body: String) throws -> Mark {
         let at = fields.prefix

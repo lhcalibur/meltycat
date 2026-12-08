@@ -128,8 +128,8 @@ function gazeAt(cursor, center, alert) {
   const length = Math.sqrt(dx * dx + dy * dy + 80 * 80);
   const x = dx / length * alert, y = dy / length * alert, yaw = x * 0.31, pitch = y * 0.25;
   // Project features from the front of a shallow head volume onto the drawing plane.
-  const project = (lx, ly, depth) => {
-    const turnedDepth = depth * Math.cos(yaw) - lx * Math.sin(yaw);
+  const project = (lx, ly, depth, pitchDepth = depth) => {
+    const turnedDepth = pitchDepth * Math.cos(yaw) - lx * Math.sin(yaw);
     return pt(lx * Math.cos(yaw) + depth * Math.sin(yaw), ly * Math.cos(pitch) + turnedDepth * Math.sin(pitch));
   };
   return {x, y, yaw, pitch, project};
@@ -163,8 +163,12 @@ function draw(g, pose, spec, headroom) {
   const brace = upperBodyBrace(pose, headroom);
   const body = bodyOutline(brace, spec);
   drawTail(g, pose, spec, brace);
+  drawTailAccessories(g, pose, spec);
   const farPaw = drawFarFrontPaw(g, spec, brace, pawPress(farContact, -1, pose.brace), tucks.far);
+  drawAccessories(g, spec, 'body', false, bodyFrame(brace));
   drawBody(g, body, farPaw, spec, brace);
+  // Worn over the body but under the near paw, so a cape's hem can reach the ledge.
+  drawAccessories(g, spec, 'body', true, bodyFrame(brace));
   drawNearFrontPaw(g, body, spec, brace, pose.brace, tucks.near);
   if (spec.isLonghair) drawLonghairRuff(g, brace, spec);
   drawHead(g, pose, spec, brace * fullHeadLift);
@@ -178,7 +182,8 @@ function drawTrayIcon(g, spec) {
   const scale = spec.isLonghair ? 0.33 : 0.36;
   g.scale(scale, scale);
   g.translate(spec.isLonghair ? -11 : -15.5, -2);
-  drawHead(g, newPose(faceCenter), spec, 0);
+  // The icon is the cat's bare head: a hat would be cut off by the menu bar and squeeze the face.
+  drawHead(g, newPose(faceCenter), {...spec, accessories: []}, 0);
   g.restore();
 }
 
@@ -252,13 +257,33 @@ function markPath(mark, mirrored, frame) {
   return path;
 }
 
+function drawAccessories(g, spec, part, front, frame) {
+  drawMarks(g, spec.accessories.filter(a => a.mark.part === part && a.front === front).map(a => a.mark), frame);
+}
+
+// Tail accessories: x along the tail toward the tip, y across it, from the spine point they are tied at.
+function drawTailAccessories(g, pose, spec) {
+  const worn = spec.accessories.filter(a => a.mark.part === 'tail');
+  if (!worn.length) return;
+  const spine = tailSpine(pose, spec.isLonghair);
+  for (const item of worn) {
+    const i = Math.round(item.at);
+    const before = spine[Math.max(0, i - 1)], after = spine[Math.min(tailSegments, i + 1)];
+    g.save();
+    g.translate(spine[i].x, spine[i].y);
+    g.rotate(Math.atan2(after.y - before.y, after.x - before.x));
+    drawMarks(g, [item.mark], {settle: 0, brace: 0, place: (mark, mirrored, p) => p});
+    g.restore();
+  }
+}
+
 const earSide = (mark, mirrored) => mirrored || (!mark.mirror && mark.side === 'left') ? -1 : 1;
 const marksOf = (spec, parts) => spec.marks.filter(m => parts.includes(m.part));
 
 // Tail
 
-function drawTail(g, pose, spec, brace) {
-  const longhair = spec.isLonghair;
+// The tail's centre line, base to tip, in cat units.
+function tailSpine(pose, longhair) {
   const step = (longhair ? 68 : 59) / tailSegments;
   const restingAngle = pose.tailDirection < 0 ? 0.86 : 0.22;
   const raisedAngle = 1.77;
@@ -283,7 +308,12 @@ function drawTail(g, pose, spec, brace) {
     const previous = points[i - 1];
     points.push(pt(previous.x + pose.tailDirection * step * Math.sin(angle), previous.y + step * Math.cos(angle)));
   }
+  return points;
+}
 
+function drawTail(g, pose, spec, brace) {
+  const longhair = spec.isLonghair;
+  const points = tailSpine(pose, longhair);
   if (longhair) {
     drawLonghairTail(g, points, pose.tailDirection < 0, spec, brace);
     return;
@@ -397,11 +427,25 @@ function longhairCheek(x, y, settle) {
   return apply(rotation(-degrees(-17 * droop)), pt(upright.x - press * 0.6, upright.y - press));
 }
 
+// A worn thing's volume: each point stands out from its depth by the height of an ellipsoid over the dome's ellipse,
+// so a hat's crown turns further than its rim. HEAD_DOME is the front of the head, flattening to nothing at its edge.
+const HEAD_DOME = {cx: 0, cy: 0, rx: 32, ry: 30, h: 16};
+const domeDepth = (d, p, base) => {
+  const u = (p.x - d.cx) / d.rx, v = (p.y - d.cy) / d.ry;
+  return base + d.h * Math.sqrt(Math.max(1 - u * u - v * v, 0));
+};
 function headFrame(pose, head) {
   return {settle: head.settle, brace: 0, place: (mark, mirrored, p) => {
     if (mark.space === 'skull') return longhairCheek(p.x, p.y, head.settle);
     if (mark.space === 'ear') return earPoint(earSide(mark, mirrored), p.x, p.y, pose.earTwitch);
-    return head.gaze.project(p.x, p.y, mark.depth);
+    // Worn on the head with no depth of its own, a thing lies on the head's curved front.
+    const base = q => mark.onHead ? domeDepth(HEAD_DOME, q, 0) : mark.depth;
+    if (!mark.dome) return head.gaze.project(p.x, p.y, base(p));
+    // A hat turns sideways with its curve but moves up and down as one piece, with the top of the head it sits on.
+    // A dome with its own base turns and tips as one rigid piece on that base, so a brim low on the forehead doesn't
+    // slide past a crown above the skull, and a small crown neither shears nor lifts off the head.
+    const d = mark.dome, crown = pt(d.cx, d.cy - d.ry);
+    return head.gaze.project(p.x, p.y, domeDepth(d, p, d.base ?? base(p)), d.base ?? base(crown));
   }};
 }
 
@@ -412,6 +456,7 @@ function drawHead(g, pose, spec, lift) {
   g.save();
   g.translate(head.center.x, head.center.y);
   g.rotate(degrees(head.angle));
+  drawAccessories(g, spec, 'head', false, frame);
   let silhouette;
   if (spec.isLonghair) {
     for (const side of [-1, 1]) {
@@ -453,6 +498,7 @@ function drawHead(g, pose, spec, lift) {
     }
   }
   drawChatterMarks(g, pose);
+  drawAccessories(g, spec, 'head', true, frame);
   g.restore();
 }
 
@@ -1541,6 +1587,33 @@ function parseSkin(text) {
     return parseMark(fields(item, `marks[${index}].`), bodyName);
   });
 
+  const accessoryList = f.array('accessories') ?? [];
+  if (accessoryList.length > 200) throw new Error('accessories: at most 200');
+  spec.accessories = accessoryList.map((item, index) => {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) throw new Error(`accessories[${index}]: must be an object`);
+    const at = `accessories[${index}].`;
+    const af = fields(item, at);
+    // Every body has a tail to tie something to, so tail accessories skip the longhair-only check of marks.
+    const onTail = af.string('part') === 'tail';
+    const mark = parseMark(af, onTail ? 'longhair' : bodyName);
+    if (!['head', 'body', 'tail'].includes(mark.part)) throw new Error(`${at}part: accessories go on head, body or tail`);
+    // Worn things sit on the head, so they turn with it instead of floating in front of its curve.
+    if (mark.part === 'head' && af.number('depth') === null) { mark.depth = 0; mark.onHead = true; }
+    if (item.dome !== undefined) {
+      if (mark.part !== 'head' || mark.space !== 'head') throw new Error(`${at}dome: only for head accessories in head space`);
+      const d = item.dome, bad = () => new Error(`${at}dome: expected {"center": [x, y], "radius": [rx, ry], "height": h} with radii of at least 1`);
+      const pair = v => Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && isFinite(n));
+      if (!d || typeof d !== 'object' || !pair(d.center) || !pair(d.radius) || typeof d.height !== 'number' || !isFinite(d.height) || d.radius[0] < 1 || d.radius[1] < 1) throw bad();
+      const c = v => Math.min(Math.max(v, -500), 500);
+      mark.dome = {cx: c(d.center[0]), cy: c(d.center[1]), rx: Math.min(d.radius[0], 500), ry: Math.min(d.radius[1], 500), h: Math.min(Math.max(d.height, 0), 30)};
+      if (typeof d.base === 'number' && isFinite(d.base)) mark.dome.base = Math.min(Math.max(d.base, 0), 30);
+    }
+    const layer = af.string('layer') ?? 'front';
+    if (layer !== 'front' && layer !== 'back') throw new Error(`${at}layer: expected front or back`);
+    const segment = af.number('at');
+    return {mark, front: layer === 'front', at: segment === null ? 20 : Math.min(Math.max(segment, 0), 24)};
+  });
+
   const bandList = f.array('tailBands') ?? [];
   if (bandList.length && body === 'longhair') {
     throw new Error('tailBands: only for shorthair bodies; draw longhair tail markings as marks with part "tail"');
@@ -1562,5 +1635,5 @@ function parseSkin(text) {
   return spec;
 }
 
-return {GEO, newPose, draw, drawTrayIcon, hitsPettingArea, Animation, Groove, parseSkin, timing: A};
+return {GEO, newPose, draw, drawTrayIcon, hitsPettingArea, Animation, Groove, parseSkin, parsePath, timing: A};
 })();

@@ -1,0 +1,82 @@
+{
+ "format": "meltycat-skin",
+ "formatVersion": 1,
+ "name": "Accessory edges",
+ "author": "MeltyCat",
+ "body": "longhair",
+ "palette": {
+  "coat": "#F5EFE8",
+  "face": "#F1E8DE",
+  "ear": "#5E4441",
+  "tail": "#6E544C",
+  "ruff": "#FCF9F5",
+  "ruffEdge": "#8A766CA8",
+  "outline": "#76625AC0",
+  "faceOutline": "#9C877C",
+  "iris": "#7DB0D2",
+  "pupil": "#1F2330",
+  "eyelid": "#4B3B3A",
+  "whisker": "#B3A39DB4",
+  "crease": "#A1908AB0",
+  "mouth": "#0E0C11"
+ },
+ "accessories": [
+  {
+   "part": "head",
+   "space": "head",
+   "color": "#3F8F4E",
+   "depth": 22,
+   "path": "M 4 -30 C 8 -44 18 -50 24 -48 C 22 -40 14 -32 4 -30 Z"
+  },
+  {
+   "part": "head",
+   "space": "head",
+   "color": "#5A3A2A",
+   "layer": "back",
+   "path": "M -40 0 C -44 10 -44 24 -38 34 L -32 34 C -36 24 -36 10 -34 0 Z"
+  },
+  {
+   "part": "head",
+   "space": "head",
+   "color": "#C8354B",
+   "dome": {
+    "center": [
+     0,
+     -28
+    ],
+    "radius": [
+     24,
+     10
+    ],
+    "height": 9
+   },
+   "path": "M -22 -26 C -20 -36 20 -36 22 -26 C 12 -22 -12 -22 -22 -26 Z"
+  },
+  {
+   "part": "body",
+   "space": "body",
+   "color": "#2E5E8C",
+   "layer": "back",
+   "path": "M 120 40 C 150 36 176 60 178 96 L 150 104 C 146 76 134 56 118 50 Z"
+  },
+  {
+   "part": "body",
+   "space": "body",
+   "color": "#F1E7CC",
+   "path": "M 58 64 C 70 58 86 60 94 68 C 90 76 70 78 58 72 Z"
+  },
+  {
+   "part": "tail",
+   "space": "tail",
+   "color": "#F6D36B",
+   "path": "M -2 -5 L 2 -5 L 2 5 L -2 5 Z"
+  },
+  {
+   "part": "tail",
+   "space": "tail",
+   "color": "#8FB7E8",
+   "at": 30,
+   "path": "M -1.5 -4 L 1.5 -4 L 1.5 4 L -1.5 4 Z"
+  }
+ ]
+}
