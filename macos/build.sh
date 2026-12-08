@@ -52,6 +52,7 @@ FLAGS=(
     -framework CoreGraphics
     -framework QuartzCore
     -framework CoreAudio
+    -framework ServiceManagement
     -import-objc-header "$ROOT/BTTBridge.h"
     -Xlinker -weak-lswiftCoreAudio
 )

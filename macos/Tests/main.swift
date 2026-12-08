@@ -758,6 +758,21 @@ do {
               "\(language.setting) has its own music strings")
         check(!text.nodAlong.contains("(") && !text.nodAlong.contains("（"), "\(language.setting) music item is no longer a test")
     }
+    for language in Language.all {
+        let text = language.skinText, en = Language(setting: "en")!.skinText
+        check(!text.skinsPage.isEmpty && text.accessoryFile.contains("meltycat.app"),
+              "\(language.setting) links to the Skins page and sends accessories there")
+        check(language.setting == "en" || (text.skinsPage != en.skinsPage && text.accessoryFile != en.accessoryFile),
+              "\(language.setting) has its own Skins page strings")
+        let login = language.loginText, enLogin = Language(setting: "en")!.loginText
+        check(!login.openAtLogin.isEmpty && !login.moveFirst.isEmpty, "\(language.setting) has the login item strings")
+        check(language.setting == "en" || (login.openAtLogin != enLogin.openAtLogin && login.moveFirst != enLogin.moveFirst),
+              "\(language.setting) has its own login item strings")
+    }
+    check(Language(setting: "zh-CN")!.skinsPageURL.absoluteString == "https://meltycat.app/zh/skins/"
+          && Language(setting: "zh-TW")!.skinsPageURL.absoluteString == "https://meltycat.app/zh/skins/"
+          && Language(setting: "ja")!.skinsPageURL.absoluteString == "https://meltycat.app/skins/",
+          "the Skins page opens in Chinese for Chinese, in English otherwise")
     check(Language(setting: "zh-CN")?.skinText.changeSkin == "换皮肤…", "Chinese menu item")
     check(Language(setting: "en")?.skinText.changeSkin == "Change Skin…", "English menu item")
 }

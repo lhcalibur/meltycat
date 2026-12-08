@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 struct DisplayedFrame {
     var windowID: CGWindowID
@@ -300,6 +301,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.state = mode == Settings.poof ? .on : .off
         }
         menu.addItem(withTitle: language.poofText.title, action: nil, keyEquivalent: "").submenu = poofMenu
+        if #available(macOS 13.0, *) {
+            let item = menu.addItem(withTitle: language.loginText.openAtLogin, action: #selector(toggleOpenAtLogin), keyEquivalent: "")
+            item.target = self
+            item.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        }
         menu.addItem(.separator())
         // One item: it names a newer release once one is known, and the automatic toggle lives in its alert.
         let updates = language.updateText
@@ -372,6 +378,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func openDownloadPage() {
         NSWorkspace.shared.open(Updates.downloadPage)
+    }
+
+    // Opened straight from a download, macOS runs the app from a temporary copy, and a login item would point at it.
+    @available(macOS 13.0, *)
+    @objc func toggleOpenAtLogin() {
+        let service = SMAppService.mainApp
+        if service.status == .enabled {
+            try? service.unregister()
+        } else if Bundle.main.bundlePath.contains("/AppTranslocation/") {
+            let alert = NSAlert()
+            alert.messageText = Settings.language.loginText.moveFirst
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        } else {
+            try? service.register()
+            if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        }
+        rebuildMenu()
     }
 
     @objc func choosePoof(_ sender: NSMenuItem) {

@@ -150,6 +150,14 @@ extension SkinSpec {
         return try SkinSpec(root)
     }
 
+    // An accessory from the Skins page (its item.json): worn there and brought home on a cat, not imported alone.
+    static func isAccessoryItem(_ data: Data) -> Bool {
+        guard data.count <= maxBytes, let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return false
+        }
+        return root["format"] == nil && root["palette"] == nil && root["slot"] is String && root["shapes"] is [Any]
+    }
+
     private init(_ root: [String: Any]) throws {
         let fields = Fields(root, at: "")
         if let format = try fields.string("format"), format != "meltycat-skin" {
