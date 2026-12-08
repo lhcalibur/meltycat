@@ -7,7 +7,7 @@ What it does:
 - Lounges on the top-right corner of the window you're using, and follows you when you switch windows.
 - Watches your pointer, naps when nothing's going on (more deeply the longer it's left alone), and hunts when you shake the pointer; the longer you shake, the more seriously it takes the job. It likes being petted.
 - Nods along to music if you turn it on in the menu (Spotify only for now; macOS 14.2+ or Windows 11). The sound is analysed on the computer and never recorded or saved.
-- Nine built-in cats (tuxedo, orange tabby, black, li hua, ragdoll, Maine Coon, Siberian and more). You can make your own: paste the built-in guide into an AI that can read images, add photos of your cat, and import the .meltycat file it writes.
+- Nine built-in cats (tuxedo, orange tabby, black, li hua, ragdoll, Maine Coon, Siberian and more). You can make your own on the Skins page (https://meltycat.app/skins/): change a cat's coat and markings and dress it in accessories (hats, scarves, glasses, wings, tail bells; MeltyCat 0.6+), then import the .meltycat file. Or paste the built-in guide into an AI that can read images, add photos of your cat, and import the file it writes. Cats and accessories people share are in a public gallery on the same page.
 - Encounters (optional, off by default): a little crab sometimes sneaks over while the cat naps. Connect Claude Code or Codex and it also visits while your AI is working on a request. The Paper Ball drops onto the cat's head when you throw a file away; MeltyCat only counts the items in the Trash or Recycle Bin. Encounters are small .meltyencounter data files, so you can add ones others made or have an AI write one. The connection only signals that the AI is busy; it never shares prompts, files, paths or tool names.
 - No account, no analytics. The only network request is a check for a newer GitHub release.
 - 15 interface languages. Native apps: Swift on macOS, C++ on Windows. Not code-signed or notarized yet, so the first launch needs one extra confirmation.
@@ -21,7 +21,8 @@ What it does:
 ## Docs
 
 - [README: features, install, uninstall, build from source](https://github.com/viztopia/meltycat#readme)
-- [Make your own cat: the AI skin guide and .meltycat format](https://github.com/viztopia/meltycat/blob/main/skins/AI-GUIDE.md)
+- [Skins: make, dress up and share cats](https://meltycat.app/skins/)
+- [The skin format: .meltycat and accessories, for AIs and hand-made skins](https://github.com/viztopia/meltycat/blob/main/skins/AI-GUIDE.md)
 - [Encounters: how it plays and privacy](https://github.com/viztopia/meltycat/blob/main/encounters/README.md)
 - [Connect Claude Code or Codex](https://github.com/viztopia/meltycat/blob/main/encounters/GUIDE.md)
 - [简体中文网页](https://meltycat.app/zh/)

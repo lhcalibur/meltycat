@@ -32,6 +32,7 @@
 - **Hunts** when you shake the pointer quickly. The longer you shake, the more seriously it takes the job.
 - **Likes being petted.** Give it a gentle stroke with the pointer.
 - **Nods along to music** when you turn it on in the menu.
+- **Dresses up.** A Santa hat, a scarf, little wings: whatever it wears stays on, whatever it does.
 
 There are a few more little details. We'll leave those for you to find!
 
@@ -63,12 +64,26 @@ How it plays, and how to connect your AI: [Encounters](encounters/README.md).
 
 ## Make your own cat
 
+On the [Skins page](https://meltycat.app/skins/), pick a cat, change its coat, eyes and markings, and dress it up:
+a Santa hat, a scarf, round glasses, little wings, a bell on the tail. Then press **Take it home** and drop the
+`.meltycat` file onto the **Change Skin…** window. Accessories need MeltyCat 0.6 or later.
+
+<p align="center"><img src="assets/preview-skins.png" width="760" alt="A tuxedo cat in a beret, round glasses and a bow tie, a ragdoll with a ribbon, little wings and a bell collar, and an orange tabby in a Santa hat and scarf with a bell on its tail, lying along the top of a window"><br>Little Gentleman · Marshmallow · Christmas Orange</p>
+
+### From a photo of your cat
+
 1. Open the menu, choose **Change Skin…**, then click **Copy AI Guide**.
 2. Paste the guide into an AI assistant that can read images, and attach photos of your cat. A front view of the face and a side view that shows the markings work best.
 3. Drop the `.meltycat` file it gives you onto the Change Skin window, click **Choose File…**, or paste the text. Double-clicking the file works too. On Windows, launch MeltyCat once first so it can register the file type; if another app opens these files, use **Open with** and pick `meltycat.exe`.
 4. Not quite right? Send the AI a screenshot of the preview and ask it to compare with the photo.
 
-The skin format is described in [skins/AI-GUIDE.md](skins/AI-GUIDE.md).
+### Share it
+
+Made a cat or an accessory others would like? Press **Share** on the Skins page: a short form, or a prompt for your
+coding agent, adds it to [the gallery](https://github.com/viztopia/meltycat-cattery), and it shows up on the Skins
+page for everyone.
+
+The skin format, accessories included, is described in [skins/AI-GUIDE.md](skins/AI-GUIDE.md).
 
 ## Download and install
 

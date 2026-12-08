@@ -95,6 +95,13 @@ h2{font-size:clamp(40px,5vw,72px);max-width:10em}
 .term{font:500 13px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
 .term .p{color:var(--eye)}
 .term .d{opacity:.6}
+/* The Skins act: a few things to try on the cat, as pills. */
+.dress h3{margin:4px 0 12px;font:850 24px Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100}
+.try{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.try button{min-height:38px;padding:0 16px;border:0;border-radius:999px;background:rgba(29,27,46,.07);color:var(--ink);font:800 15px Nunito,"PingFang SC",sans-serif;cursor:pointer}
+.try button:hover{background:rgba(29,27,46,.13)}
+.try button[aria-pressed=true]{background:var(--ink);color:#fff}
+.try button:focus-visible{outline:3px solid var(--eye);outline-offset:2px}
 .install{display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:8px}
 .heads{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:4px 0 6px}
 .heads button{width:36px;height:36px;padding:0;border:0;border-radius:50%;background:url(img/heads.webp) no-repeat 0 0/900% 100%;background-color:rgba(29,27,46,.06);cursor:pointer}
@@ -115,7 +122,7 @@ h2{font-size:clamp(40px,5vw,72px);max-width:10em}
 footer{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:28px;margin-top:56px;padding-top:28px;border-top:1.5px solid rgba(29,27,46,.2);font-size:15px;max-width:1180px}
 footer b{display:block;margin-bottom:6px;font:850 22px Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100}
 /* Fraunces has no Chinese, and the serif fallback is a thin Song face on Windows: Chinese headings use a bold sans. */
-:lang(zh-CN) :is(h1,h2,.notes h3,.install h3,.faq h3,footer b){font-family:Fraunces,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
+:lang(zh-CN) :is(h1,h2,.notes h3,.dress h3,.install h3,.faq h3,footer b){font-family:Fraunces,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
 .fbrand span{opacity:.75;max-width:22em;display:block}
 footer h4{margin:0 0 8px;font-size:13px;font-weight:900;opacity:.6}
 footer nav a{display:block;padding:3px 0;text-decoration:none}
@@ -142,6 +149,9 @@ footer nav a:hover{text-decoration:underline}
   .track span{font-size:13px}
   .ctl button{width:32px;height:32px}
   .ctl button.big{width:40px;height:40px}
+  .dress h3{font-size:19px;margin:2px 0 8px}
+  .try{gap:5px;margin:0 0 8px}
+  .try button{min-height:30px;padding:0 11px;font-size:13px}
   .install{gap:5px;padding:4px 14px 14px}
   .install h3{font-size:19px}
   .install p{font-size:13px}
