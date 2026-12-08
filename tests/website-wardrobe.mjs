@@ -30,6 +30,9 @@ for (const item of Wardrobe.ITEMS) {
   try { MeltyCat.parseSkin(cat(Wardrobe.dress([{item: id}]))); } catch (e) { check(false, `${id} on a cat: ${e.message}`); }
 }
 
+// Everything on the head or face can be turned on the cat.
+for (const item of Wardrobe.ITEMS.filter(i => i.slot === 'head' || i.slot === 'face')) check(item.tilt === true, `${item.id} can be turned`);
+
 const good = {slot: 'face', roles: {main: '#FF0000'}, anchor: [0, 0], shapes: [{c: 'main', d: 'M 0 0 L 4 0 L 4 4 Z'}]};
 const item = Wardrobe.checkItem(plain(good));
 check(item.slot === 'face' && item.shapes.length === 1, 'a small item is read');
@@ -57,6 +60,49 @@ rejects({...plain(good), slot: 'tail', at: 30}, /at/, 'a tail item tied past the
 rejects({...plain(good), anchor: [0]}, /anchor/, 'an anchor without y');
 rejects('{}', /object/, 'text instead of an item');
 
+// Face shapes marked lift stand off the face together, as one gently curved piece: one dome over all of them, highest
+// in the middle and lower toward its edges, so touching parts never come apart. Shapes without it lie on the face.
+const lifted = {...plain(good), shapes: [{c: 'main', d: 'M -20 -4 L 20 -4 L 20 4 L -20 4 Z', lift: true},
+  {c: 'main', d: 'M 20 -2 L 32 -6 L 32 -4 Z', lift: true}, {c: 'main', d: 'M -6 6 L 6 6 L 0 10 Z'}]};
+check(Wardrobe.checkItem(plain(lifted)).shapes[0].lift === true, 'a face shape keeps its lift');
+const liftedOn = Wardrobe.dress([{item: 'x'}], () => Wardrobe.checkItem(plain(lifted)));
+const [front, arm, flat] = liftedOn;
+check(front.dome && JSON.stringify(front.dome) === JSON.stringify(arm.dome), 'lifted shapes share one dome');
+check(front.dome && front.dome.base > 8 && front.dome.base < 16 && front.dome.height > 0, `the dome rests near the eyes and rises: ${JSON.stringify(front.dome)}`);
+check(front.dome && front.dome.center[0] - front.dome.radius[0] <= -20 && front.dome.center[0] + front.dome.radius[0] >= 32,
+  `the dome spans everything lifted: ${JSON.stringify(front.dome)}`);
+check(!flat.dome, 'a shape without lift lies on the face');
+check(liftedOn.every(a => !('lift' in a)), 'lift stays on the item, not on the cat');
+try { MeltyCat.parseSkin(cat(liftedOn)); } catch (e) { check(false, `a lifted face item on a cat: ${e.message}`); }
+rejects({...plain(lifted), shapes: [{c: 'main', d: 'M 0 0 L 1 1 Z', lift: 'yes'}]}, /lift/, 'a lift that is not true, false or "arm"');
+rejects({...plain(lifted), slot: 'neck'}, /lift/, 'a lift off the face');
+rejects({...plain(lifted), shapes: [{c: 'main', d: 'M 0 0 L 1 1 Z', depth: 19}]}, /depth/, 'depth is not an item key');
+// An arm joins the lifted piece at one end and comes back down to the face at the other: its own dome has no base, so
+// each point stands out from the face by the dome's rise there, which matches the piece where it joins and is nothing
+// at its tip. It works whichever way it runs.
+const surface = (x, y) => 16 * Math.sqrt(Math.max(1 - (x / 32) ** 2 - (y / 30) ** 2, 0));
+const rise = (d, x, y) => d.height * Math.sqrt(Math.max(1 - ((x - d.center[0]) / d.radius[0]) ** 2 - ((y - d.center[1]) / d.radius[1]) ** 2, 0));
+for (const [label, armPath, inner, tip] of [['sideways', 'M 20 -2 L 32 -6 L 32 -4 L 20 0 Z', [20, -1], [32, -5]],
+  ['hanging down', 'M 4 4 L 6 4 L 7 24 L 5 24 Z', [5, 4], [6, 24]]]) {
+  const withArm = Wardrobe.checkItem({...plain(good), shapes: [{c: 'main', d: 'M -20 -4 L 20 -4 L 20 4 L -20 4 Z', lift: true}, {c: 'main', d: armPath, lift: 'arm'}]});
+  check(withArm.shapes[1].lift === 'arm', `${label}: an arm is read`);
+  const [piece, armOn] = Wardrobe.dress([{item: 'x'}], () => withArm);
+  check(armOn.dome && armOn.dome.base === undefined, `${label}: an arm rises from the face itself`);
+  if (armOn.dome && piece.dome) {
+    const joined = piece.dome.base + rise(piece.dome, ...inner), atJoin = surface(...inner) + rise(armOn.dome, ...inner);
+    check(Math.abs(joined - atJoin) < .3, `${label}: the arm meets the piece (${atJoin.toFixed(2)} vs ${joined.toFixed(2)})`);
+    check(rise(armOn.dome, ...tip) < .3, `${label}: the arm's tip is on the face (rises ${rise(armOn.dome, ...tip).toFixed(2)})`);
+  }
+  try { MeltyCat.parseSkin(cat([piece, armOn])); } catch (e) { check(false, `${label}: an item with an arm on a cat: ${e.message}`); }
+  check(Wardrobe.bake(withArm, {}).shapes[1].lift === 'arm', `${label}: baking keeps the arm`);
+}
+const lonely = Wardrobe.checkItem({...plain(good), shapes: [{c: 'main', d: 'M 20 -2 L 32 -6 L 32 -4 Z', lift: 'arm'}]});
+check(Wardrobe.dress([{item: 'x'}], () => lonely).every(a => !a.dome), 'an arm with nothing lifted to join lies on the face');
+const glasses = Wardrobe.ITEMS.find(i => i.id === 'glasses');
+check(glasses.shapes.filter(s => s.lift === 'arm').length === 2 && glasses.shapes.every(s => s.lift === true || s.lift === 'arm'),
+  'the round glasses stand off the face, their arms come back to it');
+check(Wardrobe.dress([{item: 'star-clip'}]).every(a => !a.dome), 'face items without lift lie on the face as before');
+
 // Outfits: the older form keyed by slot reads as a list in slot order; the list keeps its order.
 const old = Wardrobe.cleanOutfit({head: {item: 'santa', size: 9}, 'face-1': {item: 'glasses'}, neck: {item: 'bow-tie', tucked: true}});
 check(JSON.stringify(old.map(w => w.item)) === '["santa","glasses","bow-tie"]', `older outfit reads as a list: ${JSON.stringify(old)}`);
@@ -77,7 +123,8 @@ check(from.every(n => [0, 1, 2].includes(n)), 'each shape names its place in the
 check(from.indexOf(1) < from.indexOf(2) && from.indexOf(2) < from.indexOf(0), 'drawn back, face, head');
 check(shapes.filter(s => s.outfit === 0).every(s => s.dome && s.dome.base > 0), 'a hat gets a dome');
 check(Wardrobe.dress([{item: 'santa', flat: true}]).every(s => s.dome.height === 0), 'a flat hat has no height');
-check(shapes.filter(s => s.outfit !== 0).every(s => !s.dome), 'only hats get a dome');
+check(shapes.filter(s => s.outfit === 1).every(s => !s.dome), 'only hats and lifted face things get a dome');
+check(shapes.filter(s => s.outfit === 2).every(s => s.dome), 'the round glasses are lifted');
 try { MeltyCat.parseSkin(cat(Wardrobe.dress(many))); } catch (e) { check(false, `eight things on a cat: ${e.message}`); }
 
 // An item can say which gallery or built-in item it was changed from.
@@ -85,7 +132,7 @@ check(Wardrobe.checkItem({...plain(good), from: 'santa'}).from === 'santa', 'fro
 rejects({...plain(good), from: 'Santa Hat'}, /from/, 'from that is not an id');
 
 // Baking: what's worn, as an item of its own. Worn plain, it looks just as it did.
-const paths = list => list.map(a => [a.path, a.asleep, a.braced, a.layer, a.color, a.at, JSON.stringify(a.dome)].join('|'));
+const paths = list => list.map(a => [a.path, a.asleep, a.braced, a.layer, a.color, a.at, a.depth, JSON.stringify(a.dome)].join('|'));
 for (const [id, wear] of [['santa', {size: 1.3, dx: 4, dy: -2, tilt: 12, colors: {main: '#2E7D5B'}}],
   ['scarf', {size: .8, dx: -3, dy: 1.5, tucked: true}], ['capelet', {size: 1.1, dx: 2, dy: 3, colors: {trim: '#FFFFFF'}}],
   ['tail-bell', {at: 20, size: 1.2}], ['glasses', {}]]) {

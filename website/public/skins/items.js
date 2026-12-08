@@ -102,13 +102,13 @@ const ITEMS = [
       {c: 'center', d: circle(24, -28, 2)},
       {c: ['center', -.25], d: circle(24.5, -27.4, .9)},
     ]},
-  {id: 'glasses', slot: 'face', name: {en: 'Round glasses', 'zh-CN': '圆眼镜'}, anchor: [0, -1],
+  {id: 'glasses', slot: 'face', name: {en: 'Round glasses', 'zh-CN': '圆眼镜'}, anchor: [0, -1], tilt: true,
     roles: {frame: '#3B2F2A', lens: '#FFFFFF22'},
     shapes: [
-      {c: 'lens', d: circle(-13.6, -1, 10.4)}, {c: 'lens', d: circle(13.6, -1, 10.4)},
-      {c: 'frame', d: ring(-13.6, -1, 11.4, 1.5)}, {c: 'frame', d: ring(13.6, -1, 11.4, 1.5)},
-      {c: 'frame', d: 'M -3 -4 C -1.4 -5.6 1.4 -5.6 3 -4 L 2.6 -2.8 C 1 -4 -1 -4 -2.6 -2.8 Z'},
-      {c: 'frame', d: 'M -24.6 -3.6 L -31.4 -6.4 L -31 -5 L -24.4 -2.2 Z'}, {c: 'frame', d: 'M 24.6 -3.6 L 34 -6.8 L 34 -5.4 L 24.4 -2.2 Z'},
+      {c: 'lens', d: circle(-13.6, -1, 10.4), lift: true}, {c: 'lens', d: circle(13.6, -1, 10.4), lift: true},
+      {c: 'frame', d: ring(-13.6, -1, 11.4, 1.5), lift: true}, {c: 'frame', d: ring(13.6, -1, 11.4, 1.5), lift: true},
+      {c: 'frame', d: 'M -3 -4 C -1.4 -5.6 1.4 -5.6 3 -4 L 2.6 -2.8 C 1 -4 -1 -4 -2.6 -2.8 Z', lift: true},
+      {c: 'frame', d: 'M -24.6 -3.6 L -31.4 -6.4 L -31 -5 L -24.4 -2.2 Z', lift: 'arm'}, {c: 'frame', d: 'M 24.6 -3.6 L 34 -6.8 L 34 -5.4 L 24.4 -2.2 Z', lift: 'arm'},
     ]},
   {id: 'star-clip', slot: 'face', name: {en: 'Star clip', 'zh-CN': '星星发夹'}, anchor: [-20, -26], tilt: true,
     roles: {main: '#F6C744'},
@@ -238,20 +238,52 @@ const ORDER = {back: 0, tail: 1, neck: 2, face: 3, head: 4};
 const MAX_WORN = 8, MAX_SHAPES = 40;
 const builtIn = id => ITEMS.find(i => i.id === id) || null;
 
+// The points of the shapes' paths, how far they reach, the depth of the head's curved front at a point (as cat.js
+// has it), and how far a dome rises above its base there.
+const points = d => { const v = d.split(/\s+/).filter(t => !/^[A-Za-z]$/.test(t)).map(Number), out = []; for (let i = 0; i + 1 < v.length; i += 2) out.push([v[i], v[i + 1]]); return out; };
+function reach(shapes) {
+  const p = shapes.flatMap(a => points(a.path)), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+  return {x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys)};
+}
+const surfaceAt = (x, y) => 16 * Math.sqrt(Math.max(1 - (x / 32) ** 2 - (y / 30) ** 2, 0));
+const riseAt = (d, x, y) => d.height * Math.sqrt(Math.max(1 - ((x - d.center[0]) / d.radius[0]) ** 2 - ((y - d.center[1]) / d.radius[1]) ** 2, 0));
+
 // A hat gets a dome worked out from where its shapes are, after the wearer's size, place and tilt: centred on them,
 // a little wider than they reach, and higher for taller hats. "Flat" gives it no height, so the hat still tips up and
 // down as one piece and its bands stay joined.
-const nums = d => d.split(/\s+/).filter(t => !/^[A-Za-z]$/.test(t)).map(Number);
 function domed(shapes, wear) {
-  const v = shapes.flatMap(a => nums(a.path)), xs = v.filter((_, i) => i % 2 === 0), ys = v.filter((_, i) => i % 2);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const {x0, x1, y0, y1} = reach(shapes), cx = (x0 + x1) / 2;
   const rx = Math.max(1, (x1 - x0) / 2 * 1.06), ry = Math.max(1, (y1 - y0) / 2 * 1.1);
   // It turns and tips as one piece, on a bit under half the depth of the forehead below its lowest middle point: deep
   // enough to stay on the head when the cat looks down, shallow enough not to lift off when it looks up.
-  const cx = (x0 + x1) / 2, fu = cx / 32, fv = y1 / 30, base = .45 * 16 * Math.sqrt(Math.max(1 - fu * fu - fv * fv, 0));
   const dome = {center: [F(cx), F((y0 + y1) / 2)], radius: [F(rx), F(ry)],
-    height: wear.flat ? 0 : F(Math.min(10, Math.max(3, ry * .4))), base: F(base)};
+    height: wear.flat ? 0 : F(Math.min(10, Math.max(3, ry * .4))), base: F(.45 * surfaceAt(cx, y1))};
   return shapes.map(a => ({...a, dome}));
+}
+
+// Face shapes marked lift stand off the face together, on one gentle dome over all of them that rests a little in front
+// of the face, so they turn with the head as one piece. An arm (a glasses' arm, a mask's strap) joins that piece at one
+// end and comes back to the face at the other: its own dome has no base, so it rises from the face itself, as high as
+// the piece where they join and not at all at its tip. Other shapes lie on the face, and so do arms with nothing to join.
+function lifted(shapes, lifts) {
+  const up = shapes.filter((_, i) => lifts[i] === true);
+  if (!up.length) return shapes;
+  const {x0, x1, y0, y1} = reach(up), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const rx = Math.max(1, (x1 - x0) / 2 * 1.06), ry = Math.max(1, (y1 - y0) / 2 * 1.1, rx * .8);
+  const dome = {center: [F(cx), F(cy)], radius: [F(rx), F(ry)], height: 8, base: F(.75 * surfaceAt(cx, cy))};
+  return shapes.map((a, i) => lifts[i] === true ? {...a, dome} : lifts[i] === 'arm' ? {...a, dome: armDome(points(a.path), dome)} : a);
+}
+// Where an arm joins is its points nearest the piece's centre, its tip those furthest, each averaged across its width.
+function armDome(pts, piece) {
+  const far = p => Math.hypot(p[0] - piece.center[0], p[1] - piece.center[1]), ds = pts.map(far);
+  const near = Math.min(...ds), most = Math.max(...ds);
+  const mean = list => [0, 1].map(k => list.reduce((t, p) => t + p[k], 0) / list.length);
+  const [ix, iy] = mean(pts.filter((_, i) => ds[i] <= near + 1.5)), [tx, ty] = mean(pts.filter((_, i) => ds[i] >= most - 1.5));
+  // An ellipse centred where it joins with the tip on its edge: the shorter way gets some room so the arm's width fits.
+  const dx = Math.abs(tx - ix), dy = Math.abs(ty - iy), wide = dx >= dy, minor = Math.max((wide ? dy : dx) * Math.SQRT2, 3);
+  const major = Math.max(1, (wide ? dx : dy) / Math.sqrt(1 - ((wide ? dy : dx) / minor) ** 2));
+  const height = Math.max(piece.base + riseAt(piece, ix, iy) - surfaceAt(ix, iy), 0);
+  return {center: [F(ix), F(iy)], radius: wide ? [F(major), F(minor)] : [F(minor), F(major)], height: F(Math.min(height, 30))};
 }
 
 // An outfit is a list of worn things, each {item, colors, size, dx, dy, tilt, at, tucked, flat}. Each shape it puts
@@ -261,7 +293,8 @@ function dress(outfit, find = builtIn) {
     .sort(([, a, x], [, b, y]) => ORDER[x.slot] - ORDER[y.slot] || a - b)
     .flatMap(([w, n, item]) => {
       const shapes = expand(item, w);
-      return (item.slot === 'head' ? domed(shapes, w) : shapes).map(a => ({...a, outfit: n}));
+      const worn = item.slot === 'head' ? domed(shapes, w) : item.slot === 'face' ? lifted(shapes, item.shapes.map(s => s.lift)) : shapes;
+      return worn.map(a => ({...a, outfit: n}));
     });
 }
 
@@ -326,6 +359,7 @@ function bake(item, wear, from) {
     if (s.layer === 'back' || wear.tucked) shape.layer = 'back';
     if (s.asleep) shape.asleep = mapPath(s.asleep, move);
     if (s.braced) shape.braced = mapPath(s.braced, move);
+    if (s.lift) shape.lift = s.lift;
     return shape;
   });
   return out;
@@ -358,7 +392,7 @@ function checkItem(raw) {
   item.shapes = raw.shapes.map((s, i) => {
     const at = `shapes[${i}]`;
     if (!s || typeof s !== 'object') throw new Error(`${at}: an object`);
-    for (const key of Object.keys(s)) if (!['c', 'd', 'layer', 'asleep', 'braced'].includes(key)) throw new Error(`${at}.${key}: unknown key`);
+    for (const key of Object.keys(s)) if (!['c', 'd', 'layer', 'asleep', 'braced', 'lift'].includes(key)) throw new Error(`${at}.${key}: unknown key`);
     const [role, t = 0] = Array.isArray(s.c) ? s.c : [s.c];
     if (!Object.hasOwn(item.roles, role) || typeof t !== 'number' || !(Math.abs(t) <= 1) || Array.isArray(s.c) && s.c.length !== 2) {
       throw new Error(`${at}.c: the colour is a role name, or [role, tone] with tone from -1 to 1`);
@@ -368,6 +402,10 @@ function checkItem(raw) {
     if ('asleep' in s) shape.asleep = cleanPath(s.asleep, `${at}.asleep`);
     if ('braced' in s) shape.braced = cleanPath(s.braced, `${at}.braced`);
     else if (item.slot === 'back') shape.braced = bracedBody(shape.d);
+    if ('lift' in s) {
+      if (item.slot !== 'face' || ![true, false, 'arm'].includes(s.lift)) throw new Error(`${at}.lift: true, false or "arm", face items only`);
+      if (s.lift) shape.lift = s.lift;
+    }
     return shape;
   });
   if ('anchor' in raw) {
