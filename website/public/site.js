@@ -25,10 +25,27 @@ try { const saved = localStorage.getItem('meltycat-skin'); if (SKINS.some(([id])
 const SPECS = {};
 function spec(id) {
   if (!SPECS[id]) {
-    const slot = SPECS[id] = {spec: null};
-    fetch(`/skins/${SKINS.find(s => s[0] === id)[2]}.meltycat`).then(r => r.text()).then(t => { slot.spec = MeltyCat.parseSkin(t); }).catch(() => {});
+    const slot = SPECS[id] = {spec: null, text: null};
+    fetch(`/skins/${SKINS.find(s => s[0] === id)[2]}.meltycat`).then(r => r.text()).then(t => { slot.spec = MeltyCat.parseSkin(t); slot.text = t; }).catch(() => {});
   }
   return SPECS[id].spec;
+}
+// The Skins act: the chosen cat wears what the reader tries on, dressed by the Skins page's own wardrobe code.
+// One thing a slot, so a second hat swaps for the first.
+const TRY = ['santa', 'scarf', 'glasses', 'wings', 'beret', 'tail-bell'].map(id => Wardrobe.ITEMS.find(i => i.id === id)).filter(Boolean);
+let worn = ['santa', 'scarf'];
+const DRESSED = {};
+function dressedSpec(id) {
+  const base = spec(id), key = `${id}|${worn.join()}`;
+  if (!base || !SPECS[id].text) return base;
+  if (!(key in DRESSED)) {
+    try {
+      const raw = JSON.parse(SPECS[id].text);
+      raw.accessories = [...(raw.accessories || []), ...Wardrobe.dress(worn.map(item => ({item})))];
+      DRESSED[key] = MeltyCat.parseSkin(JSON.stringify(raw));
+    } catch (e) { DRESSED[key] = base; }
+  }
+  return DRESSED[key];
 }
 spec(skin);
 const $ = id => document.getElementById(id);
@@ -36,6 +53,7 @@ const cat = $('cat'), crab = $('crab'), bubble = $('bubble'), win = $('win'), na
 const acts = [...document.querySelectorAll('.act')], panes = [...document.querySelectorAll('.pane')], skies = [...$('sky').children];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MUSIC = panes.findIndex(p => p.classList.contains('player'));
+const DRESS = panes.findIndex(p => p.classList.contains('dress'));
 const NIGHT = acts.findIndex(a => a.classList.contains('n'));
 // The page's height in px. On a phone it's measured when the page loads or its width changes (a rotation), never
 // as toolbars slide; a desktop window is measured whenever it's resized.
@@ -122,7 +140,7 @@ function local(p) {
   return {x: (p.x - r.left) / k, y: (p.y - r.top) / k - PAD};
 }
 function render(p) {
-  const s = spec(skin), key = s && JSON.stringify(p) + skin + cat.width;
+  const s = act === DRESS ? dressedSpec(skin) : spec(skin), key = s && JSON.stringify(p) + skin + cat.width + (act === DRESS ? worn.join() : '');
   if (!s || (key === drawn && !poof)) return;
   drawn = key;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -145,8 +163,8 @@ function onScroll() {
   if (now !== act) setAct(now);
 }
 
-const SKY_TRACK = ['#F9B9AD', '#A8B6FF', '#DD7FA6', '#BA82C6', '#2F2866', '#FFD0AE'];
-const SKY_THUMB = ['#D58F86', '#7C88DB', '#AE5480', '#8C5AA0', '#8F88CF', '#DDA27F'];
+const SKY_TRACK = ['#F9B9AD', '#A8B6FF', '#DD7FA6', '#BA82C6', '#DACFCB', '#2F2866', '#FFD0AE'];
+const SKY_THUMB = ['#D58F86', '#7C88DB', '#AE5480', '#8C5AA0', '#B39A9F', '#8F88CF', '#DDA27F'];
 function setAct(i) {
   const was = act;
   act = i;
@@ -362,6 +380,21 @@ function stepMusic(now, dt) {
     b.style.transform = `scaleY(${(.15 + (on ? .3 : 0) + .55 * level * h).toFixed(3)})`;
   });
 }
+
+const tryOn = $('try'), lang = document.documentElement.lang;
+function showTry() {
+  tryOn.innerHTML = TRY.map(i => `<button type="button" data-id="${i.id}" aria-pressed="${worn.includes(i.id)}">${i.name[lang] || i.name.en}</button>`).join('');
+}
+tryOn.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const item = TRY.find(i => i.id === b.dataset.id);
+  worn = worn.includes(item.id) ? worn.filter(id => id !== item.id)
+    : [...worn.filter(id => TRY.find(i => i.id === id).slot !== item.slot), item.id];
+  showTry();
+  drawn = '';
+});
+showTry();
 
 const heads = $('heads');
 heads.innerHTML = SKINS.map(([id, name], i) => `<button type="button" data-id="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === skin}" style="background-position:${i * 12.5}% 0"></button>`).join('');
