@@ -80,5 +80,6 @@ struct SkinSpec {
 };
 
 std::optional<SkinSpec> ParseSkin(std::string_view bytes, std::wstring& error);
+bool IsAccessoryItem(std::string_view bytes);
 
 } // namespace cat

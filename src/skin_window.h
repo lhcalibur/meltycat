@@ -33,7 +33,7 @@ private:
     std::function<void()> changed_;
     HWND window_ = nullptr;
     HWND hint_ = nullptr, choose_ = nullptr, paste_ = nullptr, guide_ = nullptr;
-    HWND list_ = nullptr, remove_ = nullptr, status_ = nullptr;
+    HWND skinsPage_ = nullptr, list_ = nullptr, remove_ = nullptr, status_ = nullptr;
     HFONT font_ = nullptr;
     bool error_ = false;
 };

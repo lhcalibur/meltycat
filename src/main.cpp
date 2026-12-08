@@ -974,6 +974,7 @@ int Run(HINSTANCE instance, const std::filesystem::path& file) {
     app.RegisterTrayIcon();
     SetTimer(app.overlay, updateTimer, updateIntervalMs, nullptr);
     app.StartUpdateCheck(false);
+    app.trayMenu.RefreshStartupRegistration();
     RegisterSkinAssociation();
     RegisterDocumentAssociation(encounters::encounterExtension, L"meltycat.encounter", L"meltycat encounter");
     if (encounters::IsEncounterFile(file)) app.encountersWindow.Show(file);

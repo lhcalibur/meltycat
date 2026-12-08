@@ -406,6 +406,21 @@ SkinSpec ParseObject(const JsonObject& object) {
     return spec;
 }
 
+JsonObject ParseJsonObject(std::string_view bytes) {
+    if (bytes.size() > maxSkinBytes) throw SkinError{L"file is larger than 512 KB"};
+    if (bytes.substr(0, 3) == "\xEF\xBB\xBF") bytes.remove_prefix(3);
+    const int length = static_cast<int>(bytes.size());
+    const int characters = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), length, nullptr, 0);
+    if (!characters) throw SkinError{L"not valid UTF-8 JSON"};
+    std::wstring text(characters, L'\0');
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), length, text.data(), characters)) {
+        throw SkinError{L"not valid UTF-8 JSON"};
+    }
+    const auto json = JsonValue::Parse(text);
+    if (json.ValueType() != JsonValueType::Object) throw SkinError{L"the top level must be a JSON object"};
+    return json.GetObject();
+}
+
 } // namespace
 
 std::optional<MarkPath> ParseVectorPath(std::wstring_view path, std::wstring& error) {
@@ -419,28 +434,27 @@ std::optional<MarkPath> ParseVectorPath(std::wstring_view path, std::wstring& er
 
 std::optional<SkinSpec> ParseSkin(std::string_view bytes, std::wstring& error) {
     error.clear();
-    if (bytes.size() > maxSkinBytes) {
-        error = L"file is larger than 512 KB";
-        return std::nullopt;
-    }
-    if (bytes.substr(0, 3) == "\xEF\xBB\xBF") bytes.remove_prefix(3);
     try {
-        const int length = static_cast<int>(bytes.size());
-        const int characters = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), length, nullptr, 0);
-        if (!characters) throw SkinError{L"not valid UTF-8 JSON"};
-        std::wstring text(characters, L'\0');
-        if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), length, text.data(), characters)) {
-            throw SkinError{L"not valid UTF-8 JSON"};
-        }
-        const auto json = JsonValue::Parse(text);
-        if (json.ValueType() != JsonValueType::Object) throw SkinError{L"the top level must be a JSON object"};
-        return ParseObject(json.GetObject());
+        return ParseObject(ParseJsonObject(bytes));
     } catch (const SkinError& rejected) {
         error = rejected.message;
     } catch (const winrt::hresult_error&) {
         error = L"not valid JSON";
     }
     return std::nullopt;
+}
+
+bool IsAccessoryItem(std::string_view bytes) {
+    try {
+        const auto json = ParseJsonObject(bytes);
+        return !json.HasKey(L"format") && !json.HasKey(L"palette") &&
+               json.HasKey(L"slot") && json.GetNamedValue(L"slot").ValueType() == JsonValueType::String &&
+               json.HasKey(L"shapes") && json.GetNamedValue(L"shapes").ValueType() == JsonValueType::Array;
+    } catch (const SkinError&) {
+        return false;
+    } catch (const winrt::hresult_error&) {
+        return false;
+    }
 }
 
 } // namespace cat

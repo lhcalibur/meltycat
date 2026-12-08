@@ -4,6 +4,7 @@
 #include "cat.h"
 #include "skin_resources.h"
 
+#include <commctrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
 #include <winrt/base.h>
@@ -16,8 +17,8 @@ namespace {
 constexpr wchar_t skinWindowClass[] = L"MeltyCat.SkinWindow";
 constexpr DWORD windowStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
 constexpr int windowWidth = 520;
-constexpr int windowHeight = 400;
-enum Control { Choose = 101, Paste, Guide, SkinList, Remove };
+constexpr int windowHeight = 445;
+enum Control { Choose = 101, Paste, Guide, SkinList, Remove, SkinsPage };
 
 std::filesystem::path DroppedPath(HDROP drop) {
     if (DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0) != 1) return {};
@@ -40,6 +41,8 @@ SkinWindow::~SkinWindow() {
 
 void SkinWindow::Show(const std::filesystem::path& file) {
     if (!window_) {
+        const INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LINK_CLASS};
+        if (!InitCommonControlsEx(&controls)) return;
         const HINSTANCE instance = GetModuleHandleW(nullptr);
         const auto loadIcon = [instance](int widthMetric, int heightMetric) {
             return static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(ID_APP_ICON), IMAGE_ICON,
@@ -83,6 +86,11 @@ void SkinWindow::Refresh() {
     SetWindowTextW(choose_, text.chooseFile);
     SetWindowTextW(paste_, text.paste);
     SetWindowTextW(guide_, text.copyGuide);
+    const auto language = menu_.Language();
+    const auto* url = language == L"zh-CN" || language == L"zh-TW"
+        ? L"https://meltycat.app/zh/skins/" : L"https://meltycat.app/skins/";
+    const auto link = std::wstring(L"<a href=\"") + url + L"\">" + text.skinsPage + L"</a>";
+    SetWindowTextW(skinsPage_, link.c_str());
     SetWindowTextW(remove_, text.remove);
     SendMessageW(list_, CB_RESETCONTENT, 0, 0);
     const auto& skins = library_.CustomSkins();
@@ -118,16 +126,17 @@ void SkinWindow::Layout() {
     place(choose_, 33, 272, 146, 30);
     place(paste_, 187, 272, 146, 30);
     place(guide_, 341, 272, 146, 30);
-    place(list_, 104, 316, 208, 180);
-    place(remove_, 320, 315, 96, 29);
-    place(status_, 20, 355, 480, 42);
+    place(skinsPage_, 33, 313, 454, 25);
+    place(list_, 104, 348, 208, 180);
+    place(remove_, 320, 347, 96, 29);
+    place(status_, 20, 388, 480, 54);
 
     const HFONT old = font_;
     NONCLIENTMETRICSW metrics{sizeof(metrics)};
     font_ = SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0, dpi)
         ? CreateFontIndirectW(&metrics.lfMessageFont) : nullptr;
     const HFONT use = font_ ? font_ : static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-    for (const HWND control : {hint_, choose_, paste_, guide_, list_, remove_, status_}) {
+    for (const HWND control : {hint_, choose_, paste_, guide_, skinsPage_, list_, remove_, status_}) {
         SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(use), TRUE);
     }
     if (old) DeleteObject(old);
@@ -168,7 +177,7 @@ void SkinWindow::ChooseFile() {
     std::wstring path(32768, L'\0');
     OPENFILENAMEW dialog{sizeof(dialog)};
     dialog.hwndOwner = window_;
-    dialog.lpstrFilter = L"meltycat (*.meltycat)\0*.meltycat\0\0";
+    dialog.lpstrFilter = L"meltycat (*.meltycat, *.json)\0*.meltycat;*.json\0\0";
     dialog.lpstrFile = path.data();
     dialog.nMaxFile = static_cast<DWORD>(path.size());
     dialog.lpstrDefExt = L"meltycat";
@@ -179,11 +188,22 @@ void SkinWindow::ChooseFile() {
 
 void SkinWindow::ImportFile(const std::filesystem::path& path) {
     std::wstring error;
-    if (!IsSkinFile(path)) {
+    const auto skinFile = IsSkinFile(path);
+    const bool jsonFile = CompareStringOrdinal(path.extension().c_str(), -1, L".json", -1, TRUE) == CSTR_EQUAL;
+    if (skinFile || jsonFile) {
+        if (const auto data = ReadSkinFile(path, error)) {
+            if (skinFile) {
+                ImportText(*data);
+                return;
+            }
+            if (cat::IsAccessoryItem(*data)) {
+                Status(menu_.Text().accessoryFile);
+                return;
+            }
+            error = L"expected a .meltycat skin or a standalone accessory";
+        }
+    } else {
         error = L"expected a .meltycat file";
-    } else if (const auto data = ReadSkinFile(path, error)) {
-        ImportText(*data);
-        return;
     }
     Status(std::wstring(menu_.Text().importFailed) + L": " + error, true);
 }
@@ -192,7 +212,8 @@ void SkinWindow::ImportText(std::string_view text) {
     std::wstring error;
     const auto skin = library_.Import(text, error);
     if (!skin) {
-        Status(std::wstring(menu_.Text().importFailed) + L": " + error, true);
+        if (cat::IsAccessoryItem(text)) Status(menu_.Text().accessoryFile);
+        else Status(std::wstring(menu_.Text().importFailed) + L": " + error, true);
         return;
     }
     menu_.SetSkin(skin->id);
@@ -278,10 +299,11 @@ LRESULT SkinWindow::OnMessage(UINT message, WPARAM wParam, LPARAM lParam) {
         choose_ = control(L"BUTTON", WS_TABSTOP, Choose);
         paste_ = control(L"BUTTON", WS_TABSTOP, Control::Paste);
         guide_ = control(L"BUTTON", WS_TABSTOP, Guide);
+        skinsPage_ = control(WC_LINK, WS_TABSTOP, SkinsPage);
         list_ = control(L"COMBOBOX", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, SkinList);
         remove_ = control(L"BUTTON", WS_TABSTOP, Remove);
         status_ = control(L"STATIC", SS_CENTER | SS_NOPREFIX);
-        if (!hint_ || !choose_ || !paste_ || !guide_ || !list_ || !remove_ || !status_) return -1;
+        if (!hint_ || !choose_ || !paste_ || !guide_ || !skinsPage_ || !list_ || !remove_ || !status_) return -1;
         Layout();
         DragAcceptFiles(window_, TRUE);
         return 0;
@@ -309,6 +331,16 @@ LRESULT SkinWindow::OnMessage(UINT message, WPARAM wParam, LPARAM lParam) {
         DragFinish(drop);
         ImportFile(path);
         return 0;
+    }
+    case WM_NOTIFY: {
+        const auto* notification = reinterpret_cast<const NMHDR*>(lParam);
+        if (notification->hwndFrom == skinsPage_ &&
+            (notification->code == NM_CLICK || notification->code == NM_RETURN)) {
+            const auto* link = reinterpret_cast<const NMLINK*>(lParam);
+            ShellExecuteW(window_, L"open", link->item.szUrl, nullptr, nullptr, SW_SHOWNORMAL);
+            return 0;
+        }
+        break;
     }
     case WM_COMMAND:
         switch (LOWORD(wParam)) {
