@@ -35,7 +35,7 @@ anything you are not changing on purpose: they were tuned by hand.
 | `palette` | yes | Colours, below |
 | `marks` | no | Up to 200 marks, below |
 | `accessories` | no | Up to 200 things the cat wears, below. Apps before 0.6 ignore them |
-| `outfit` | no | Written by the Cattery on meltycat.app to remember what it dressed the cat in. Apps ignore it |
+| `outfit` | no | Written by the Skins page on meltycat.app to remember what it dressed the cat in. Apps ignore it |
 | `tailBands` | no | Shorthair only: stripes across the tail, below |
 | `faceOutlineWidth` | no | Longhair face edge width, 0.5 to 2, default 1 |
 | `eyeShine` | no | 0 to 1, a small glint in the pupils; default 0 |
@@ -189,8 +189,8 @@ are 0 to 30; the radii must be at least 1 and are capped at 500; the centre is c
 along the tail toward the tip, y across it, in canvas units. The tail is about 10 wide, so a band is about
 `M -2 -5 L 2 -5 L 2 5 L -2 5 Z`.
 
-The Cattery on meltycat.app dresses cats from a wardrobe and writes the result as accessories. It also adds an
-`outfit` key to each accessory it made, and an `outfit` object to the skin, so it can undress the cat later; apps
+The Skins page on meltycat.app dresses cats from its accessories and writes the result as accessories. It also adds an
+`outfit` key to each accessory it made, and an `outfit` list to the skin, so it can undress the cat later; apps
 ignore both.
 
 ## Recipes

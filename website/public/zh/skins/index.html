@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>皮肤：给你的 MeltyCat 挑一身毛色和小配饰</title>
+<meta name="description" content="挑一只猫，给它戴顶帽子、系条围巾，调好颜色，再把 .meltycat 文件带回桌面上的 MeltyCat。">
+<link rel="canonical" href="https://meltycat.app/zh/skins/">
+<link rel="alternate" hreflang="en" href="https://meltycat.app/skins/">
+<link rel="alternate" hreflang="zh-CN" href="https://meltycat.app/zh/skins/">
+<link rel="alternate" hreflang="x-default" href="https://meltycat.app/skins/">
+<link rel="icon" type="image/png" href="/img/meltycat-icon.png">
+<meta name="theme-color" content="#F3E7D6">
+<meta property="og:title" content="皮肤：给你的 MeltyCat 挑一身毛色和小配饰">
+<meta property="og:description" content="挑一只猫，给它挑件小东西，然后带它回家。">
+<meta property="og:image" content="https://meltycat.app/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,600..900,100,1&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/skins/skins.css?v=31">
+</head>
+<body>
+<canvas id="halftone" aria-hidden="true"></canvas>
+<div class="grain"></div>
+<nav class="nav">
+  <a class="brand" href="/zh/"><img src="/img/meltycat-icon.png" alt="">MeltyCat</a>
+  <a class="lnk" href="/zh/skins/" aria-current="page">皮肤</a>
+  <a class="lang" href="/skins/" hreflang="en" lang="en" aria-label="English">EN</a>
+  <a class="pill eye get" href="/zh/#install">领一只猫</a>
+</nav>
+<main class="work">
+  <div class="left">
+  <h1 class="vh">皮肤</h1>
+  <section class="stage" aria-label="试穿">
+    <div class="win">
+      <div class="bar"><i></i><i></i><i></i><input id="name" maxlength="40" aria-label="猫的名字" spellcheck="false"></div>
+      <div class="page" id="page"><b style="width:46%" aria-hidden="true"></b><b style="width:80%" aria-hidden="true"></b><p class="desc" id="desc"></p><small class="by" id="by"></small><span class="tags" id="tags"></span></div>
+      <canvas id="cat" role="img" aria-label="你的猫，趴在窗口的角上"></canvas>
+      <div class="box" id="box" hidden><i class="h hnw" data-h="size"></i><i class="h hne" data-h="size"></i><i class="h hsw" data-h="size"></i><i class="h hse" data-h="size"></i><i class="rot" data-h="rot" title="转一转"></i></div>
+    </div>
+    <div class="poses" id="poses" role="group" aria-label="姿势"></div>
+    <div class="tunebar"><button type="button" class="tunebtn" id="tuneBtn" aria-pressed="false"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg><span>调一调</span></button><button type="button" class="tool undo" aria-label="撤销" title="撤销 (⌘Z)" disabled hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><span id="wearing"></span></div>
+    <div class="take" id="take">
+      <button class="pill" id="download"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>带它回家</span></button>
+      <button class="pill ghost" id="copy">复制文本</button>
+      <button class="pill ghost" id="how">怎么放进 App？</button>
+      <small id="takeNote"></small>
+    </div>
+  </section>
+  <div class="links">
+  <a href="https://github.com/viztopia/meltycat-cattery">猫和配饰的仓库（GitHub）</a>
+</div>
+  </div>
+  <section class="bench">
+    <div class="topbar">
+      <div class="tabs" id="tabs" role="tablist">
+        <button class="tab" role="tab" id="tab-cats" aria-controls="cats" aria-selected="true">猫</button>
+        <button class="tab" role="tab" id="tab-items" aria-controls="items" aria-selected="false">配饰</button>
+      </div>
+      <span class="edithint" id="editHint" hidden>先选要调哪一个：</span>
+      <button type="button" class="tool undo" aria-label="撤销" title="撤销 (⌘Z)" disabled hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="tunebtn importbtn" id="importBtn" title="打开一只猫（.meltycat）或一件配饰（.json）" hidden><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10m-4-4 4 4 4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg><span>导入</span></button><button type="button" class="tunebtn importbtn" id="previewBtn" title="预览" aria-pressed="false" hidden><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>预览</span></button><button type="button" class="tunebtn" id="tuneTop" aria-pressed="false"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg><span>调一调</span></button>
+    </div>
+    <div class="panel" id="cats" role="tabpanel" aria-labelledby="tab-cats">
+      <div class="filters" id="catFilters" role="group" aria-label="筛选"></div>
+      <div class="grid" id="catGrid"></div>
+    </div>
+    <div class="panel" id="items" role="tabpanel" aria-labelledby="tab-items" hidden>
+      <div class="filters" id="itemFilters" role="group" aria-label="筛选"></div>
+      <div class="grid items-grid" id="itemGrid"></div>
+    </div>
+    <div class="panel tunepanel" id="tune" aria-label="调一调" hidden>
+      <div class="previewbar" id="previewBar" hidden><b>预览中</b><button type="button" class="pill" id="endPreview">退出预览</button></div>
+      <div class="worn" id="worn" role="tablist" aria-label="调哪个"></div>
+      <div class="tunebox" id="tunebox"></div>
+    </div>
+    <div class="more-links" id="links">
+      <button type="button" class="go" id="makeBtn">想要一只新猫或一件新配饰 →</button>
+      <button type="button" class="go" id="shareFile">投稿 →</button>
+      <div class="finish" id="finish" hidden><span>做好了？</span><button type="button" class="pill" data-takehome>带它回家</button><button type="button" class="pill ghost" data-copyhome>复制文本</button><button type="button" class="go" id="shareBtn">投稿 →</button></div>
+    </div>
+  </section>
+</main>
+<dialog id="howto"><h3>带它回家</h3><ol id="steps"></ol><p class="needs" id="needs"></p><button class="pill" id="close">知道了</button></dialog>
+<dialog id="make" class="guide" aria-labelledby="makeTitle">
+  <div class="dmodes" role="tablist"><button type="button" role="tab" id="makeTitle" data-mode="ai" aria-selected="true">请 AI 帮你画</button><button type="button" role="tab" data-mode="hand" aria-selected="false">手搓指南</button></div>
+  <div class="dtabs" role="tablist"><button type="button" role="tab" data-dt="cat" aria-selected="true">一只猫</button><button type="button" role="tab" data-dt="item" aria-selected="false">一件配饰</button></div>
+  <div data-dp="cat">
+    <ol class="steps">
+      <li><b>复制指南。</b>它告诉 AI 一只 MeltyCat 的猫是怎么画的。<button type="button" class="pill" data-copy="guide">复制 AI 指南</button></li>
+      <li><b>去问 AI。</b>打开 ChatGPT、Claude 或 Gemini，粘贴指南，再附上一张你家猫的照片。</li>
+      <li><b>把它的回答贴到这里。</b>你的猫会出现在窗口上，接着就能打扮、带回家。<textarea id="reply" rows="4" spellcheck="false" placeholder="把 AI 的回答粘贴到这里"></textarea><button type="button" class="pill" id="useReply">放到窗口上</button></li>
+    </ol>
+  </div>
+  <div data-dp="item" hidden>
+  <ol class="steps">
+    <li><b>复制指南。</b>它告诉 AI 一件 MeltyCat 的配饰是怎么画的。<button type="button" class="pill" data-copy="itemGuide">复制配饰指南</button></li>
+    <li><b>去问 AI。</b>打开 ChatGPT、Claude 或 Gemini，粘贴指南，再说你想要什么：一顶巫师帽、一条珍珠项链。附一张图更好。</li>
+    <li><b>把它的回答贴到这里。</b>它会直接穿到猫身上，接着就能调。<textarea id="itemReply" rows="4" spellcheck="false" placeholder="把 AI 的回答粘贴到这里"></textarea><button type="button" class="pill" id="useItem">穿到猫身上</button></li>
+  </ol>
+  </div>
+  <div data-dp="hand-cat" hidden>
+    <ol class="steps">
+      <li><b>从一只现成的猫开始。</b>在猫页选一只，点「带它回家」。.meltycat 文件就是一段 JSON，任何文本编辑器都能打开。</li>
+      <li><b>改颜色。</b>颜色都在 <code>palette</code> 里，写成 <code>#RRGGBB</code>：<code>coat</code> 毛色、<code>ear</code> 耳朵、<code>tail</code> 尾巴、<code>iris</code> 眼睛等。</li>
+      <li><b>画花纹。</b>在 Figma、Illustrator、Inkscape 这类矢量软件里画形状，把每个形状的路径（<code>d</code>）抄进 <code>marks</code>。头和身体在哪、一条花纹怎么写，见<a href="https://github.com/viztopia/meltycat/blob/main/skins/AI-GUIDE.md" target="_blank" rel="noopener">皮肤格式说明（英文）↗</a>。</li>
+      <li><b>看效果。</b>点下面的「打开文件…」。改了再打开，想改几次都行。</li>
+    </ol>
+    <p class="sub">路径只认绝对坐标的 <code>M L C Q Z</code>。很多软件导出的是小写的相对坐标命令，导出时找一下"绝对坐标"的选项。</p>
+  </div>
+  <div data-dp="hand-item" hidden>
+    <ol class="steps">
+      <li><b>从一件现成的配饰开始。</b>试戴一件，在调节区上方选中它，点「下载这件配饰」，得到一个小小的 .json 文件。</li>
+      <li><b>定位置和颜色。</b><code>slot</code> 是挂的部位：head、face、neck、back 或 tail；<code>roles</code> 是它的 1 到 3 种颜色。</li>
+      <li><b>画形状。</b>在矢量软件里画，把每个路径（<code>d</code>）抄进 <code>shapes</code>，最多 40 个。头上和脸上的东西以脸的中心为原点，坐标见<a href="https://github.com/viztopia/meltycat/blob/main/website/public/skins/accessory-guide.md" target="_blank" rel="noopener">配饰格式说明（英文）↗</a>。</li>
+      <li><b>看效果。</b>点下面的「打开文件…」，它会直接穿到猫身上。</li>
+    </ol>
+    <p class="sub">路径只认绝对坐标的 <code>M L C Q Z</code>，每个数在 ±200 以内。</p>
+  </div>
+  <div class="acts"><button type="button" class="pill ghost" id="openFile">打开文件…</button><button type="button" class="pill ghost" data-close>关闭</button></div>
+</dialog>
+<dialog id="share" class="guide" aria-labelledby="shareTitle">
+  <h3 id="shareTitle">投稿</h3>
+  <div class="dtabs" role="tablist"><button type="button" role="tab" data-dt="cat" aria-selected="true">你的猫</button><button type="button" role="tab" data-dt="item" aria-selected="false">你的配饰</button></div>
+  <div data-dp="cat">
+  <p>投稿的猫会出现在这里的猫列表里，谁都可以领回家。两种方式：</p>
+  <h4>填表单</h4>
+  <p class="sub">要有 GitHub 账号，不用会 Git。</p>
+  <ol class="steps">
+    <li><b>复制你的猫</b>，就是窗口上现在这只。<button type="button" class="pill" data-copy="cat">复制我的猫</button></li>
+    <li><b>打开表单</b>，粘贴到「猫」那一栏，再写一句介绍和几个标签。<a class="pill ghost" id="formLink" target="_blank" rel="noopener">打开表单 ↗</a></li>
+  </ol>
+  <h4>交给你的编程 Agent</h4>
+  <p class="sub">Claude Code、Codex 或其他会用 Git 的 Agent。提示词里已经带着你的猫，Agent 会帮你开好 PR。</p>
+  <button type="button" class="pill" data-copy="prompt">复制提示词</button>
+  </div>
+  <div data-dp="item" hidden>
+    <p>投稿的配饰会出现在这里的配饰列表里，谁家的猫都能穿。</p>
+    <p class="sub" id="noWorn">猫身上还没有配饰。先点 + 加上要投的那件，或者<button type="button" class="linkish" data-goto="item">请 AI 帮你画 → 一件配饰</button>。</p>
+    <div id="hasWorn">
+      <label class="which">投哪一件 <select id="wornSel"></select></label>
+      <p class="sub">投的是它现在在猫身上的样子，颜色、大小、位置都会带上。如果它改自这里的某一件配饰，会自动记下来。</p>
+      <h4>填表单</h4>
+      <p class="sub">要有 GitHub 账号，不用会 Git。</p>
+      <ol class="steps">
+        <li><b>复制这件配饰。</b><button type="button" class="pill" data-copy="item">复制这件</button></li>
+        <li><b>打开表单</b>，粘贴到「配饰」那一栏，再写一句介绍和几个标签。<a class="pill ghost" id="itemFormLink" target="_blank" rel="noopener">打开表单 ↗</a></li>
+      </ol>
+      <h4>交给你的编程 Agent</h4>
+      <p class="sub">提示词里已经带着你的配饰，Agent 会帮你开好 PR。</p>
+      <button type="button" class="pill" data-copy="itemPrompt">复制提示词</button>
+    </div>
+  </div>
+  <div data-dp="file-cat" hidden>
+    <p>投稿的猫会出现在这里的猫列表里，谁都可以领回家。</p>
+    <h4>填表单</h4>
+    <p><b>打开表单</b>，把 .meltycat 文件里的文字整段粘贴到「猫」那一栏，再写一句介绍和几个标签。<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-cat.yml" target="_blank" rel="noopener">打开表单 ↗</a></p>
+    <p class="sub">想先看看效果？在这里<button type="button" class="linkish" data-openfile>打开文件</button>，调好了从编辑里投稿。</p>
+    <h4>交给你的编程 Agent</h4>
+    <p class="sub">把文件给它，再贴上这段提示词，它会帮你开好 PR。</p>
+    <button type="button" class="pill" data-copy="fileCatPrompt">复制提示词</button>
+  </div>
+  <div data-dp="file-item" hidden>
+    <p>投稿的配饰会出现在这里的配饰列表里，谁家的猫都能穿。</p>
+    <h4>填表单</h4>
+    <p><b>打开表单</b>，把配饰 .json 文件里的文字整段粘贴到「配饰」那一栏，再写一句介绍和几个标签。<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-accessory.yml" target="_blank" rel="noopener">打开表单 ↗</a></p>
+    <p class="sub">想先穿到猫身上看看？在这里<button type="button" class="linkish" data-openfile>打开文件</button>，调好了从编辑里投稿。</p>
+    <h4>交给你的编程 Agent</h4>
+    <p class="sub">把文件给它，再贴上这段提示词，它会帮你开好 PR。</p>
+    <button type="button" class="pill" data-copy="fileItemPrompt">复制提示词</button>
+  </div>
+  <p class="needs">协议：默认 <b>CC BY 4.0</b>，别人可以使用、转发、修改，但要署上你的名字。<a href="https://github.com/viztopia/meltycat-cattery#which-licence--选哪个协议" target="_blank" rel="noopener">其他选择</a></p>
+  <button type="button" class="pill ghost" data-close>关闭</button>
+</dialog>
+<dialog id="pick" class="guide pick" aria-labelledby="pickTitle"><h3 id="pickTitle">加配饰</h3><div class="filters" id="pickFilters" role="group" aria-label="筛选"></div><div class="grid items-grid" id="pickGrid"></div><div class="acts"><button type="button" class="go" id="pickMake">自己做一件 →</button><span class="pickcount" id="pickCount"></span><button type="button" class="pill ghost" data-close>关闭</button><button type="button" class="pill" id="pickOk" disabled>确定</button></div></dialog>
+<dialog id="ask" class="ask"><p id="askText"></p><div class="acts"><button type="button" class="pill" id="askAlt" hidden></button><button type="button" class="pill" id="askYes"></button><button type="button" class="pill ghost" data-close autofocus>取消</button></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="file" accept=".meltycat,.json,application/json,text/plain" hidden>
+<script src="/cat.js?v=6"></script>
+<script src="/skins/items.js?v=3"></script>
+<script src="/skins/skins.js?v=45"></script>
+</body>
+</html>

@@ -52,6 +52,9 @@ jobs:
       - name: Website renderer reads the skins
         run: node tests/website-skins.mjs
 
+      - name: Website wardrobe
+        run: node tests/website-wardrobe.mjs
+
       - name: Look for macOS sources
         id: probe
         run: |
