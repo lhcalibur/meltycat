@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Skins: dress up your MeltyCat</title>
+<meta name="description" content="Pick a cat, give it a hat or a scarf, tune its colours, and take the .meltycat file home to MeltyCat on your desktop.">
+<link rel="canonical" href="https://meltycat.app/skins/">
+<link rel="alternate" hreflang="en" href="https://meltycat.app/skins/">
+<link rel="alternate" hreflang="zh-CN" href="https://meltycat.app/zh/skins/">
+<link rel="alternate" hreflang="x-default" href="https://meltycat.app/skins/">
+<link rel="icon" type="image/png" href="/img/meltycat-icon.png">
+<meta name="theme-color" content="#F3E7D6">
+<meta property="og:title" content="Skins: dress up your MeltyCat">
+<meta property="og:description" content="Pick a cat, give it something to wear, and take it home.">
+<meta property="og:image" content="https://meltycat.app/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,600..900,100,1&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/skins/skins.css?v=31">
+</head>
+<body>
+<canvas id="halftone" aria-hidden="true"></canvas>
+<div class="grain"></div>
+<nav class="nav">
+  <a class="brand" href="/"><img src="/img/meltycat-icon.png" alt="">MeltyCat</a>
+  <a class="lnk" href="/skins/" aria-current="page">Skins</a>
+  <a class="lang" href="/zh/skins/" hreflang="zh-CN" lang="zh-CN" aria-label="简体中文">中文</a>
+  <a class="pill eye get" href="/#install">Get a cat</a>
+</nav>
+<main class="work">
+  <div class="left">
+  <h1 class="vh">Skins</h1>
+  <section class="stage" aria-label="Try on">
+    <div class="win">
+      <div class="bar"><i></i><i></i><i></i><input id="name" maxlength="40" aria-label="Cat's name" spellcheck="false"></div>
+      <div class="page" id="page"><b style="width:46%" aria-hidden="true"></b><b style="width:80%" aria-hidden="true"></b><p class="desc" id="desc"></p><small class="by" id="by"></small><span class="tags" id="tags"></span></div>
+      <canvas id="cat" role="img" aria-label="Your cat, lying on the corner of a window"></canvas>
+      <div class="box" id="box" hidden><i class="h hnw" data-h="size"></i><i class="h hne" data-h="size"></i><i class="h hsw" data-h="size"></i><i class="h hse" data-h="size"></i><i class="rot" data-h="rot" title="Turn"></i></div>
+    </div>
+    <div class="poses" id="poses" role="group" aria-label="Pose"></div>
+    <div class="tunebar"><button type="button" class="tunebtn" id="tuneBtn" aria-pressed="false"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg><span>Tune</span></button><button type="button" class="tool undo" aria-label="Undo" title="Undo (⌘Z)" disabled hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><span id="wearing"></span></div>
+    <div class="take" id="take">
+      <button class="pill" id="download"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Take it home</span></button>
+      <button class="pill ghost" id="copy">Copy text</button>
+      <button class="pill ghost" id="how">How do I add it?</button>
+      <small id="takeNote"></small>
+    </div>
+  </section>
+  <div class="links">
+  <a href="https://github.com/viztopia/meltycat-cattery">Cats and accessories (GitHub)</a>
+</div>
+  </div>
+  <section class="bench">
+    <div class="topbar">
+      <div class="tabs" id="tabs" role="tablist">
+        <button class="tab" role="tab" id="tab-cats" aria-controls="cats" aria-selected="true">Cats</button>
+        <button class="tab" role="tab" id="tab-items" aria-controls="items" aria-selected="false">Accessories</button>
+      </div>
+      <span class="edithint" id="editHint" hidden>Choose what to tune:</span>
+      <button type="button" class="tool undo" aria-label="Undo" title="Undo (⌘Z)" disabled hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="tunebtn importbtn" id="importBtn" title="Open a cat (.meltycat) or an accessory (.json)" hidden><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10m-4-4 4 4 4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg><span>Import</span></button><button type="button" class="tunebtn importbtn" id="previewBtn" title="Preview" aria-pressed="false" hidden><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Preview</span></button><button type="button" class="tunebtn" id="tuneTop" aria-pressed="false"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg><span>Tune</span></button>
+    </div>
+    <div class="panel" id="cats" role="tabpanel" aria-labelledby="tab-cats">
+      <div class="filters" id="catFilters" role="group" aria-label="Filter"></div>
+      <div class="grid" id="catGrid"></div>
+    </div>
+    <div class="panel" id="items" role="tabpanel" aria-labelledby="tab-items" hidden>
+      <div class="filters" id="itemFilters" role="group" aria-label="Filter"></div>
+      <div class="grid items-grid" id="itemGrid"></div>
+    </div>
+    <div class="panel tunepanel" id="tune" aria-label="Tune" hidden>
+      <div class="previewbar" id="previewBar" hidden><b>Previewing</b><button type="button" class="pill" id="endPreview">Stop preview</button></div>
+      <div class="worn" id="worn" role="tablist" aria-label="What to tune"></div>
+      <div class="tunebox" id="tunebox"></div>
+    </div>
+    <div class="more-links" id="links">
+      <button type="button" class="go" id="makeBtn">A new cat or a new accessory →</button>
+      <button type="button" class="go" id="shareFile">Share →</button>
+      <div class="finish" id="finish" hidden><span>Done?</span><button type="button" class="pill" data-takehome>Take it home</button><button type="button" class="pill ghost" data-copyhome>Copy text</button><button type="button" class="go" id="shareBtn">Share →</button></div>
+    </div>
+  </section>
+</main>
+<dialog id="howto"><h3>Take it home</h3><ol id="steps"></ol><p class="needs" id="needs"></p><button class="pill" id="close">Got it</button></dialog>
+<dialog id="make" class="guide" aria-labelledby="makeTitle">
+  <div class="dmodes" role="tablist"><button type="button" role="tab" id="makeTitle" data-mode="ai" aria-selected="true">Draw with AI</button><button type="button" role="tab" data-mode="hand" aria-selected="false">Make it by hand</button></div>
+  <div class="dtabs" role="tablist"><button type="button" role="tab" data-dt="cat" aria-selected="true">A cat</button><button type="button" role="tab" data-dt="item" aria-selected="false">An accessory</button></div>
+  <div data-dp="cat">
+    <ol class="steps">
+      <li><b>Copy the guide.</b> It tells the AI how a MeltyCat cat is drawn.<button type="button" class="pill" data-copy="guide">Copy the AI guide</button></li>
+      <li><b>Ask an AI.</b> Open ChatGPT, Claude or Gemini, paste the guide, and attach a photo of your cat.</li>
+      <li><b>Paste its answer here.</b> Your cat lands on the window, ready to dress up and take home.<textarea id="reply" rows="4" spellcheck="false" placeholder="Paste the AI's reply here"></textarea><button type="button" class="pill" id="useReply">Put it on the window</button></li>
+    </ol>
+  </div>
+  <div data-dp="item" hidden>
+  <ol class="steps">
+    <li><b>Copy the guide.</b> It tells the AI how a MeltyCat accessory is drawn.<button type="button" class="pill" data-copy="itemGuide">Copy the accessory guide</button></li>
+    <li><b>Ask an AI.</b> Paste the guide into ChatGPT, Claude or Gemini and say what you'd like: a witch's hat, a pearl collar. A picture helps.</li>
+    <li><b>Paste its answer here.</b> It goes straight on the cat, ready to tune.<textarea id="itemReply" rows="4" spellcheck="false" placeholder="Paste the AI's reply here"></textarea><button type="button" class="pill" id="useItem">Put it on the cat</button></li>
+  </ol>
+  </div>
+  <div data-dp="hand-cat" hidden>
+    <ol class="steps">
+      <li><b>Start from a cat.</b> Choose one in Cats and press “Take it home”. The .meltycat file is plain JSON; any text editor opens it.</li>
+      <li><b>Change its colours.</b> <code>palette</code> holds them as <code>#RRGGBB</code>: <code>coat</code>, <code>ear</code>, <code>tail</code>, <code>iris</code> and more.</li>
+      <li><b>Draw its markings</b> in a vector app such as Figma, Illustrator or Inkscape, and copy each shape's path (<code>d</code>) into <code>marks</code>. Where the head and body are, and what a mark holds, is in <a href="https://github.com/viztopia/meltycat/blob/main/skins/AI-GUIDE.md" target="_blank" rel="noopener">the skin format ↗</a>.</li>
+      <li><b>See it.</b> Press “Open a file…” below. Change it and open it again as often as you like.</li>
+    </ol>
+    <p class="sub">Paths take absolute <code>M L C Q Z</code> only. Many apps write lowercase, relative commands; look for an "absolute coordinates" option when you export.</p>
+  </div>
+  <div data-dp="hand-item" hidden>
+    <ol class="steps">
+      <li><b>Start from an accessory.</b> Try one on, choose it above the controls and press “Download this accessory”. You get a small .json file.</li>
+      <li><b>Pick its place and colours.</b> <code>slot</code> is head, face, neck, back or tail; <code>roles</code> are its 1 to 3 colours.</li>
+      <li><b>Draw its shapes</b> in a vector app and copy each path (<code>d</code>) into <code>shapes</code>, up to 40. Head and face things are drawn around the centre of the face; the coordinates are in <a href="https://github.com/viztopia/meltycat/blob/main/website/public/skins/accessory-guide.md" target="_blank" rel="noopener">the accessory format ↗</a>.</li>
+      <li><b>See it.</b> Press “Open a file…” below: it goes on the cat.</li>
+    </ol>
+    <p class="sub">Paths take absolute <code>M L C Q Z</code> only, every number within ±200.</p>
+  </div>
+  <div class="acts"><button type="button" class="pill ghost" id="openFile">Open a file…</button><button type="button" class="pill ghost" data-close>Close</button></div>
+</dialog>
+<dialog id="share" class="guide" aria-labelledby="shareTitle">
+  <h3 id="shareTitle">Share</h3>
+  <div class="dtabs" role="tablist"><button type="button" role="tab" data-dt="cat" aria-selected="true">Your cat</button><button type="button" role="tab" data-dt="item" aria-selected="false">Your accessory</button></div>
+  <div data-dp="cat">
+  <p>It joins the gallery here, for anyone to take home. Two ways:</p>
+  <h4>With a form</h4>
+  <p class="sub">Needs a GitHub account, no Git.</p>
+  <ol class="steps">
+    <li><b>Copy your cat</b>, the one on the window now.<button type="button" class="pill" data-copy="cat">Copy my cat</button></li>
+    <li><b>Open the form</b>, paste it into “The cat”, and add a line and a few tags.<a class="pill ghost" id="formLink" target="_blank" rel="noopener">Open the form ↗</a></li>
+  </ol>
+  <h4>With your coding agent</h4>
+  <p class="sub">Claude Code, Codex or another agent that can use Git. The prompt has your cat in it; the agent opens the pull request for you.</p>
+  <button type="button" class="pill" data-copy="prompt">Copy the prompt</button>
+  </div>
+  <div data-dp="item" hidden>
+    <p>It joins the accessories here, for anyone's cat to wear.</p>
+    <p class="sub" id="noWorn">Nothing on the cat yet. Add the one to share with +, or <button type="button" class="linkish" data-goto="item">Draw with AI → An accessory</button>.</p>
+    <div id="hasWorn">
+      <label class="which">Which one <select id="wornSel"></select></label>
+      <p class="sub">It goes as it looks on the cat now: colours, size and place included. If it started as one of the accessories here, that is noted for you.</p>
+      <h4>With a form</h4>
+      <p class="sub">Needs a GitHub account, no Git.</p>
+      <ol class="steps">
+        <li><b>Copy the accessory.</b><button type="button" class="pill" data-copy="item">Copy it</button></li>
+        <li><b>Open the form</b>, paste it into “The accessory”, and add a line and a few tags.<a class="pill ghost" id="itemFormLink" target="_blank" rel="noopener">Open the form ↗</a></li>
+      </ol>
+      <h4>With your coding agent</h4>
+      <p class="sub">The prompt has your accessory in it; the agent opens the pull request for you.</p>
+      <button type="button" class="pill" data-copy="itemPrompt">Copy the prompt</button>
+    </div>
+  </div>
+  <div data-dp="file-cat" hidden>
+    <p>It joins the gallery here, for anyone to take home.</p>
+    <h4>With a form</h4>
+    <p><b>Open the form</b>, paste the whole text of your .meltycat file into “The cat”, and add a line and a few tags.<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-cat.yml" target="_blank" rel="noopener">Open the form ↗</a></p>
+    <p class="sub">Want to see it first? <button type="button" class="linkish" data-openfile>Open the file</button> here; once it looks right, share it from there.</p>
+    <h4>With your coding agent</h4>
+    <p class="sub">Give it the file and this prompt; it opens the pull request for you.</p>
+    <button type="button" class="pill" data-copy="fileCatPrompt">Copy the prompt</button>
+  </div>
+  <div data-dp="file-item" hidden>
+    <p>It joins the accessories here, for anyone's cat to wear.</p>
+    <h4>With a form</h4>
+    <p><b>Open the form</b>, paste the whole text of your accessory's .json file into “The accessory”, and add a line and a few tags.<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-accessory.yml" target="_blank" rel="noopener">Open the form ↗</a></p>
+    <p class="sub">Want to see it on a cat first? <button type="button" class="linkish" data-openfile>Open the file</button> here; once it looks right, share it from there.</p>
+    <h4>With your coding agent</h4>
+    <p class="sub">Give it the file and this prompt; it opens the pull request for you.</p>
+    <button type="button" class="pill" data-copy="fileItemPrompt">Copy the prompt</button>
+  </div>
+  <p class="needs">Licence: <b>CC BY 4.0</b> unless you choose otherwise. Anyone may use, share and change what you made, as long as they credit you. <a href="https://github.com/viztopia/meltycat-cattery#which-licence--选哪个协议" target="_blank" rel="noopener">Other choices</a></p>
+  <button type="button" class="pill ghost" data-close>Close</button>
+</dialog>
+<dialog id="pick" class="guide pick" aria-labelledby="pickTitle"><h3 id="pickTitle">Add accessories</h3><div class="filters" id="pickFilters" role="group" aria-label="Filter"></div><div class="grid items-grid" id="pickGrid"></div><div class="acts"><button type="button" class="go" id="pickMake">Make a new one →</button><span class="pickcount" id="pickCount"></span><button type="button" class="pill ghost" data-close>Close</button><button type="button" class="pill" id="pickOk" disabled>Add</button></div></dialog>
+<dialog id="ask" class="ask"><p id="askText"></p><div class="acts"><button type="button" class="pill" id="askAlt" hidden></button><button type="button" class="pill" id="askYes"></button><button type="button" class="pill ghost" data-close autofocus>Cancel</button></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="file" accept=".meltycat,.json,application/json,text/plain" hidden>
+<script src="/cat.js?v=6"></script>
+<script src="/skins/items.js?v=3"></script>
+<script src="/skins/skins.js?v=45"></script>
+</body>
+</html>

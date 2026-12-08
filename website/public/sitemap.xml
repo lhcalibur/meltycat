@@ -12,4 +12,16 @@
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://meltycat.app/zh/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://meltycat.app/"/>
   </url>
+  <url>
+    <loc>https://meltycat.app/skins/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://meltycat.app/skins/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://meltycat.app/zh/skins/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://meltycat.app/skins/"/>
+  </url>
+  <url>
+    <loc>https://meltycat.app/zh/skins/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://meltycat.app/skins/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://meltycat.app/zh/skins/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://meltycat.app/skins/"/>
+  </url>
 </urlset>

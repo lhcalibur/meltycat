@@ -1,0 +1,282 @@
+/* VOICE a maker's bench next to the main site's window: dress a cat, take it home
+   IDEA the stage is meltycat.app's frosted window with the cat on its corner; the bench is a flat sheet, like a
+        designer's table, with the wardrobe drawn as line sketches
+   COLOUR warm paper #FBF5EE with a diagonal halftone in the home page's peach; ink #1d1b2e and the home page's
+          yellow #F3C744 are the only accents. No gradients on surfaces.
+   TYPE Fraunces for the two gallery names, Nunito for the rest, small letter-spaced kickers for labels
+   LAYOUT laptop: the stage left, the bench right, both pinned; phone: one column */
+:root{color-scheme:light;--crop:linear-gradient(var(--ink),var(--ink)) 0 0/11px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 0 0/2px 11px no-repeat,linear-gradient(var(--ink),var(--ink)) 100% 0/11px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 100% 0/2px 11px no-repeat,linear-gradient(var(--ink),var(--ink)) 0 100%/11px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 0 100%/2px 11px no-repeat,linear-gradient(var(--ink),var(--ink)) 100% 100%/11px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) 100% 100%/2px 11px no-repeat;--ink:#1d1b2e;--eye:#F3C744;--paper:#FBF5EE;--sheet:#FFFDFA;--tile:#F5ECE2;--tile2:#ECE3D8;--line:rgba(29,27,46,.12)}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--paper)}
+body{margin:0;min-height:100vh;color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif;background:var(--paper)}
+#halftone{position:fixed;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}
+.grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.12;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* The nav, as on the home page. */
+.nav{position:relative;z-index:30;display:flex;align-items:center;gap:18px;padding:calc(14px + env(safe-area-inset-top,0px)) max(5vw,16px,env(safe-area-inset-right,0px)) 14px max(5vw,16px,env(safe-area-inset-left,0px))}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;text-decoration:none;font:850 22px Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100,"WONK" 1}
+.brand img{width:30px;height:30px;flex:none}
+.nav .lnk{white-space:nowrap;font-weight:800;text-decoration:none;opacity:.75}
+.nav .lnk:hover{opacity:1}
+.nav .lnk[aria-current]{opacity:1;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.lang{white-space:nowrap;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;font-weight:800;text-decoration:none;background:rgba(255,255,255,.28);box-shadow:inset 0 0 0 1.5px rgba(29,27,46,.14)}
+.lang:hover{background:rgba(255,255,255,.42)}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--ink);color:#fff;font-weight:800;font-size:15px;text-decoration:none;cursor:pointer}
+.pill.eye{background:var(--eye);color:var(--ink)}
+.pill.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.pill:disabled{opacity:.45;cursor:not-allowed}
+
+/* Two columns that each fill the window: the stage on the left, the bench on the right scrolling inside. */
+.work{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(24px,3vw,44px);padding:4px max(5vw,16px) 12px;align-items:start}
+.left{position:sticky;top:12px;align-self:start}
+
+/* The stage: the home page's window, the cat on its corner. */
+.stage{--k:1.6}
+.win{position:relative;margin:calc(100px*var(--k)) calc(76px*var(--k)) 0 0;height:200px;border-radius:22px;background:rgba(255,251,246,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 24px 50px -30px rgba(30,15,70,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;flex-direction:column}
+.bar{flex:none;height:42px;display:flex;align-items:center;gap:7px;padding:0 14px;font-weight:800;font-size:13px}
+.bar i{width:11px;height:11px;border-radius:50%;background:currentColor;opacity:.2}
+.bar input{margin-left:8px;width:min(15em,48%);border:0;border-radius:8px;padding:4px 8px;background:transparent;font-weight:800;font-size:14px;opacity:.8}
+.bar input:hover{background:rgba(29,27,46,.06)}
+.bar input:focus{outline:2px solid var(--ink);background:#fff;opacity:1}
+.page{flex:1;padding:6px 22px 18px;display:flex;flex-direction:column;gap:10px;opacity:.55}
+.page b{display:block;height:10px;border-radius:5px;background:rgba(29,27,46,.12)}
+.page b:nth-child(n+3){display:none}
+.page .desc,.page .by{display:none}
+.page.told{opacity:1;padding-top:10px;gap:6px}
+.page.told b{display:none}
+.page.told .desc{display:block;margin:0;max-width:62%;font:700 17px/1.45 Nunito,"PingFang SC","Microsoft YaHei",sans-serif;color:rgba(29,27,46,.82)}
+.page.told .by{display:block;font-size:13px;font-weight:800;opacity:.5}
+#cat{position:absolute;right:calc(-72px*var(--k));top:calc(-102px*var(--k));width:calc(224px*var(--k));height:calc(230px*var(--k));z-index:3;touch-action:none;cursor:default}
+
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:800;font-size:14px;cursor:pointer}
+.chip:hover{box-shadow:inset 0 0 0 1.5px rgba(29,27,46,.35)}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+.chip:disabled{opacity:.35;cursor:not-allowed}
+.poses{position:relative;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:16px}
+.poses .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.tunebar{display:flex;align-items:center;gap:12px;margin-top:14px}
+.tunebar #wearing{font-size:13px;font-weight:800;opacity:.6}
+/* The edit button is a tool on the bench: a dashed cut line on paper at rest, ink on hover, solid yellow while editing. */
+.tunebtn{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 18px 0 15px;border:0;border-radius:12px;background:var(--sheet);color:var(--ink);font-weight:900;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;outline:1.5px dashed rgba(29,27,46,.55);outline-offset:-1.5px}
+:lang(zh-CN) .tunebtn{font-size:14px;letter-spacing:.04em}
+.tunebtn:hover{background:var(--ink);color:#fff;outline-color:var(--ink)}
+.tunebtn:hover .ico{color:var(--eye)}
+.tunebtn[aria-pressed=true]:hover{background:#F6D35F;color:var(--ink)}
+.tunebtn[aria-pressed=true]:hover .ico{color:inherit}
+.tunebtn[aria-pressed=true]{background:var(--eye);outline:0}
+.topbar .tunebtn{margin-left:auto}
+.take{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.take small{flex-basis:100%;font-size:13px;opacity:.65}
+#takeNote.bad{color:#9B1C31;font-weight:700}
+
+/* The bench: one flat sheet. */
+.bench{position:sticky;top:12px;height:calc(100vh - 92px);min-height:520px;display:flex;flex-direction:column;border-radius:22px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line),0 24px 50px -36px rgba(30,15,70,.35);overflow:hidden}
+.topbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:14px 20px 0}
+@media(max-width:620px){.edithint{display:none}}
+/* On a phone, import and preview keep only their icons so the edit bar stays one row. */
+@media(max-width:520px){.topbar .importbtn{padding:0 12px}.topbar .importbtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+.tabs{display:flex;gap:22px}
+.tabs[hidden]{display:none}
+.tab{padding:6px 0 10px;border:0;background:none;font:850 24px/1 Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100,"WONK" 1;letter-spacing:-.01em;cursor:pointer;opacity:.35;box-shadow:inset 0 -3px 0 transparent}
+.tab:hover:not(:disabled){opacity:.7}
+.tab:disabled{cursor:default}
+.tab[aria-selected=true]{opacity:1;box-shadow:inset 0 -3px 0 var(--ink)}
+.panel{flex:1;min-height:0;overflow:auto;align-content:start;padding:16px 20px 22px;display:grid;gap:18px;scrollbar-width:thin;scrollbar-color:rgba(29,27,46,.2) transparent}
+.panel[hidden]{display:none}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filters .chip{min-height:32px;font-size:13px;padding:0 12px}
+.more-links{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:14px 20px 16px;border-top:1px solid var(--line);font-size:14px;font-weight:800}
+.more-links[hidden]{display:none}
+.more-links a{text-decoration:none;opacity:.8}
+.more-links a:hover{opacity:1;text-decoration:underline}
+.linkish{border:0;background:none;padding:0;font:inherit;font-weight:800;opacity:.6;cursor:pointer;text-decoration:underline}
+
+/* Cards: a flat tile and a caption under it. */
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 14px}
+.cardwrap{position:relative;display:grid;container-type:inline-size}
+.card{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+.card .pic{position:relative;display:block;aspect-ratio:1/1;border-radius:16px;background:var(--tile);transition:background .15s}
+.items-grid .pic{background:var(--tile2)}
+.card:hover .pic{background:#EFE4D7}
+.items-grid .card:hover .pic{background:#E5DACD}
+/* The chosen card sits inside crop marks, like a selected artboard. */
+.card[aria-pressed=true] .pic::after{content:"";position:absolute;inset:-6px;pointer-events:none;background:var(--crop)}
+.card img{display:block;width:100%;height:100%;object-fit:contain;border-radius:16px}
+.card .txt{display:grid;gap:1px;padding:13px 2px 0}
+.card b{font-size:15px;font-weight:900;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;opacity:.55}
+.card .slot{position:absolute;top:8px;left:8px;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.88);font-size:11.5px;font-weight:900;letter-spacing:.04em}
+.card .count{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 8px 0 6px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:900}
+.card .count svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card .on{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff}
+.card .on svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.card .on b{font-size:11px;line-height:1}
+
+/* Tuning. */
+.tunepanel .hint2{margin:0}
+.hint2{margin:0;font-size:13px;opacity:.6}
+.worn{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.worn .chip{min-height:34px;font-size:13px}
+.worn .chip small{opacity:.55;font-weight:800}
+.worn .chip[aria-pressed=true] small{opacity:.7}
+.tunebox{display:grid;gap:16px}
+.tunebox[hidden]{display:none}
+.tunebox h4{margin:4px 0 0;font:850 20px Fraunces,"PingFang SC","Microsoft YaHei",sans-serif;font-variation-settings:"SOFT" 100}
+.tunebox details summary{cursor:pointer;font-weight:800;font-size:14px;opacity:.7;margin-bottom:8px}
+.seg{display:inline-flex;padding:3px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.seg button{min-height:32px;padding:0 16px;border:0;border-radius:999px;background:transparent;font-weight:800;font-size:14px;cursor:pointer;opacity:.6}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;opacity:1}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}
+.sw{position:relative;display:flex;align-items:center;gap:9px;min-height:44px;padding:5px 10px 5px 6px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:800;cursor:pointer}
+.sw:hover{box-shadow:inset 0 0 0 1px rgba(29,27,46,.35)}
+.sw input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.sw i{flex:none;width:30px;height:30px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(29,27,46,.18)}
+.marks{display:grid;gap:4px}
+.mark{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 6px;border-radius:12px}
+.mark:hover{background:var(--tile)}
+.mark .sw{min-height:34px;box-shadow:none;padding:0}
+.mark span{flex:1;font-size:14px;font-weight:700;opacity:.8}
+.mark.off span,.mark.off .sw i{opacity:.35}
+.icon{flex:none;width:36px;height:36px;border:0;border-radius:10px;background:transparent;cursor:pointer;display:grid;place-items:center;opacity:.65}
+.icon:hover{opacity:1;background:rgba(29,27,46,.07)}
+.icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.slider{display:grid;grid-template-columns:5.6em minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:14px;font-weight:800}
+.slider input{width:100%;accent-color:var(--ink)}
+.slider output{font-size:13px;opacity:.6;text-align:right}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+
+/* The box around the thing being placed on the stage. */
+.box{position:absolute;z-index:5;border:1.5px dashed rgba(29,27,46,.55);border-radius:8px;pointer-events:none}
+.box[hidden]{display:none}
+.box .h{position:absolute;width:12px;height:12px;border-radius:4px;background:#fff;box-shadow:0 0 0 1.5px var(--ink);pointer-events:auto;touch-action:none}
+.box .hnw{left:-7px;top:-7px;cursor:nwse-resize}.box .hse{right:-7px;bottom:-7px;cursor:nwse-resize}
+.box .hne{right:-7px;top:-7px;cursor:nesw-resize}.box .hsw{left:-7px;bottom:-7px;cursor:nesw-resize}
+.box .rot{position:absolute;left:50%;top:-26px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--eye);box-shadow:0 0 0 1.5px var(--ink);pointer-events:auto;cursor:grab;touch-action:none}
+.box .rot::after{content:"";position:absolute;left:5px;top:12px;width:1.5px;height:12px;background:rgba(29,27,46,.55)}
+.box .rot[hidden]{display:none}
+
+.chip:focus-visible,.tab:focus-visible,.pill:focus-visible,.tunebtn:focus-visible,.importbtn:focus-visible,.sw:focus-within,.card:focus-visible,.slider input:focus-visible,.icon:focus-visible,.bar input:focus-visible,.seg button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:24px;z-index:50;transform:translate(-50%,20px);padding:10px 18px;border-radius:999px;background:var(--ink);color:#fff;font-weight:800;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+dialog{max-width:min(520px,92vw);border:0;border-radius:22px;padding:24px 26px;color:var(--ink);background:var(--sheet);box-shadow:0 30px 60px -30px rgba(30,15,70,.6)}
+dialog::backdrop{background:rgba(29,27,46,.35)}
+dialog h3{margin:0 0 10px;font:850 24px Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100}
+dialog ol{margin:0 0 14px;padding-left:20px;display:grid;gap:6px}
+footer{position:relative;z-index:2;padding:10px max(5vw,16px) 30px;font-size:14px;opacity:.75;display:flex;flex-wrap:wrap;gap:6px 18px}
+footer a{text-decoration:none;font-weight:800}
+footer a:hover{text-decoration:underline}
+:lang(zh-CN) :is(.tab,dialog h3){font-family:Fraunces,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
+
+@media(max-width:900px){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .work{grid-template-columns:minmax(0,1fr);gap:22px}
+  .left,.bench{position:static}
+  .bench{height:auto;min-height:0}
+  .panel{overflow:visible}
+  .stage{--k:.85}
+  .win{height:150px}
+  .page.told{padding:8px 16px 12px}
+  .page.told .desc{max-width:58%;font-size:15px}
+  .chip{min-height:34px;padding:0 12px;font-size:13px}
+  .tab{font-size:20px}
+  .topbar{padding:12px 16px 0;gap:14px}
+  .panel{padding:14px 16px 18px}
+}
+@media(max-width:620px){.nav .lnk{display:none}.lang{padding:0 12px}}
+@media(max-width:520px){.nav .get{display:none}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+/* Undo, a square tool beside each tune button. */
+.tool{display:inline-grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:12px;background:var(--sheet);color:var(--ink);cursor:pointer;outline:1.5px dashed rgba(29,27,46,.55);outline-offset:-1.5px}
+.tool:hover:not(:disabled){background:var(--ink);color:var(--eye);outline-color:var(--ink)}
+.tool:disabled{opacity:.3;cursor:default}
+.tool:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.topbar .undo{margin-left:auto}
+.topbar .undo:not([hidden]) + .tunebtn{margin-left:-8px}
+.tool[hidden],.tunebtn[hidden],.take[hidden],.go[hidden]{display:none}
+/* Editing: the hint sits where the tabs were; undo, import and exit sit together on the right. */
+.edithint{font-size:13px;font-weight:700;opacity:.6}
+.topbar .importbtn:not([hidden]) + .tunebtn{margin-left:-8px}
+/* Previewing: a bar says so at the top of the controls, which fade and wait. */
+.previewbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px 10px 16px;border-radius:14px;background:var(--eye);font-weight:900}
+.previewbar[hidden]{display:none}
+.dim{opacity:.35;filter:grayscale(1)}
+.tunebtn:disabled{opacity:.35;cursor:default;pointer-events:none}
+/* The footer while editing: take it home where the eye already is. */
+.finish{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;width:100%}
+.finish[hidden]{display:none}
+.finish > span{font-weight:800;opacity:.7}
+.finish .go{margin-left:auto}
+#takeNote:empty{display:none}
+.needs{margin:-4px 0 16px;font-size:14px;opacity:.7}
+/* The page's links, under the take-home buttons, so the page fits the window without scrolling. */
+.left .links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:22px;font-size:14px;opacity:.7}
+.left .links a{text-decoration:none;font-weight:800}
+.left .links a:hover{text-decoration:underline}
+/* The chosen cat's tags under its byline, in the stage's window. */
+.page .tags{display:none}
+.page.told .tags{display:flex;flex-wrap:wrap;gap:6px}
+.page.told .tags:empty{display:none}
+.page .tags span{padding:2px 9px;border-radius:999px;box-shadow:inset 0 0 0 1.5px rgba(29,27,46,.25);font-size:12px;font-weight:800;opacity:.75}
+/* The two how-to dialogs: steps with their buttons right in them. */
+.more-links .go{padding:0;border:0;background:none;font:inherit;font-weight:800;cursor:pointer;opacity:.8;text-align:left}
+.more-links .go:hover{opacity:1;text-decoration:underline}
+dialog.guide{max-width:min(560px,94vw)}
+dialog.guide h4{margin:18px 0 2px;font-size:15px;font-weight:900}
+dialog.guide p{margin:0 0 10px}
+dialog.guide .sub{font-size:14px;opacity:.65}
+.steps{margin:6px 0 14px;padding-left:22px;display:grid;gap:12px}
+.steps li b{font-weight:900}
+.steps .pill{display:flex;width:fit-content;margin-top:8px;min-height:38px;padding:0 16px;font-size:14px}
+.steps textarea{display:block;width:100%;margin-top:8px;padding:10px 12px;border:0;border-radius:12px;background:var(--tile);font:500 13px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
+.steps textarea:focus{outline:2px solid var(--ink)}
+dialog.guide > .pill{margin-top:6px}
+dialog.guide .needs a{font-weight:800}
+/* Each how-to dialog does a cat or an accessory, on two tabs like the bench's. */
+.dtabs{display:flex;gap:18px;margin:0 0 12px}
+.dtabs button{padding:4px 0 8px;border:0;background:none;color:inherit;font:850 18px/1 Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100;cursor:pointer;opacity:.35;box-shadow:inset 0 -3px 0 transparent}
+.dtabs button:hover{opacity:.7}
+.dtabs button[aria-selected=true]{opacity:1;box-shadow:inset 0 -3px 0 var(--ink)}
+.dtabs button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:lang(zh-CN) .dtabs button{font-family:Fraunces,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
+dialog.guide .which[hidden]{display:none}
+dialog.guide .which{display:flex;align-items:center;gap:10px;font-weight:800;font-size:14px}
+dialog.guide select{font:inherit;font-weight:700;padding:5px 10px;border-radius:10px;border:1.5px solid rgba(29,27,46,.25);background:#fff;color:var(--ink)}
+/* An accessory's own details above its controls: its line, maker and date, tags, licence, what it was changed from. */
+.tunebox .about{display:grid;gap:4px;margin:2px 0 4px;font-size:14px}
+.tunebox .about p{margin:0}
+.tunebox .about .by{font-size:12px;font-weight:700;opacity:.6}
+.tunebox .itemname{margin:4px 0 0;padding:2px 6px;border:0;border-radius:8px;background:none;color:inherit;font:850 20px Fraunces,"PingFang SC","Microsoft YaHei",sans-serif;font-variation-settings:"SOFT" 100;outline:1.5px dashed rgba(29,27,46,.35);outline-offset:-1.5px;width:100%;max-width:340px}
+.tunebox .itemname:focus{outline:2px solid var(--ink)}
+.worn .chip.add{width:34px;padding:0;justify-content:center}
+.worn .chip.add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+/* The picker that adds an accessory while editing: the accessories' cards, scrolling inside the dialog. */
+dialog.pick{width:min(720px,94vw);max-width:none}
+dialog.pick .filters{margin:0 0 12px}
+dialog.pick .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));max-height:min(56vh,520px);overflow:auto;padding:6px}
+dialog.guide > .acts{justify-content:space-between;align-items:center;margin-top:14px}
+dialog.pick > .acts{justify-content:flex-end}
+dialog.pick .go{margin-right:auto}
+dialog.pick .pickcount{font-size:13px;font-weight:700;opacity:.6}
+dialog.pick .card[aria-disabled=true]{cursor:default;opacity:.5}
+dialog.guide .go{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;cursor:pointer;opacity:.8}
+dialog.guide .go:hover{opacity:1;text-decoration:underline}
+/* The make dialog's two ways, as large as a title; the one not chosen is faint. */
+.dmodes{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 0 10px}
+.dmodes button{padding:0;border:0;background:none;color:inherit;font:850 24px Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100;cursor:pointer;opacity:.3}
+.dmodes button:hover{opacity:.6}
+.dmodes button[aria-selected=true]{opacity:1}
+.dmodes button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+:lang(zh-CN) .dmodes button{font-family:Fraunces,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
+dialog.guide code{font:600 .9em ui-monospace,SFMono-Regular,Menlo,monospace;padding:0 3px;border-radius:4px;background:rgba(29,27,46,.07)}
+dialog.ask{max-width:min(400px,92vw)}
+dialog.ask p{margin:0 0 16px;font-weight:700}
+dialog.ask .acts{display:flex;gap:8px}
+/* A dashed cat's name, maker and line, edited where they're shown. */
+.tunebox .fields{display:grid;gap:6px}
+.tunebox .field{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:800}
+.tunebox .field span{flex:none;width:5.5em;opacity:.6}
+.tunebox .field input{flex:1;min-width:0;padding:5px 8px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-weight:700;outline:1.5px dashed rgba(29,27,46,.35);outline-offset:-1.5px}
+.tunebox .field input:focus{outline:2px solid var(--ink)}
