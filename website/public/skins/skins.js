@@ -41,6 +41,11 @@ const T = {
     noCopy: "This browser won't copy here. Use Take it home to download the file instead.",
     steps: ['Press <b>Take it home</b> to save the .meltycat file, or <b>Copy text</b>.', 'In the MeltyCat menu, choose <b>Change Skin…</b>.',
       'Drop the file on that window or press <b>Choose File…</b>; you can also paste the text.', 'To change it later, drop the file on this page.'],
+    itemHow: 'Wear it in MeltyCat',
+    itemSteps: ['MeltyCat takes whole cats, so an accessory goes on a cat here first.',
+      'Press <b>Try on</b> at the top right. For your own cat, press <b>Import</b> and open its .meltycat file, then add this with <b>+</b>.',
+      'Press <b>Take it home</b> and drop the cat on MeltyCat\'s <b>Change Skin…</b> window.',
+      'The accessory file you download opens on this page too: drop it here, or send it to a friend.'],
     poses: [['live', 'Awake'], ['asleep', 'Asleep'], ['hunt', 'Hunting'], ['nod', 'Nodding']],
     copiedWhat: {guide: 'AI guide copied. Paste it into your AI with a photo of your cat.', cat: 'Your cat is copied. Paste it into the form.', prompt: 'Prompt copied. Give it to your coding agent.',
       itemGuide: 'Accessory guide copied. Paste it into your AI and say what you would like.', item: 'The accessory is copied. Paste it into the form.', itemPrompt: 'Prompt copied. Give it to your coding agent.',
@@ -85,6 +90,11 @@ const T = {
     noCopy: '这个浏览器不让复制，用「带它回家」下载文件吧。',
     steps: ['点<b>带它回家</b>保存 .meltycat 文件，或者点<b>复制文本</b>。', '在 MeltyCat 的菜单里选<b>换皮肤…</b>。',
       '把文件拖进那个窗口，或者点<b>选择文件…</b>，也可以直接粘贴文本。', '以后想改，把文件拖进这个页面。'],
+    itemHow: '戴到 App 里的猫身上',
+    itemSteps: ['MeltyCat 只收整只猫，所以配饰要先在这里戴到猫身上。',
+      '点右上角的<b>试戴</b>。想戴到自己的猫上，先点<b>导入</b>打开它的 .meltycat 文件，再用 <b>+</b> 加上这件。',
+      '点<b>带它回家</b>，把猫拖进 MeltyCat 的<b>换皮肤…</b>窗口。',
+      '下载的配饰文件也能在这个页面打开：拖进来就行，也可以发给朋友。'],
     poses: [['live', '平常'], ['asleep', '睡着'], ['hunt', '捕猎'], ['nod', '点头']],
     copiedWhat: {guide: 'AI 指南复制好了，连同猫的照片一起发给 AI。', cat: '你的猫复制好了，去表单里粘贴。', prompt: '提示词复制好了，交给你的编程 Agent。',
       itemGuide: '配饰指南复制好了，发给 AI，再说你想要什么。', item: '配饰复制好了，去表单里粘贴。', itemPrompt: '提示词复制好了，交给你的编程 Agent。',
@@ -832,7 +842,7 @@ function showMode() {
   $('importBtn').disabled = previewing;
   syncUndo();
   $('tabs').hidden = editing;
-  $('editHint').hidden = $('importBtn').hidden = !editing;
+  $('editHint').hidden = !editing;
   for (const t of document.querySelectorAll('.tab')) {
     const on = t.getAttribute('aria-controls') === tab;
     t.setAttribute('aria-selected', on);
@@ -844,7 +854,8 @@ function showMode() {
   for (const b of document.querySelectorAll('.undo')) b.hidden = !editing;
   $('makeBtn').hidden = $('shareFile').hidden = editing;
   $('shareBtn').hidden = !editing;
-  $('take').hidden = standIn() || editing;
+  $('take').hidden = editing;
+  $('download').querySelector('span').textContent = standIn() ? T.saveItem : T.takeHome;
   $('finish').hidden = !editing;
   if (!editing && tab === 'cats') renderCats();
   renderItems();
@@ -869,13 +880,21 @@ function download(text, file) {
   markKept();
   toast(T.saved(file));
 }
-$('download').addEventListener('click', () => download(JSON.stringify(output(), null, 1), `${slug(state.raw.name)}.meltycat`));
+// Browsing the accessories, the same buttons give the chosen accessory as it is, the way a worn one is given while editing.
+const pickedText = () => { const i = find(pick); return JSON.stringify(Wardrobe.bake(i, {}, i.imported ? i.from : i.id), null, 1); };
+$('download').addEventListener('click', () => standIn() ? download(pickedText(), `${slug(name(find(pick).name), 'accessory')}.json`)
+  : download(JSON.stringify(output(), null, 1), `${slug(state.raw.name)}.meltycat`));
 $('copy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(JSON.stringify(output(), null, 1)); markKept(); toast(T.copied); } catch (e) { toast(T.noCopy); }
+  const item = standIn();
+  try { await navigator.clipboard.writeText(item ? pickedText() : JSON.stringify(output(), null, 1)); if (!item) markKept(); toast(item ? T.itemCopied : T.copied); } catch (e) { toast(T.noCopy); }
 });
-$('steps').innerHTML = T.steps.map(s => `<li>${s}</li>`).join('');
 $('needs').textContent = T.needs;
-$('how').addEventListener('click', () => $('howto').showModal());
+const HOW_TITLE = $('howTitle').textContent;
+$('how').addEventListener('click', () => {
+  $('howTitle').textContent = standIn() ? T.itemHow : HOW_TITLE;
+  $('steps').innerHTML = (standIn() ? T.itemSteps : T.steps).map(s => `<li>${s}</li>`).join('');
+  $('howto').showModal();
+});
 $('close').addEventListener('click', () => $('howto').close());
 $('openFile').addEventListener('click', () => $('file').click());
 $('importBtn').addEventListener('click', () => $('file').click());

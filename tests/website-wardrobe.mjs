@@ -30,6 +30,9 @@ for (const item of Wardrobe.ITEMS) {
   try { MeltyCat.parseSkin(cat(Wardrobe.dress([{item: id}]))); } catch (e) { check(false, `${id} on a cat: ${e.message}`); }
 }
 
+// Everything on the head or face can be turned on the cat.
+for (const item of Wardrobe.ITEMS.filter(i => i.slot === 'head' || i.slot === 'face')) check(item.tilt === true, `${item.id} can be turned`);
+
 const good = {slot: 'face', roles: {main: '#FF0000'}, anchor: [0, 0], shapes: [{c: 'main', d: 'M 0 0 L 4 0 L 4 4 Z'}]};
 const item = Wardrobe.checkItem(plain(good));
 check(item.slot === 'face' && item.shapes.length === 1, 'a small item is read');
@@ -56,6 +59,18 @@ rejects({...plain(good), sparkle: true}, /sparkle/, 'an unknown item key');
 rejects({...plain(good), slot: 'tail', at: 30}, /at/, 'a tail item tied past the tip');
 rejects({...plain(good), anchor: [0]}, /anchor/, 'an anchor without y');
 rejects('{}', /object/, 'text instead of an item');
+
+// A face shape can stand off the face as one stiff piece at a depth; without one it lies on the face.
+const lifted = {...plain(good), shapes: [{c: 'main', d: 'M 0 0 L 4 0 L 4 4 Z', depth: 19}, {c: 'main', d: 'M 0 0 L 1 1 Z'}]};
+check(Wardrobe.checkItem(plain(lifted)).shapes[0].depth === 19, 'a face shape keeps its depth');
+const liftedOn = Wardrobe.dress([{item: 'x'}], () => Wardrobe.checkItem(plain(lifted)));
+check(liftedOn[0].depth === 19 && !('depth' in liftedOn[1]), `depth goes on the cat for that shape only: ${JSON.stringify(liftedOn.map(a => a.depth))}`);
+try { MeltyCat.parseSkin(cat(liftedOn)); } catch (e) { check(false, `a lifted face shape on a cat: ${e.message}`); }
+rejects({...plain(lifted), shapes: [{c: 'main', d: 'M 0 0 L 1 1 Z', depth: 31}]}, /depth/, 'a depth past 30');
+rejects({...plain(lifted), shapes: [{c: 'main', d: 'M 0 0 L 1 1 Z', depth: '19'}]}, /depth/, 'a depth that is not a number');
+rejects({...plain(lifted), slot: 'neck'}, /depth/, 'a depth off the face');
+const glasses = Wardrobe.ITEMS.find(i => i.id === 'glasses');
+check(glasses.shapes.some(s => s.depth === 19) && glasses.shapes.some(s => !('depth' in s)), 'the round glasses stand off the face, their arms lie on it');
 
 // Outfits: the older form keyed by slot reads as a list in slot order; the list keeps its order.
 const old = Wardrobe.cleanOutfit({head: {item: 'santa', size: 9}, 'face-1': {item: 'glasses'}, neck: {item: 'bow-tie', tucked: true}});
@@ -85,7 +100,7 @@ check(Wardrobe.checkItem({...plain(good), from: 'santa'}).from === 'santa', 'fro
 rejects({...plain(good), from: 'Santa Hat'}, /from/, 'from that is not an id');
 
 // Baking: what's worn, as an item of its own. Worn plain, it looks just as it did.
-const paths = list => list.map(a => [a.path, a.asleep, a.braced, a.layer, a.color, a.at, JSON.stringify(a.dome)].join('|'));
+const paths = list => list.map(a => [a.path, a.asleep, a.braced, a.layer, a.color, a.at, a.depth, JSON.stringify(a.dome)].join('|'));
 for (const [id, wear] of [['santa', {size: 1.3, dx: 4, dy: -2, tilt: 12, colors: {main: '#2E7D5B'}}],
   ['scarf', {size: .8, dx: -3, dy: 1.5, tucked: true}], ['capelet', {size: 1.1, dx: 2, dy: 3, colors: {trim: '#FFFFFF'}}],
   ['tail-bell', {at: 20, size: 1.2}], ['glasses', {}]]) {

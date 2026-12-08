@@ -198,7 +198,8 @@ footer a:hover{text-decoration:underline}
 .tool[hidden],.tunebtn[hidden],.take[hidden],.go[hidden]{display:none}
 /* Editing: the hint sits where the tabs were; undo, import and exit sit together on the right. */
 .edithint{font-size:13px;font-weight:700;opacity:.6}
-.topbar .importbtn:not([hidden]) + .tunebtn{margin-left:-8px}
+.topbar .importbtn:not([hidden]) ~ .tunebtn{margin-left:-8px}
+@media(max-width:520px){.topbar .importbtn:not([hidden]) ~ .tunebtn{margin-left:0}}
 /* Previewing: a bar says so at the top of the controls, which fade and wait. */
 .previewbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px 10px 16px;border-radius:14px;background:var(--eye);font-weight:900}
 .previewbar[hidden]{display:none}

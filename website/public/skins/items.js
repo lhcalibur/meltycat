@@ -102,12 +102,12 @@ const ITEMS = [
       {c: 'center', d: circle(24, -28, 2)},
       {c: ['center', -.25], d: circle(24.5, -27.4, .9)},
     ]},
-  {id: 'glasses', slot: 'face', name: {en: 'Round glasses', 'zh-CN': '圆眼镜'}, anchor: [0, -1],
+  {id: 'glasses', slot: 'face', name: {en: 'Round glasses', 'zh-CN': '圆眼镜'}, anchor: [0, -1], tilt: true,
     roles: {frame: '#3B2F2A', lens: '#FFFFFF22'},
     shapes: [
-      {c: 'lens', d: circle(-13.6, -1, 10.4)}, {c: 'lens', d: circle(13.6, -1, 10.4)},
-      {c: 'frame', d: ring(-13.6, -1, 11.4, 1.5)}, {c: 'frame', d: ring(13.6, -1, 11.4, 1.5)},
-      {c: 'frame', d: 'M -3 -4 C -1.4 -5.6 1.4 -5.6 3 -4 L 2.6 -2.8 C 1 -4 -1 -4 -2.6 -2.8 Z'},
+      {c: 'lens', d: circle(-13.6, -1, 10.4), depth: 19}, {c: 'lens', d: circle(13.6, -1, 10.4), depth: 19},
+      {c: 'frame', d: ring(-13.6, -1, 11.4, 1.5), depth: 19}, {c: 'frame', d: ring(13.6, -1, 11.4, 1.5), depth: 19},
+      {c: 'frame', d: 'M -3 -4 C -1.4 -5.6 1.4 -5.6 3 -4 L 2.6 -2.8 C 1 -4 -1 -4 -2.6 -2.8 Z', depth: 19},
       {c: 'frame', d: 'M -24.6 -3.6 L -31.4 -6.4 L -31 -5 L -24.4 -2.2 Z'}, {c: 'frame', d: 'M 24.6 -3.6 L 34 -6.8 L 34 -5.4 L 24.4 -2.2 Z'},
     ]},
   {id: 'star-clip', slot: 'face', name: {en: 'Star clip', 'zh-CN': '星星发夹'}, anchor: [-20, -26], tilt: true,
@@ -228,6 +228,7 @@ function expand(item, wear) {
     if (s.layer === 'back' || wear.tucked) out.layer = 'back';
     if (s.asleep) out.asleep = mapPath(s.asleep, move);
     if (s.braced) out.braced = mapPath(s.braced, move);
+    if (s.depth !== undefined) out.depth = s.depth;
     if (part === 'tail') out.at = wear.at ?? item.at ?? 16;
     return out;
   });
@@ -326,6 +327,7 @@ function bake(item, wear, from) {
     if (s.layer === 'back' || wear.tucked) shape.layer = 'back';
     if (s.asleep) shape.asleep = mapPath(s.asleep, move);
     if (s.braced) shape.braced = mapPath(s.braced, move);
+    if (s.depth !== undefined) shape.depth = s.depth;
     return shape;
   });
   return out;
@@ -358,7 +360,7 @@ function checkItem(raw) {
   item.shapes = raw.shapes.map((s, i) => {
     const at = `shapes[${i}]`;
     if (!s || typeof s !== 'object') throw new Error(`${at}: an object`);
-    for (const key of Object.keys(s)) if (!['c', 'd', 'layer', 'asleep', 'braced'].includes(key)) throw new Error(`${at}.${key}: unknown key`);
+    for (const key of Object.keys(s)) if (!['c', 'd', 'layer', 'asleep', 'braced', 'depth'].includes(key)) throw new Error(`${at}.${key}: unknown key`);
     const [role, t = 0] = Array.isArray(s.c) ? s.c : [s.c];
     if (!Object.hasOwn(item.roles, role) || typeof t !== 'number' || !(Math.abs(t) <= 1) || Array.isArray(s.c) && s.c.length !== 2) {
       throw new Error(`${at}.c: the colour is a role name, or [role, tone] with tone from -1 to 1`);
@@ -368,6 +370,10 @@ function checkItem(raw) {
     if ('asleep' in s) shape.asleep = cleanPath(s.asleep, `${at}.asleep`);
     if ('braced' in s) shape.braced = cleanPath(s.braced, `${at}.braced`);
     else if (item.slot === 'back') shape.braced = bracedBody(shape.d);
+    if ('depth' in s) {
+      if (item.slot !== 'face' || typeof s.depth !== 'number' || !(s.depth >= 0 && s.depth <= 30)) throw new Error(`${at}.depth: face items only, 0 to 30`);
+      shape.depth = s.depth;
+    }
     return shape;
   });
   if ('anchor' in raw) {
