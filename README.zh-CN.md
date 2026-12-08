@@ -61,8 +61,7 @@ macOS 上，它会请求一次录制系统声音的权限。
 
 ## 捏一只猫
 
-在[皮肤页面](https://meltycat.app/zh/skins/)挑一只猫，改毛色、眼睛和花纹，再给它戴上圣诞帽、围巾、圆眼镜、小翅膀、
-尾巴铃铛。捏好了点**带它回家**，把 `.meltycat` 文件拖进换皮肤窗口就行。配饰要 MeltyCat 0.6 及以后才看得到。
+在[皮肤页面](https://meltycat.app/zh/skins/)挑一只猫，改毛色、眼睛和花纹，再给它戴上圣诞帽、围巾、圆眼镜、小翅膀、尾巴铃铛。捏好了点**带它回家**，把 `.meltycat` 文件拖进换皮肤窗口就行。配饰要 MeltyCat 0.6 及以后才看得到。
 
 <p align="center"><img src="assets/preview-skins.png" width="760" alt="戴贝雷帽、圆眼镜和领结的奶牛猫，戴蝴蝶结、小翅膀和铃铛项圈的布偶猫，戴圣诞帽和围巾、尾巴系着铃铛的橘猫，一起趴在窗口顶上"><br>小绅士 · 棉花糖 · 圣诞小橘</p>
 
@@ -75,8 +74,7 @@ macOS 上，它会请求一次录制系统声音的权限。
 
 ### 投稿
 
-做了一只别人也会喜欢的猫或配饰？在皮肤页面点**投稿**：填个表单，或者把提示词交给你的编程 Agent，它就会进[公共仓库](https://github.com/viztopia/meltycat-cattery)，
-出现在皮肤页面上，谁都能用。
+做了一只别人也会喜欢的猫或配饰？在皮肤页面点**投稿**：填个表单，或者把提示词交给你的编程 Agent，它就会进[公共仓库](https://github.com/viztopia/meltycat-cattery)，出现在皮肤页面上，谁都能用。
 
 皮肤格式（包括配饰）见 [skins/AI-GUIDE.md](skins/AI-GUIDE.md)。
 
