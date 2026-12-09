@@ -857,6 +857,7 @@ usageTextTests(resources: URL(fileURLWithPath: CommandLine.arguments[2]).deletin
 musicLifeTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 domeTests()
 accessoryTests()
+musicPlayersTests()
 
 print(failures == 0 ? "OK" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

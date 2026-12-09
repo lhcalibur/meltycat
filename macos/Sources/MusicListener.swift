@@ -48,10 +48,7 @@ private let ticksPerSecond: Double = {
 private func seconds(_ ticks: UInt64) -> Double { Double(ticks) / ticksPerSecond }
 
 enum Spotify {
-    static func matches(_ bundleID: String?) -> Bool {
-        guard let id = bundleID else { return false }
-        return id == "com.spotify.client" || id.hasPrefix("com.spotify.client.")
-    }
+    static func matches(_ bundleID: String?) -> Bool { MusicPlayers.matches(bundleID) }
 
     // Spotify's audio process objects, and whether any of them is playing sound right now.
     static func processes() -> (ids: [AudioObjectID], playing: Bool) {
