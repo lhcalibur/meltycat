@@ -1264,8 +1264,10 @@ function tick(ms) {
   if (holding()) {
     Object.assign(lastPose, {swing: TUNE_SWING, curl: 0, tailTwitch: 0, tailWave: 0, tailWavePhase: 0});
     if (poseMode === 'live') lastPose.tailMotion = 0;
-    // The mouth colour shows only when the cat chatters. Held still for editing, Hunting just stands the mouth open.
-    if (poseMode === 'hunt') Object.assign(lastPose, {chatter: 1, chatterAge: Math.PI / 102, chatterCode: ''});
+    // The mouth colour shows only when the cat chatters; while it is being chosen, the hunting cat's mouth stands open.
+    if (poseMode === 'hunt' && document.activeElement?.matches('#tunebox input[data-k="mouth"]:not([data-s])')) {
+      Object.assign(lastPose, {chatter: 1, chatterAge: Math.PI / 102, chatterCode: ''});
+    }
   }
   render(lastPose);
   if (holding() && ms - boxAt > 120) { boxAt = ms; updateBox(); } else if (!holding() && !$('box').hidden) $('box').hidden = true;
