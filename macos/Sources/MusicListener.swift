@@ -47,10 +47,8 @@ private let ticksPerSecond: Double = {
 
 private func seconds(_ ticks: UInt64) -> Double { Double(ticks) / ticksPerSecond }
 
-enum Spotify {
-    static func matches(_ bundleID: String?) -> Bool { MusicPlayers.matches(bundleID) }
-
-    // Spotify's audio process objects, and whether any of them is playing sound right now.
+extension MusicPlayers {
+    // The players' audio process objects, and whether any of them is playing sound right now.
     static func processes() -> (ids: [AudioObjectID], playing: Bool) {
         var ids: [AudioObjectID] = [], playing = false
         for id in objects(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList)
@@ -148,7 +146,7 @@ private final class Ear {
 }
 
 @available(macOS 14.2, *)
-private final class SpotifyTap {
+private final class PlayerTap {
     let ids: [AudioObjectID]
     let started: Double
     let ear: Ear
@@ -157,7 +155,7 @@ private final class SpotifyTap {
     private var proc: AudioDeviceIOProcID?
     private let queue = DispatchQueue(label: "io.github.viztopia.meltycat.music", qos: .userInteractive)
 
-    // Taps only Spotify's processes, privately and without muting them; the tap's audio is never stored.
+    // Taps only the players' processes, privately and without muting them; the tap's audio is never stored.
     init?(ids: [AudioObjectID], now: Double) {
         self.ids = ids
         started = now
@@ -218,8 +216,8 @@ private final class SpotifyTap {
     }
 }
 
-// Listens to Spotify only while the music test is on and Spotify is playing, and lets go after 5 quiet seconds.
-// Exact silence from the start, while Spotify says it plays, is what a refused permission looks like.
+// Listens to the music players only while the music test is on and one is playing, and lets go after 5 quiet
+// seconds. Exact silence from the start, while a player says it plays, is what a refused permission looks like.
 final class MusicListener {
     static var available: Bool {
         if #available(macOS 14.2, *) { return true }
@@ -236,29 +234,29 @@ final class MusicListener {
             stop()
             return
         }
-        let spotify = Spotify.processes()
-        if spotify.playing { quietSince = nil } else if quietSince == nil { quietSince = now }
-        if let running = tap as? SpotifyTap {
+        let players = MusicPlayers.processes()
+        if players.playing { quietSince = nil } else if quietSince == nil { quietSince = now }
+        if let running = tap as? PlayerTap {
             let gone = quietSince.map { now - $0 > 5 } ?? false
-            if gone || Set(running.ids) != Set(spotify.ids) { stop() }
+            if gone || Set(running.ids) != Set(players.ids) { stop() }
         }
-        if tap == nil && spotify.playing {
-            tap = SpotifyTap(ids: spotify.ids, now: now)
+        if tap == nil && players.playing {
+            tap = PlayerTap(ids: players.ids, now: now)
         }
-        if let running = tap as? SpotifyTap {
-            notHearing = spotify.playing && now - running.started > 3 && !running.ear.heardAnything
+        if let running = tap as? PlayerTap {
+            notHearing = players.playing && now - running.started > 3 && !running.ear.heardAnything
         } else {
             notHearing = false
         }
     }
 
     func take() -> Heard {
-        guard #available(macOS 14.2, *), let running = tap as? SpotifyTap else { return Heard() }
+        guard #available(macOS 14.2, *), let running = tap as? PlayerTap else { return Heard() }
         return running.ear.take()
     }
 
     func stop() {
-        if #available(macOS 14.2, *) { (tap as? SpotifyTap)?.stop() }
+        if #available(macOS 14.2, *) { (tap as? PlayerTap)?.stop() }
         tap = nil
         quietSince = nil
         notHearing = false

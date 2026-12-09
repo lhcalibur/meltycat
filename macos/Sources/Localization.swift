@@ -372,11 +372,11 @@ extension Language {
     ]
 }
 
-// The music item, the line under it while it's on, and the note shown when Spotify plays but nothing is heard,
-// which opens the privacy settings.
+// The music item, the line under it while it's on, naming the players it listens to, and the note shown when a
+// player plays but nothing is heard, which opens the privacy settings.
 struct MusicText {
     var nodAlong: String
-    var spotifyOnly: String
+    var players: String
     var cantHear: String
 }
 
@@ -384,34 +384,32 @@ extension Language {
     var musicText: MusicText { Self.musicTexts[setting] ?? Self.musicTexts["en"]! }
 
     private static let musicTexts: [String: MusicText] = [
-        "zh-CN": MusicText(nodAlong: "跟着音乐点头", spotifyOnly: "目前只支持 Spotify", cantHear: "听不到 Spotify：打开隐私设置…"),
-        "zh-TW": MusicText(nodAlong: "跟著音樂點頭", spotifyOnly: "目前只支援 Spotify", cantHear: "聽不到 Spotify：打開隱私權設定…"),
-        "en": MusicText(nodAlong: "Nod Along to Music", spotifyOnly: "Spotify only for now",
-                        cantHear: "Can't Hear Spotify: Open Privacy Settings…"),
-        "ja": MusicText(nodAlong: "音楽に合わせてうなずく", spotifyOnly: "現在は Spotify のみ対応",
-                        cantHear: "Spotify が聞こえません：プライバシー設定を開く…"),
-        "ko": MusicText(nodAlong: "음악에 맞춰 고개 끄덕이기", spotifyOnly: "현재 Spotify만 지원",
-                        cantHear: "Spotify가 들리지 않음: 개인정보 보호 설정 열기…"),
-        "es": MusicText(nodAlong: "Seguir el ritmo de la música", spotifyOnly: "Por ahora solo Spotify",
-                        cantHear: "No se oye Spotify: abrir ajustes de privacidad…"),
-        "fr": MusicText(nodAlong: "Hocher la tête en musique", spotifyOnly: "Spotify uniquement pour l’instant",
-                        cantHear: "Spotify inaudible : ouvrir les réglages de confidentialité…"),
-        "ru": MusicText(nodAlong: "Кивать под музыку", spotifyOnly: "Пока только Spotify",
-                        cantHear: "Spotify не слышно: открыть настройки конфиденциальности…"),
-        "th": MusicText(nodAlong: "พยักหน้าตามเพลง", spotifyOnly: "ตอนนี้รองรับเฉพาะ Spotify",
-                        cantHear: "ไม่ได้ยิน Spotify: เปิดการตั้งค่าความเป็นส่วนตัว…"),
-        "vi": MusicText(nodAlong: "Gật gù theo nhạc", spotifyOnly: "Hiện chỉ hỗ trợ Spotify",
-                        cantHear: "Không nghe được Spotify: mở cài đặt quyền riêng tư…"),
-        "de": MusicText(nodAlong: "Zur Musik mitnicken", spotifyOnly: "Vorerst nur Spotify",
-                        cantHear: "Spotify nicht hörbar: Datenschutzeinstellungen öffnen …"),
-        "id": MusicText(nodAlong: "Mengangguk mengikuti musik", spotifyOnly: "Untuk saat ini hanya Spotify",
-                        cantHear: "Spotify tidak terdengar: buka pengaturan privasi…"),
-        "pt": MusicText(nodAlong: "Acompanhar a música com a cabeça", spotifyOnly: "Por enquanto, só o Spotify",
-                        cantHear: "Não se ouve o Spotify: abrir os ajustes de privacidade…"),
-        "tr": MusicText(nodAlong: "Müzikle kafa salla", spotifyOnly: "Şimdilik yalnızca Spotify",
-                        cantHear: "Spotify duyulmuyor: gizlilik ayarlarını aç…"),
-        "it": MusicText(nodAlong: "Muovi la testa a ritmo di musica", spotifyOnly: "Per ora solo Spotify",
-                        cantHear: "Spotify non si sente: apri le impostazioni della privacy…"),
+        "zh-CN": MusicText(nodAlong: "跟着音乐点头", players: "支持 Spotify、网易云、QQ 音乐等", cantHear: "听不到音乐：检查录音权限…"),
+        "zh-TW": MusicText(nodAlong: "跟著音樂點頭", players: "支援 Spotify、網易雲、QQ 音樂等", cantHear: "聽不到音樂：檢查錄音權限…"),
+        "en": MusicText(nodAlong: "Nod Along to Music", players: "Spotify and other music apps",
+                        cantHear: "Can't Hear the Music: Check Permissions…"),
+        "ja": MusicText(nodAlong: "音楽に合わせてうなずく", players: "Spotify などの音楽アプリに対応", cantHear: "音楽が聞こえません：アクセス権を確認…"),
+        "ko": MusicText(nodAlong: "음악에 맞춰 고개 끄덕이기", players: "Spotify 등 음악 앱 지원", cantHear: "음악이 들리지 않음: 권한 확인…"),
+        "es": MusicText(nodAlong: "Seguir el ritmo de la música", players: "Spotify y otras apps de música",
+                        cantHear: "No se oye la música: revisar permisos…"),
+        "fr": MusicText(nodAlong: "Hocher la tête en musique", players: "Spotify et d’autres apps de musique",
+                        cantHear: "Musique inaudible : vérifier les autorisations…"),
+        "ru": MusicText(nodAlong: "Кивать под музыку", players: "Spotify и другие музыкальные приложения",
+                        cantHear: "Музыку не слышно: проверить разрешения…"),
+        "th": MusicText(nodAlong: "พยักหน้าตามเพลง", players: "Spotify และแอปเพลงอื่นๆ",
+                        cantHear: "ไม่ได้ยินเพลง: ตรวจสอบสิทธิ์…"),
+        "vi": MusicText(nodAlong: "Gật gù theo nhạc", players: "Spotify và các ứng dụng nghe nhạc khác",
+                        cantHear: "Không nghe được nhạc: kiểm tra quyền…"),
+        "de": MusicText(nodAlong: "Zur Musik mitnicken", players: "Spotify und andere Musik-Apps",
+                        cantHear: "Musik nicht hörbar: Berechtigungen prüfen …"),
+        "id": MusicText(nodAlong: "Mengangguk mengikuti musik", players: "Spotify dan aplikasi musik lainnya",
+                        cantHear: "Musik tidak terdengar: periksa izin…"),
+        "pt": MusicText(nodAlong: "Acompanhar a música com a cabeça", players: "Spotify e outros apps de música",
+                        cantHear: "Não se ouve a música: verificar permissões…"),
+        "tr": MusicText(nodAlong: "Müzikle kafa salla", players: "Spotify ve diğer müzik uygulamaları",
+                        cantHear: "Müzik duyulmuyor: izinleri kontrol et…"),
+        "it": MusicText(nodAlong: "Muovi la testa a ritmo di musica", players: "Spotify e altre app di musica",
+                        cantHear: "La musica non si sente: controlla i permessi…"),
     ]
 }
 

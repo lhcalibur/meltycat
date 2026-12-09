@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     var skinRevision = 0
-    // Music prototype: Spotify only, off by default.
+    // Nodding along to music players, off by default.
     let music = MusicListener()
     var musicOn = Settings.musicTest
     var mood = MusicMood()
@@ -281,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 menu.addItem(withTitle: language.musicText.cantHear, action: #selector(openAudioPrivacy),
                              keyEquivalent: "").target = self
             } else if musicOn {
-                menu.addItem(withTitle: language.musicText.spotifyOnly, action: nil, keyEquivalent: "").isEnabled = false
+                menu.addItem(withTitle: language.musicText.players, action: nil, keyEquivalent: "").isEnabled = false
             }
         }
         menu.addItem(.separator())
