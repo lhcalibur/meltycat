@@ -612,6 +612,27 @@ func goldenPixels(_ url: URL) -> [UInt8]? {
     return Array(UnsafeBufferPointer(start: context.data!.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
 }
 
+// A shorthair's tail is edged in the outline colour, as its body is; the tail lies under the body, so the edge stops
+// where the tail goes in. The tail hangs down past the window corner, below the rest of the cat.
+do {
+    var spec = BuiltinSkins.spec(.orangeTabby)
+    spec.outline = Argb(255, 255, 0, 0)
+    spec.tail = Argb(255, 0, 0, 255)
+    spec.tailBands = []
+    let pixels = render(Pose.awake, spec: spec)
+    var red = 0, blue = 0
+    for y in (CatGeometry.height - 40)..<CatGeometry.height {
+        for x in 0..<CatGeometry.width {
+            let i = (y * CatGeometry.width + x) * 4
+            let (r, g, b, a) = (Int(pixels[i]), Int(pixels[i + 1]), Int(pixels[i + 2]), Int(pixels[i + 3]))
+            if a > 200 && r > 180 && g < 60 && b < 60 { red += 1 }
+            if a > 200 && b > 180 && r < 60 && g < 60 { blue += 1 }
+        }
+    }
+    check(blue > 100, "tail outline: the tail hangs in the bottom rows (\(blue) tail pixels)")
+    check(red > 20, "tail outline: a shorthair tail is edged in the outline colour (\(red) outline pixels)")
+}
+
 do {
     let width = CatGeometry.width, height = CatGeometry.height + 24
     var worst: [(String, Int)] = []
