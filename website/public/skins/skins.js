@@ -739,12 +739,12 @@ $('tunebox').addEventListener('click', e => {
   if (neck) { if (tk.dataset.tk) neck.tucked = true; else delete neck.tucked; refresh(); return; }
   const off = t.closest('[data-off]');
   if (off) { takeOff(+off.dataset.off); refresh(); return; }
-  if (t.closest('[data-copycat]')) { navigator.clipboard.writeText(bareText()).then(() => { markKept(); toast(T.copied); }, () => toast(T.noCopy)); return; }
-  if (t.closest('[data-savecat]')) { download(bareText(), `${slug(state.raw.name)}.meltycat`); return; }
+  if (t.closest('[data-copycat]')) { navigator.clipboard.writeText(bareText()).then(() => { markKept(); toast(T.copied); count('cat', state.cat, 'copy'); }, () => toast(T.noCopy)); return; }
+  if (t.closest('[data-savecat]')) { download(bareText(), `${slug(state.raw.name)}.meltycat`); count('cat', state.cat, 'download'); return; }
   const copy = t.closest('[data-copyitem]');
-  if (copy) { navigator.clipboard.writeText(bakedText(+copy.dataset.copyitem)).then(() => { markKept(); toast(T.itemCopied); }, () => toast(T.noCopy)); return; }
+  if (copy) { const n = +copy.dataset.copyitem; navigator.clipboard.writeText(bakedText(n)).then(() => { markKept(); toast(T.itemCopied); count('item', originOf(itemOf(state.outfit[n])), 'copy'); }, () => toast(T.noCopy)); return; }
   const save = t.closest('[data-saveitem]');
-  if (save) { const n = +save.dataset.saveitem; download(bakedText(n), `${slug(aboutOf(n).name)}.json`); }
+  if (save) { const n = +save.dataset.saveitem; download(bakedText(n), `${slug(aboutOf(n).name)}.json`); count('item', originOf(itemOf(state.outfit[n])), 'download'); }
 });
 // Asks first, in the page's own little window; `alt`, a label and what it does, comes first when given.
 function ask(text, yes, then, alt) {
@@ -869,7 +869,12 @@ $('endPreview').addEventListener('click', () => setPreview(false));
 document.querySelector('[data-takehome]').addEventListener('click', () => $('download').click());
 document.querySelector('[data-copyhome]').addEventListener('click', () => $('copy').click());
 
-// Take it home.
+// Take it home. Each cat or accessory taken, downloaded or copied, adds one to its count (/api/hit): a remix counts for
+// the cat it started from, a worn accessory for the one it came from. A cat from a file or an AI has none.
+const originOf = i => i ? (i.imported ? i.from : i.id) : null;
+function count(kind, id, how) {
+  if (id) fetch('/api/hit', {method: 'POST', body: JSON.stringify({kind, id, how}), keepalive: true}).catch(() => {});
+}
 const slug = (s, or = 'cat') => String(s || or).trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || or;
 function download(text, file) {
   const a = document.createElement('a');
@@ -882,11 +887,18 @@ function download(text, file) {
 }
 // Browsing the accessories, the same buttons give the chosen accessory as it is, the way a worn one is given while editing.
 const pickedText = () => { const i = find(pick); return JSON.stringify(Wardrobe.bake(i, {}, i.imported ? i.from : i.id), null, 1); };
-$('download').addEventListener('click', () => standIn() ? download(pickedText(), `${slug(name(find(pick).name), 'accessory')}.json`)
-  : download(JSON.stringify(output(), null, 1), `${slug(state.raw.name)}.meltycat`));
+$('download').addEventListener('click', () => {
+  if (standIn()) { download(pickedText(), `${slug(name(find(pick).name), 'accessory')}.json`); count('item', originOf(find(pick)), 'download'); }
+  else { download(JSON.stringify(output(), null, 1), `${slug(state.raw.name)}.meltycat`); count('cat', state.cat, 'download'); }
+});
 $('copy').addEventListener('click', async () => {
   const item = standIn();
-  try { await navigator.clipboard.writeText(item ? pickedText() : JSON.stringify(output(), null, 1)); if (!item) markKept(); toast(item ? T.itemCopied : T.copied); } catch (e) { toast(T.noCopy); }
+  try {
+    await navigator.clipboard.writeText(item ? pickedText() : JSON.stringify(output(), null, 1));
+    if (!item) markKept();
+    toast(item ? T.itemCopied : T.copied);
+    if (item) count('item', originOf(find(pick)), 'copy'); else count('cat', state.cat, 'copy');
+  } catch (e) { toast(T.noCopy); }
 });
 $('needs').textContent = T.needs;
 const HOW_TITLE = $('howTitle').textContent;
@@ -1253,3 +1265,9 @@ addEventListener('hashchange', openFromHash);
   requestAnimationFrame(tick);
 })();
 }
+
+// A language picked from the menu is remembered, so the site stops choosing one by country or browser.
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[hreflang]');
+  if (a) document.cookie = `lang=${a.hreflang.startsWith('zh') ? 'zh' : 'en'}; path=/; max-age=31536000; samesite=lax; secure`;
+});
