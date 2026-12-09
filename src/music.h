@@ -14,7 +14,7 @@ namespace music {
 constexpr bool SupportsBuild(DWORD build) { return build >= 20348; }
 bool Supported();
 
-enum class CaptureStatus { Ready, SpotifyInaudible, Unavailable };
+enum class CaptureStatus { Ready, PlayerInaudible, Unavailable };
 
 struct Snapshot {
     std::optional<Clock::time_point> heardAt;

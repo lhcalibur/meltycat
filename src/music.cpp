@@ -69,16 +69,26 @@ public:
     ComPtr<IAudioClient> client;
 };
 
-bool SpotifyProcess(DWORD pid) {
+bool IsPlayerImageName(const wchar_t* name) {
+    constexpr std::array players{
+        L"Spotify.exe", L"cloudmusic.exe", L"QQMusic.exe", L"KuGou.exe", L"SodaMusic.exe",
+        L"KwMusic.exe", L"AppleMusic.exe"
+    };
+    return std::any_of(players.begin(), players.end(), [name](const wchar_t* player) {
+        return _wcsicmp(name, player) == 0;
+    });
+}
+
+bool PlayerProcess(DWORD pid) {
     const Handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
     wchar_t image[MAX_PATH]{};
     DWORD length = ARRAYSIZE(image);
     if (!process.Get() || !QueryFullProcessImageNameW(process.Get(), 0, image, &length)) return false;
     const auto* separator = std::wcsrchr(image, L'\\');
-    return separator && _wcsicmp(separator + 1, L"Spotify.exe") == 0;
+    return separator && IsPlayerImageName(separator + 1);
 }
 
-DWORD AudibleSpotify() {
+DWORD AudiblePlayer() {
     ComPtr<IMMDeviceEnumerator> endpoints;
     Check(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&endpoints)));
     ComPtr<IMMDeviceCollection> devices;
@@ -106,7 +116,7 @@ DWORD AudibleSpotify() {
             if (FAILED(sessions->GetSession(j, &session)) ||
                 FAILED(session->GetState(&state)) || state != AudioSessionStateActive ||
                 FAILED(session.As(&meter)) || FAILED(meter->GetPeakValue(&peak)) || peak <= best ||
-                FAILED(session.As(&process)) || FAILED(process->GetProcessId(&pid)) || !SpotifyProcess(pid)) continue;
+                FAILED(session.As(&process)) || FAILED(process->GetProcessId(&pid)) || !PlayerProcess(pid)) continue;
             best = peak;
             selected = pid;
         }
@@ -299,9 +309,9 @@ void ReadPackets(IAudioClient& client, HANDLE stop, HANDLE target, DWORD pid, Sn
         if (checkAt >= nextCheck) {
             nextCheck = checkAt + 2s;
             if (!state.heardAt || checkAt - *state.heardAt > 2s) {
-                const auto audible = AudibleSpotify();
+                const auto audible = AudiblePlayer();
                 if (audible && audible != pid) break;
-                if (audible) throw std::runtime_error("Spotify has output but capture is inaudible");
+                if (audible) throw std::runtime_error("music player has output but capture is inaudible");
                 if (checkAt - std::max(started, state.heardAt.value_or(started)) >= hold) break;
             }
         }
@@ -466,10 +476,10 @@ void Capture::Run() {
         while (WaitForSingleObject(stop_, 0) == WAIT_TIMEOUT) {
             DWORD pid = 0;
             try {
-                pid = AudibleSpotify();
+                pid = AudiblePlayer();
                 if (pid) {
                     const Handle target(OpenProcess(SYNCHRONIZE, FALSE, pid));
-                    if (!target.Get()) throw std::runtime_error("Spotify process unavailable");
+                    if (!target.Get()) throw std::runtime_error("music player process unavailable");
                     if (WaitForSingleObject(target.Get(), 0) == WAIT_TIMEOUT) {
                         auto client = Activate(pid, stop_);
                         if (client) {
@@ -482,12 +492,12 @@ void Capture::Run() {
                             Publish(state);
                         }
                     }
-                } else if (state.status == CaptureStatus::SpotifyInaudible) {
+                } else if (state.status == CaptureStatus::PlayerInaudible) {
                     state.status = CaptureStatus::Ready;
                     Publish(state);
                 }
             } catch (const std::exception&) {
-                state = {{}, {}, pid ? CaptureStatus::SpotifyInaudible : CaptureStatus::Unavailable};
+                state = {{}, {}, pid ? CaptureStatus::PlayerInaudible : CaptureStatus::Unavailable};
                 Publish(state);
             }
             const DWORD retryMs = state.status == CaptureStatus::Ready ? 1000 : 2000;
