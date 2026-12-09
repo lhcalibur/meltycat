@@ -16,7 +16,25 @@ constexpr UINT checkForUpdatesCommand = 30;
 constexpr UINT encountersCommand = 31;
 constexpr UINT musicCommand = 32;
 constexpr UINT musicPrivacyCommand = 33;
+constexpr UINT startWithWindowsCommand = 34;
 constexpr UINT firstCustomCommand = 1000;
+
+constexpr wchar_t startupKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+constexpr wchar_t startupValue[] = L"meltycat";
+
+LSTATUS StartupRegistrationStatus() {
+    DWORD bytes = 0;
+    return RegGetValueW(HKEY_CURRENT_USER, startupKey, startupValue, RRF_RT_ANY | RRF_NOEXPAND,
+                        nullptr, nullptr, &bytes);
+}
+
+void RegisterStartup() {
+    const auto executable = ExecutablePath();
+    if (executable.empty()) return;
+    const auto command = L"\"" + executable.native() + L"\"";
+    RegSetKeyValueW(HKEY_CURRENT_USER, startupKey, startupValue, REG_SZ, command.c_str(),
+                    static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
+}
 
 constexpr struct { UINT command; const char* setting; } skinChoices[]{
     {22, "ragdoll"}, {26, "ragdoll-mix"}, {23, "maine-coon"}, {24, "siberian"}, {9, "orange-tabby"},
@@ -104,38 +122,87 @@ static_assert(std::size(musicTexts) == std::size(languageChoices));
 
 constexpr SkinText skinTexts[]{
     {L"换皮肤…", L"把皮肤文件拖到这里，或按 Ctrl+V 粘贴皮肤内容", L"选择文件…", L"粘贴",
-     L"复制 AI 指南", L"已复制。把指南和猫的照片一起发给 AI，再把它生成的内容导入这里。", L"删除", L"已导入", L"无法导入"},
+     L"复制 AI 指南", L"已复制。把指南和猫的照片一起发给 AI，再把它生成的内容导入这里。", L"删除", L"已导入", L"无法导入",
+     L"去 meltycat.app 挑更多猫和配饰",
+     L"这是一件配饰。meltycat 只收整只猫：先在 meltycat.app/skins 把它戴到猫身上，再把猫带回这里。"},
     {L"換皮膚…", L"把皮膚檔案拖到這裡，或按 Ctrl+V 貼上皮膚內容", L"選擇檔案…", L"貼上",
-     L"複製 AI 指南", L"已複製。把指南和貓的照片一起傳給 AI，再把它產生的內容匯入這裡。", L"刪除", L"已匯入", L"無法匯入"},
+     L"複製 AI 指南", L"已複製。把指南和貓的照片一起傳給 AI，再把它產生的內容匯入這裡。", L"刪除", L"已匯入", L"無法匯入",
+     L"到 meltycat.app 挑更多貓和配飾",
+     L"這是一件配飾。meltycat 只收整隻貓：先在 meltycat.app/skins 把它戴到貓身上，再把貓帶回這裡。"},
     {L"Change Skin…", L"Drop a skin file here, or press Ctrl+V to paste skin text", L"Choose File…", L"Paste",
-     L"Copy AI Guide", L"Copied. Send the guide and a photo of your cat to an AI, then import what it gives you here.", L"Delete", L"Imported", L"Couldn't import"},
+     L"Copy AI Guide", L"Copied. Send the guide and a photo of your cat to an AI, then import what it gives you here.", L"Delete", L"Imported", L"Couldn't import",
+     L"More cats and accessories at meltycat.app",
+     L"This is an accessory. meltycat takes whole cats: put it on a cat at meltycat.app/skins, then bring the cat here."},
     {L"スキンを変更…", L"スキンファイルをここにドロップするか、Ctrl+V でスキンの内容を貼り付けてください", L"ファイルを選択…", L"貼り付け",
-     L"AI ガイドをコピー", L"コピーしました。ガイドと猫の写真を AI に送り、生成された内容をここに読み込んでください。", L"削除", L"読み込みました", L"読み込めません"},
+     L"AI ガイドをコピー", L"コピーしました。ガイドと猫の写真を AI に送り、生成された内容をここに読み込んでください。", L"削除", L"読み込みました", L"読み込めません",
+     L"meltycat.app で猫やアクセサリーをもっと探す",
+     L"これはアクセサリーです。meltycat は猫まるごとしか読み込めません。meltycat.app/skins で猫に着けてから、その猫をここに持ってきてください。"},
     {L"스킨 바꾸기…", L"스킨 파일을 여기에 끌어 놓거나 Ctrl+V로 스킨 내용을 붙여 넣으세요", L"파일 선택…", L"붙여넣기",
-     L"AI 가이드 복사", L"복사했습니다. 가이드와 고양이 사진을 AI에 보내고, 만들어 준 내용을 여기로 가져오세요.", L"삭제", L"가져왔습니다", L"가져올 수 없음"},
+     L"AI 가이드 복사", L"복사했습니다. 가이드와 고양이 사진을 AI에 보내고, 만들어 준 내용을 여기로 가져오세요.", L"삭제", L"가져왔습니다", L"가져올 수 없음",
+     L"meltycat.app에서 고양이와 액세서리 더 보기",
+     L"액세서리 파일입니다. meltycat은 고양이 전체만 가져올 수 있어요. meltycat.app/skins에서 고양이에게 씌운 뒤 그 고양이를 여기로 가져오세요."},
     {L"Cambiar skin…", L"Suelta aquí un archivo de skin o pulsa Ctrl+V para pegar su contenido", L"Elegir archivo…", L"Pegar",
-     L"Copiar guía para IA", L"Copiado. Envía la guía y una foto de tu gato a una IA e importa aquí lo que te devuelva.", L"Eliminar", L"Importado", L"No se pudo importar"},
+     L"Copiar guía para IA", L"Copiado. Envía la guía y una foto de tu gato a una IA e importa aquí lo que te devuelva.", L"Eliminar", L"Importado", L"No se pudo importar",
+     L"Más gatos y accesorios en meltycat.app",
+     L"Esto es un accesorio. meltycat solo importa gatos completos: pónselo a un gato en meltycat.app/skins y trae aquí ese gato."},
     {L"Changer de skin…", L"Déposez un fichier de skin ici, ou appuyez sur Ctrl+V pour coller son contenu", L"Choisir un fichier…", L"Coller",
-     L"Copier le guide pour l’IA", L"Copié. Envoyez le guide et une photo de votre chat à une IA, puis importez ici ce qu’elle vous renvoie.", L"Supprimer", L"Importé", L"Impossible d’importer"},
+     L"Copier le guide pour l’IA", L"Copié. Envoyez le guide et une photo de votre chat à une IA, puis importez ici ce qu’elle vous renvoie.", L"Supprimer", L"Importé", L"Impossible d’importer",
+     L"Plus de chats et d’accessoires sur meltycat.app",
+     L"Ceci est un accessoire. meltycat n’importe que des chats complets : mettez-le à un chat sur meltycat.app/skins, puis importez ce chat ici."},
     {L"Сменить скин…", L"Перетащите сюда файл скина или нажмите Ctrl+V, чтобы вставить его содержимое", L"Выбрать файл…", L"Вставить",
-     L"Скопировать гайд для ИИ", L"Скопировано. Отправьте гайд и фото кошки ИИ, а затем импортируйте сюда полученный результат.", L"Удалить", L"Импортировано", L"Не удалось импортировать"},
+     L"Скопировать гайд для ИИ", L"Скопировано. Отправьте гайд и фото кошки ИИ, а затем импортируйте сюда полученный результат.", L"Удалить", L"Импортировано", L"Не удалось импортировать",
+     L"Больше кошек и аксессуаров на meltycat.app",
+     L"Это аксессуар. meltycat импортирует только кошку целиком: наденьте его на кошку на meltycat.app/skins и импортируйте сюда эту кошку."},
     {L"เปลี่ยนสกิน…", L"ลากไฟล์สกินมาวางที่นี่ หรือกด Ctrl+V เพื่อวางเนื้อหาสกิน", L"เลือกไฟล์…", L"วาง",
-     L"คัดลอกคู่มือสำหรับ AI", L"คัดลอกแล้ว ส่งคู่มือพร้อมรูปแมวของคุณให้ AI แล้วนำสิ่งที่ได้มานำเข้าที่นี่", L"ลบ", L"นำเข้าแล้ว", L"นำเข้าไม่ได้"},
+     L"คัดลอกคู่มือสำหรับ AI", L"คัดลอกแล้ว ส่งคู่มือพร้อมรูปแมวของคุณให้ AI แล้วนำสิ่งที่ได้มานำเข้าที่นี่", L"ลบ", L"นำเข้าแล้ว", L"นำเข้าไม่ได้",
+     L"ดูแมวและเครื่องประดับเพิ่มเติมที่ meltycat.app",
+     L"นี่คือเครื่องประดับ meltycat รับเฉพาะแมวทั้งตัว ให้ใส่ให้แมวที่ meltycat.app/skins ก่อน แล้วค่อยนำแมวตัวนั้นมาที่นี่"},
     {L"Đổi skin…", L"Kéo tệp skin vào đây hoặc nhấn Ctrl+V để dán nội dung", L"Chọn tệp…", L"Dán",
-     L"Sao chép hướng dẫn cho AI", L"Đã sao chép. Gửi hướng dẫn và ảnh mèo của bạn cho AI, rồi nhập kết quả vào đây.", L"Xóa", L"Đã nhập", L"Không thể nhập"},
+     L"Sao chép hướng dẫn cho AI", L"Đã sao chép. Gửi hướng dẫn và ảnh mèo của bạn cho AI, rồi nhập kết quả vào đây.", L"Xóa", L"Đã nhập", L"Không thể nhập",
+     L"Thêm mèo và phụ kiện tại meltycat.app",
+     L"Đây là một phụ kiện. meltycat chỉ nhận cả con mèo: hãy đeo nó cho mèo tại meltycat.app/skins rồi mang con mèo đó vào đây."},
     {L"Skin ändern…", L"Ziehe eine Skin-Datei hierher oder drücke Ctrl+V, um den Inhalt einzufügen", L"Datei auswählen…", L"Einfügen",
-     L"KI-Anleitung kopieren", L"Kopiert. Schicke die Anleitung und ein Foto deiner Katze an eine KI und importiere das Ergebnis hier.", L"Löschen", L"Importiert", L"Import nicht möglich"},
+     L"KI-Anleitung kopieren", L"Kopiert. Schicke die Anleitung und ein Foto deiner Katze an eine KI und importiere das Ergebnis hier.", L"Löschen", L"Importiert", L"Import nicht möglich",
+     L"Mehr Katzen und Accessoires auf meltycat.app",
+     L"Das ist ein Accessoire. meltycat nimmt nur ganze Katzen: Zieh es auf meltycat.app/skins einer Katze an und importiere dann die Katze hier."},
     {L"Ganti skin…", L"Seret file skin ke sini, atau tekan Ctrl+V untuk menempelkan isinya", L"Pilih file…", L"Tempel",
-     L"Salin panduan AI", L"Tersalin. Kirim panduan dan foto kucingmu ke AI, lalu impor hasilnya di sini.", L"Hapus", L"Diimpor", L"Tidak bisa mengimpor"},
+     L"Salin panduan AI", L"Tersalin. Kirim panduan dan foto kucingmu ke AI, lalu impor hasilnya di sini.", L"Hapus", L"Diimpor", L"Tidak bisa mengimpor",
+     L"Kucing dan aksesori lainnya di meltycat.app",
+     L"Ini aksesori. meltycat hanya menerima kucing utuh: pakaikan ke kucing di meltycat.app/skins, lalu bawa kucing itu ke sini."},
     {L"Trocar skin…", L"Arraste um arquivo de skin para cá ou pressione Ctrl+V para colar o conteúdo", L"Escolher arquivo…", L"Colar",
-     L"Copiar guia para IA", L"Copiado. Envie o guia e uma foto do seu gato para uma IA e importe aqui o que ela gerar.", L"Apagar", L"Importado", L"Não foi possível importar"},
+     L"Copiar guia para IA", L"Copiado. Envie o guia e uma foto do seu gato para uma IA e importe aqui o que ela gerar.", L"Apagar", L"Importado", L"Não foi possível importar",
+     L"Mais gatos e acessórios em meltycat.app",
+     L"Isto é um acessório. O meltycat só importa gatos inteiros: coloque-o num gato em meltycat.app/skins e depois traga esse gato para cá."},
     {L"Skin değiştir…", L"Bir skin dosyasını buraya sürükleyin veya içeriğini yapıştırmak için Ctrl+V’ye basın", L"Dosya seç…", L"Yapıştır",
-     L"Yapay zekâ rehberini kopyala", L"Kopyalandı. Rehberi ve kedinizin fotoğrafını bir yapay zekâya gönderin, sonra verdiği sonucu buraya aktarın.", L"Sil", L"İçe aktarıldı", L"İçe aktarılamadı"},
+     L"Yapay zekâ rehberini kopyala", L"Kopyalandı. Rehberi ve kedinizin fotoğrafını bir yapay zekâya gönderin, sonra verdiği sonucu buraya aktarın.", L"Sil", L"İçe aktarıldı", L"İçe aktarılamadı",
+     L"Daha fazla kedi ve aksesuar: meltycat.app",
+     L"Bu bir aksesuar. meltycat yalnızca kedinin tamamını içe aktarır: meltycat.app/skins’te bir kediye takın, sonra o kediyi buraya getirin."},
     {L"Cambia skin…", L"Trascina qui un file skin oppure premi Ctrl+V per incollarne il contenuto", L"Scegli file…", L"Incolla",
-     L"Copia guida per l’IA", L"Copiato. Invia la guida e una foto del tuo gatto a un’IA, poi importa qui ciò che ti restituisce.", L"Elimina", L"Importato", L"Impossibile importare"},
+     L"Copia guida per l’IA", L"Copiato. Invia la guida e una foto del tuo gatto a un’IA, poi importa qui ciò che ti restituisce.", L"Elimina", L"Importato", L"Impossibile importare",
+     L"Altri gatti e accessori su meltycat.app",
+     L"Questo è un accessorio. meltycat importa solo gatti interi: fallo indossare a un gatto su meltycat.app/skins, poi porta qui quel gatto."},
 };
 
 static_assert(std::size(skinTexts) == std::size(languageChoices));
+
+constexpr const wchar_t* startupLabels[]{
+    L"开机时启动",
+    L"開機時啟動",
+    L"Start with Windows",
+    L"Windows の起動時に開く",
+    L"Windows 시작 시 실행",
+    L"Iniciar con Windows",
+    L"Démarrer avec Windows",
+    L"Запускать вместе с Windows",
+    L"เริ่มพร้อม Windows",
+    L"Khởi động cùng Windows",
+    L"Mit Windows starten",
+    L"Mulai bersama Windows",
+    L"Iniciar com o Windows",
+    L"Windows ile başlat",
+    L"Avvia con Windows",
+};
+static_assert(std::size(startupLabels) == std::size(languageChoices));
 
 struct PoofText {
     const wchar_t* title;
@@ -434,6 +501,10 @@ std::wstring TrayMenu::Language() const {
     return {code.begin(), code.end()};
 }
 
+void TrayMenu::RefreshStartupRegistration() const {
+    if (StartupRegistrationStatus() == ERROR_SUCCESS) RegisterStartup();
+}
+
 void TrayMenu::SetAutoCheckUpdates(bool enabled) {
     autoCheckUpdates_ = enabled;
     SaveSetting(autoUpdateSettings_, enabled ? "on" : "off");
@@ -520,6 +591,8 @@ HMENU TrayMenu::Create(std::wstring_view availableUpdate, music::CaptureStatus m
             DestroyMenu(poof);
         }
     }
+    const UINT startupFlags = StartupRegistrationStatus() == ERROR_SUCCESS ? MF_CHECKED : MF_UNCHECKED;
+    AppendMenuW(menu, MF_STRING | startupFlags, startWithWindowsCommand, startupLabels[languageIndex_]);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     const auto& update = UpdateLabels();
     const std::wstring updateTitle = availableUpdate.empty() ? update.checkNow : update.Available(availableUpdate);
@@ -533,6 +606,12 @@ TrayMenu::Action TrayMenu::Select(UINT command) {
     if (command == changeSkinCommand) return Action::ChangeSkin;
     if (command == checkForUpdatesCommand) return Action::CheckForUpdates;
     if (command == encountersCommand) return Action::OpenEncounters;
+    if (command == startWithWindowsCommand) {
+        const auto status = StartupRegistrationStatus();
+        if (status == ERROR_SUCCESS) RegDeleteKeyValueW(HKEY_CURRENT_USER, startupKey, startupValue);
+        else if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) RegisterStartup();
+        return Action::None;
+    }
     if (command == musicPrivacyCommand && musicEnabled_ && music::Supported()) return Action::OpenMusicPrivacy;
     if (command == musicCommand && music::Supported()) {
         if (SaveSetting(musicSettings_, musicEnabled_ ? "off" : "on")) musicEnabled_ = !musicEnabled_;

@@ -21,6 +21,8 @@ struct SkinText {
     const wchar_t* remove;
     const wchar_t* imported;
     const wchar_t* importFailed;
+    const wchar_t* skinsPage;
+    const wchar_t* accessoryFile;
 };
 
 struct UpdateText {
@@ -76,6 +78,7 @@ public:
     std::optional<std::chrono::seconds> LastUpdateCheck() const { return lastUpdateCheck_; }
     void SetAutoCheckUpdates(bool enabled);
     void RecordUpdateCheck(std::chrono::seconds time);
+    void RefreshStartupRegistration() const;
     bool SetSkin(std::string_view id);
     HMENU Create(std::wstring_view availableUpdate = {}, music::CaptureStatus musicStatus = music::CaptureStatus::Ready) const;
     Action Select(UINT command);

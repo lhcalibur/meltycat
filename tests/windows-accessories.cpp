@@ -140,6 +140,26 @@ void CheckValidation(int& failures) {
     }
 }
 
+void CheckStandaloneItems(int& failures) {
+    constexpr std::string_view item = R"({"name":"Glasses","slot":"face","shapes":[]})";
+    Check(cat::IsAccessoryItem(item), "standalone accessory is recognized", failures);
+    Check(cat::IsAccessoryItem(std::string("\xEF\xBB\xBF").append(item)), "UTF-8 BOM is accepted", failures);
+    const std::string atLimit = std::string(item) + std::string(cat::maxSkinBytes - item.size(), ' ');
+    Check(cat::IsAccessoryItem(atLimit), "accessory at the byte limit is recognized", failures);
+    Check(!cat::IsAccessoryItem(atLimit + ' '), "oversized accessory is rejected", failures);
+    for (const auto* invalid : {
+             R"({"format":null,"slot":"face","shapes":[]})",
+             R"({"palette":null,"slot":"face","shapes":[]})",
+             R"({"slot":1,"shapes":[]})",
+             R"({"slot":"face","shapes":{}})",
+             R"({"slot":"face"})",
+             R"({"shapes":[]})",
+             R"([{"slot":"face","shapes":[]}])",
+             R"({"slot":"face","shapes":[])"}) {
+        Check(!cat::IsAccessoryItem(invalid), invalid, failures);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -149,6 +169,7 @@ int main() {
     if (Gdiplus::GdiplusStartup(&token, &startup, nullptr) != Gdiplus::Ok) return 2;
     int failures = 0;
     CheckValidation(failures);
+    CheckStandaloneItems(failures);
     for (const auto* name : {"christmas-orange.meltycat", "little-gentleman.meltycat",
                              "marshmallow.meltycat", "accessory-edges.meltycat"}) {
         CheckFixture(name, failures);
