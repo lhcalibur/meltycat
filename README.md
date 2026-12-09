@@ -40,10 +40,12 @@ Nine built-in skins, 15 interface languages.
 
 ## Nod Along to Music
 
-Turn on **Nod Along to Music** in the menu, and the cat nods or sways to whatever Spotify is playing. A song wakes it
-from a nap, and it won't sleep deeply while the music's on. Spotify only for now, on macOS 14.2+ or Windows 11.
-MeltyCat listens only to Spotify, analyses the sound on your computer and never records or saves it. On macOS it asks
-once for permission to record system audio.
+Turn on **Nod Along to Music** in the menu, and the cat nods or sways to whatever your music player is playing. A song
+wakes it from a nap, and it won't sleep deeply while the music's on. On macOS 14.2+ or Windows 11.
+
+It listens to Spotify, NetEase Cloud Music, QQ Music and Soda Music, and on Windows also KuGou. Browsers, calls, games
+and other apps aren't heard. MeltyCat analyses the sound on your computer and never records or saves it. On macOS it
+asks once for permission to record system audio.
 
 <p align="center"><img src="assets/preview-music.gif" width="380" alt="A Siberian cat on a window that plays music nods and sways its head to the beat while notes drift up"><br>Nod Along to Music · Siberian</p>
 
