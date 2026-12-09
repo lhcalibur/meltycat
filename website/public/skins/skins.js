@@ -469,14 +469,6 @@ const GHOST = {format: 'meltycat-skin', formatVersion: 1, name: 'ghost', body: '
   palette: {coat: '#ECE3D8', iris: '#ECE3D8', pupil: '#ECE3D8', eyelid: '#ECE3D8', outline: '#1D1B2E', mouth: '#ECE3D8', whisker: '#00000000', crease: '#00000000'}};
 const pics = {};
 const CLEAR_PALETTE = Object.fromEntries(Object.keys(GHOST.palette).concat(['face', 'ear', 'tail', 'ruff', 'faceOutline', 'ruffEdge']).map(k => [k, '#00000000']));
-const TAIL_INK = MeltyCat.parseSkin(JSON.stringify({...GHOST, palette: {...Object.fromEntries(Object.keys(GHOST.palette).map(k => [k, '#00000000'])),
-  face: '#00000000', ear: '#00000000', ruff: '#00000000', faceOutline: '#00000000', ruffEdge: '#00000000', tail: GHOST.palette.outline}}));
-function tailEdge(g, pose = MeltyCat.newPose({x: 40, y: 60})) {
-  const w = .8;
-  for (const [dx, dy] of [[w, 0], [-w, 0], [0, w], [0, -w], [w * .7, w * .7], [-w * .7, w * .7], [w * .7, -w * .7], [-w * .7, -w * .7]]) {
-    g.save(); g.translate(dx, dy); MeltyCat.draw(g, pose, TAIL_INK, 24); g.restore();
-  }
-}
 // Where each item changes the stand-in cat; every item of a slot is framed by the union of its slot, so the cat
 // stays the same size across a category.
 const W0 = 260, H0 = 300, O0 = 18;
@@ -501,7 +493,7 @@ function itemPic(item) {
   try {
     const {size, cx, cy} = slotFrame(item.slot), px = 200, u = px / size, ox = -(cx - size / 2) * u, oy = -(cy - size / 2) * u;
     const worn = dressed([{item: item.id}]);
-    const pic = paint({...GHOST, accessories: worn}, u, ox, oy, px, px, null, tailEdge);
+    const pic = paint({...GHOST, accessories: worn}, u, ox, oy, px, px);
     const g = pic.getContext('2d'), out = g.getImageData(0, 0, px, px), d = out.data;
     // The item alone, solid, on a clear cat: wherever it isn't, the picture is the stand-in, kept at 45% like glass.
     const m = paint({...GHOST, palette: CLEAR_PALETTE, accessories: worn.map(a => ({...a, color: '#000000'}))}, u, ox, oy, px, px).getContext('2d').getImageData(0, 0, px, px).data;
@@ -1111,7 +1103,6 @@ function render(p) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, sketch.width, sketch.height);
     g.setTransform(u, 0, 0, u, 0, PAD * u);
-    tailEdge(g, p);
     MeltyCat.draw(g, p, ghost.cat, HEADROOM);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = .45; ctx.drawImage(sketch, 0, 0); ctx.globalAlpha = 1;
