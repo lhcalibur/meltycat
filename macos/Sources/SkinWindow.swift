@@ -131,6 +131,7 @@ final class SkinWindowController: NSObject {
     private let guideButton = NSButton(title: "", target: nil, action: nil)
     private let customs = NSPopUpButton()
     private let deleteButton = NSButton(title: "", target: nil, action: nil)
+    private let siteButton = NSButton(title: "", target: nil, action: nil)
     private lazy var customRow = NSStackView(views: [customs, deleteButton])
     private lazy var zone = DropZone(buttons: [chooseButton, pasteButton])
     private var text = Settings.language.skinText
@@ -152,8 +153,11 @@ final class SkinWindowController: NSObject {
         }
         customs.target = self
         customs.action = #selector(selectCustom)
+        siteButton.isBordered = false
+        siteButton.target = self
+        siteButton.action = #selector(openSkinsPage)
 
-        let stack = NSStackView(views: [preview, zone, guideButton, status, customRow])
+        let stack = NSStackView(views: [preview, zone, guideButton, siteButton, status, customRow])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 12
@@ -194,6 +198,9 @@ final class SkinWindowController: NSObject {
         pasteButton.title = text.paste
         guideButton.title = text.copyGuide
         deleteButton.title = text.delete
+        siteButton.attributedTitle = NSAttributedString(string: text.skinsPage, attributes: [
+            .foregroundColor: NSColor.linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue,
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)])
         update(current: current, spec: spec)
     }
 
@@ -217,10 +224,17 @@ final class SkinWindowController: NSObject {
             status.textColor = .labelColor
             status.stringValue = text.imported + Settings.language.colon + skin.spec.name
             onImported?(skin)
+        } catch where SkinSpec.isAccessoryItem(data) {
+            status.textColor = .labelColor
+            status.stringValue = text.accessoryFile
         } catch {
             status.textColor = .systemRed
             status.stringValue = text.importFailed + Settings.language.colon + "\(error)"
         }
+    }
+
+    @objc private func openSkinsPage() {
+        NSWorkspace.shared.open(Settings.language.skinsPageURL)
     }
 
     @objc private func chooseFile() {

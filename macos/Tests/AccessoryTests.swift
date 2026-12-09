@@ -3,6 +3,15 @@ import Foundation
 
 // The shared accessory test skins in tests/skins are read and drawn the same way on every platform.
 func accessoryTests() {
+    // An accessory from the Skins page is not a skin: the skin window says where it goes instead of a parse error.
+    let item = ##"{"name": "Star clip", "slot": "face", "roles": {"main": "#F0C24B"}, "shapes": [{"c": "main", "d": "M 0 0 L 4 0 L 4 4 Z"}]}"##
+    check(SkinSpec.isAccessoryItem(Data(item.utf8)), "an accessory item is recognised")
+    let skin = try? Data(contentsOf: BuiltinSkins.directory!.appendingPathComponent("li-hua.meltycat"))
+    check(skin.map { !SkinSpec.isAccessoryItem($0) } ?? false, "a skin is not an accessory item")
+    check(!SkinSpec.isAccessoryItem(Data("not json".utf8)), "text is not an accessory item")
+    check(!SkinSpec.isAccessoryItem(Data(#"{"format": "meltycat-skin", "slot": "face", "shapes": []}"#.utf8)),
+          "something that says it is a skin is read as a skin")
+
     let folder = BuiltinSkins.directory!.deletingLastPathComponent().appendingPathComponent("tests/skins")
     let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
     let skins = files.filter { $0.pathExtension == "meltycat" }
