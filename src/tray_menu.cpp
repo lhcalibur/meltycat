@@ -83,40 +83,40 @@ constexpr LanguageChoice languageChoices[]{
 
 constexpr struct {
     const wchar_t* toggle;
-    const wchar_t* spotifyOnly;
-    const wchar_t* spotifyInaudible;
+    const wchar_t* supportedPlayers;
+    const wchar_t* playerInaudible;
     const wchar_t* unavailable;
 } musicTexts[]{
-    {L"跟着音乐点头", L"目前只支持 Spotify",
-     L"听不到 Spotify：打开隐私设置…", L"无法采集 Spotify 音频"},
-    {L"跟著音樂點頭", L"目前只支援 Spotify",
-     L"聽不到 Spotify：打開隱私權設定…", L"無法擷取 Spotify 音訊"},
-    {L"Nod Along to Music", L"Spotify only for now",
-     L"Can't Hear Spotify: Open Privacy Settings…", L"Spotify audio capture unavailable"},
-    {L"音楽に合わせてうなずく", L"現在は Spotify のみ対応",
-     L"Spotify が聞こえません：プライバシー設定を開く…", L"Spotify の音声を取得できません"},
-    {L"음악에 맞춰 고개 끄덕이기", L"현재 Spotify만 지원",
-     L"Spotify가 들리지 않음: 개인정보 보호 설정 열기…", L"Spotify 오디오를 캡처할 수 없음"},
-    {L"Seguir el ritmo de la música", L"Por ahora solo Spotify",
-     L"No se oye Spotify: abrir ajustes de privacidad…", L"Captura de audio de Spotify no disponible"},
-    {L"Hocher la tête en musique", L"Spotify uniquement pour l’instant",
-     L"Spotify inaudible : ouvrir les réglages de confidentialité…", L"Capture audio Spotify indisponible"},
-    {L"Кивать под музыку", L"Пока только Spotify",
-     L"Spotify не слышно: открыть настройки конфиденциальности…", L"Захват звука Spotify недоступен"},
-    {L"พยักหน้าตามเพลง", L"ตอนนี้รองรับเฉพาะ Spotify",
-     L"ไม่ได้ยิน Spotify: เปิดการตั้งค่าความเป็นส่วนตัว…", L"จับเสียงจาก Spotify ไม่ได้"},
-    {L"Gật gù theo nhạc", L"Hiện chỉ hỗ trợ Spotify",
-     L"Không nghe được Spotify: mở cài đặt quyền riêng tư…", L"Không thể thu âm thanh Spotify"},
-    {L"Zur Musik mitnicken", L"Vorerst nur Spotify",
-     L"Spotify nicht hörbar: Datenschutzeinstellungen öffnen …", L"Spotify-Audioaufnahme nicht verfügbar"},
-    {L"Mengangguk mengikuti musik", L"Untuk saat ini hanya Spotify",
-     L"Spotify tidak terdengar: buka pengaturan privasi…", L"Audio Spotify tidak dapat ditangkap"},
-    {L"Acompanhar a música com a cabeça", L"Por enquanto, só o Spotify",
-     L"Não se ouve o Spotify: abrir os ajustes de privacidade…", L"Captura de áudio do Spotify indisponível"},
-    {L"Müzikle kafa salla", L"Şimdilik yalnızca Spotify",
-     L"Spotify duyulmuyor: gizlilik ayarlarını aç…", L"Spotify sesi yakalanamıyor"},
-    {L"Muovi la testa a ritmo di musica", L"Per ora solo Spotify",
-     L"Spotify non si sente: apri le impostazioni della privacy…", L"Acquisizione audio di Spotify non disponibile"},
+    {L"跟着音乐点头", L"支持 Spotify、网易云、QQ 音乐等",
+     L"听不到音乐：检查录音权限…", L"无法采集音乐声音"},
+    {L"跟著音樂點頭", L"支援 Spotify、網易雲、QQ 音樂等",
+     L"聽不到音樂：檢查錄音權限…", L"無法擷取音樂聲音"},
+    {L"Nod Along to Music", L"Spotify and other music apps",
+     L"Can't Hear the Music: Check Permissions…", L"Music audio capture unavailable"},
+    {L"音楽に合わせてうなずく", L"Spotify などの音楽アプリに対応",
+     L"音楽が聞こえません：アクセス権を確認…", L"音楽の音声を取得できません"},
+    {L"음악에 맞춰 고개 끄덕이기", L"Spotify 등 음악 앱 지원",
+     L"음악이 들리지 않음: 권한 확인…", L"음악 오디오를 캡처할 수 없음"},
+    {L"Seguir el ritmo de la música", L"Spotify y otras apps de música",
+     L"No se oye la música: revisar permisos…", L"No se puede capturar el audio de la música"},
+    {L"Hocher la tête en musique", L"Spotify et d’autres apps de musique",
+     L"Musique inaudible : vérifier les autorisations…", L"Capture audio de la musique indisponible"},
+    {L"Кивать под музыку", L"Spotify и другие музыкальные приложения",
+     L"Музыку не слышно: проверить разрешения…", L"Не удаётся захватить звук музыки"},
+    {L"พยักหน้าตามเพลง", L"Spotify และแอปเพลงอื่นๆ",
+     L"ไม่ได้ยินเพลง: ตรวจสอบสิทธิ์…", L"ไม่สามารถจับเสียงเพลงได้"},
+    {L"Gật gù theo nhạc", L"Spotify và các ứng dụng nghe nhạc khác",
+     L"Không nghe được nhạc: kiểm tra quyền…", L"Không thể thu âm thanh nhạc"},
+    {L"Zur Musik mitnicken", L"Spotify und andere Musik-Apps",
+     L"Musik nicht hörbar: Berechtigungen prüfen …", L"Musikaudio kann nicht erfasst werden"},
+    {L"Mengangguk mengikuti musik", L"Spotify dan aplikasi musik lainnya",
+     L"Musik tidak terdengar: periksa izin…", L"Audio musik tidak dapat ditangkap"},
+    {L"Acompanhar a música com a cabeça", L"Spotify e outros apps de música",
+     L"Não se ouve a música: verificar permissões…", L"Não é possível captar o áudio da música"},
+    {L"Müzikle kafa salla", L"Spotify ve diğer müzik uygulamaları",
+     L"Müzik duyulmuyor: izinleri kontrol et…", L"Müzik sesi yakalanamıyor"},
+    {L"Muovi la testa a ritmo di musica", L"Spotify e altre app di musica",
+     L"La musica non si sente: controlla i permessi…", L"Impossibile acquisire l’audio della musica"},
 };
 static_assert(std::size(musicTexts) == std::size(languageChoices));
 
@@ -559,10 +559,10 @@ HMENU TrayMenu::Create(std::wstring_view availableUpdate, music::CaptureStatus m
     if (music::Supported()) {
         AppendMenuW(menu, MF_STRING | (musicEnabled_ ? MF_CHECKED : MF_UNCHECKED), musicCommand, text.toggle);
         if (musicEnabled_) {
-            if (musicStatus == music::CaptureStatus::SpotifyInaudible) {
-                AppendMenuW(menu, MF_STRING, musicPrivacyCommand, text.spotifyInaudible);
+            if (musicStatus == music::CaptureStatus::PlayerInaudible) {
+                AppendMenuW(menu, MF_STRING, musicPrivacyCommand, text.playerInaudible);
             } else {
-                const auto* note = musicStatus == music::CaptureStatus::Unavailable ? text.unavailable : text.spotifyOnly;
+                const auto* note = musicStatus == music::CaptureStatus::Unavailable ? text.unavailable : text.supportedPlayers;
                 AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, note);
             }
         }

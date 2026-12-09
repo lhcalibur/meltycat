@@ -4,6 +4,15 @@
 #include <vector>
 
 int main() {
+    if (!music::IsPlayerImageName(L"sPoTiFy.ExE") ||
+        !music::IsPlayerImageName(L"CLOUDMUSIC.EXE") || !music::IsPlayerImageName(L"kugou.ExE") ||
+        !music::IsPlayerImageName(L"qqmusic.EXE") || !music::IsPlayerImageName(L"sodamusic.EXE") ||
+        !music::IsPlayerImageName(L"kWmUsIc.ExE") || !music::IsPlayerImageName(L"aPpLeMuSiC.ExE") ||
+        music::IsPlayerImageName(L"Spotify.exe.bak") || music::IsPlayerImageName(L"cloudmusic2.exe") ||
+        music::IsPlayerImageName(L"chrome.exe") || music::IsPlayerImageName(L"msedge.exe") ||
+        music::IsPlayerImageName(L"Teams.exe")) return 1;
+    std::cout << "PASS music player executable names use exact case-insensitive matching\n";
+
     using namespace std::chrono_literals;
     const auto now = music::Clock::time_point{} + 30s;
     const music::Snapshot quiet;
@@ -54,11 +63,11 @@ int main() {
 
     constexpr auto speakerLatency = 23ms;
     music::Tracker tracker(speakerLatency);
-    music::Snapshot stream{{}, {}, music::CaptureStatus::SpotifyInaudible};
+    music::Snapshot stream{{}, {}, music::CaptureStatus::PlayerInaudible};
     std::array<short, 882> packet{};
     for (int i = 0; i < 30; ++i)
         tracker.Consume(packet.data(), 441, now + i * 10ms, stream);
-    if (stream.heardAt || stream.beatAt || stream.status != music::CaptureStatus::SpotifyInaudible) return 1;
+    if (stream.heardAt || stream.beatAt || stream.status != music::CaptureStatus::PlayerInaudible) return 1;
     packet.fill(40);
     tracker.Consume(packet.data(), 441, now + 300ms, stream);
     const auto heard = now + 300ms + speakerLatency;
