@@ -210,10 +210,17 @@ void DrawTail(Graphics& g, const TailPoints& points, bool inward, const SkinSpec
         return;
     }
 
+    constexpr float tension = 0.38f;
+    if (skin.outline) {
+        Pen edge(*skin.outline, 9.2f + 2 * 0.8f);
+        edge.SetStartCap(LineCapRound);
+        edge.SetEndCap(LineCapRound);
+        g.DrawCurve(&edge, points.data(), tailSegments + 1, tension);
+    }
+
     Pen tail(skin.tail, 9.2f);
     tail.SetStartCap(LineCapRound);
     tail.SetEndCap(LineCapRound);
-    constexpr float tension = 0.38f;
     g.DrawCurve(&tail, points.data(), tailSegments + 1, tension);
     for (const auto& band : skin.tailBands) {
         Pen stripe(band.color, 9.2f);

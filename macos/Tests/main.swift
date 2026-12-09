@@ -368,6 +368,34 @@ do {
     check(lookup.next(now: 0.41, app: 2, tracked: editor, holding: false) == .all,
           "lookup: a followed window that has gone brings the full list back at once")
 
+    // A window that moves on its own, as when a click on the wallpaper slides every window aside, is followed every
+    // frame until it has been still for a moment, so the cat keeps up without the mouse held.
+    var sliding = WindowLookup()
+    let moved = { (x: CGFloat) in FrontWindow(pid: 1, id: 20, frame: CGRect(origin: CGPoint(x: x, y: editor.frame.minY), size: editor.frame.size)) }
+    check(sliding.next(now: 0, app: 1, tracked: editor, holding: false) == .all, "sliding: a first full list")
+    check(sliding.next(now: 0.07, app: 1, tracked: editor, holding: false) == .one(20), "sliding: following")
+    check(sliding.next(now: 0.08, app: 1, tracked: editor, holding: false) == nil, "sliding: still, so 15 times a second")
+    check(sliding.next(now: 0.14, app: 1, tracked: moved(1100), holding: false) == .one(20), "sliding: it has moved")
+    check(sliding.next(now: 0.15, app: 1, tracked: moved(1180), holding: false) == .one(20),
+          "sliding: while it moves, every frame")
+    check(sliding.next(now: 0.17, app: 1, tracked: moved(1260), holding: false) == .one(20), "sliding: frame after frame")
+    check(sliding.next(now: 0.18, app: 1, tracked: moved(1260), holding: false) == .one(20),
+          "sliding: a frame where it seems to pause keeps up too")
+    check(sliding.next(now: 0.26, app: 1, tracked: moved(1260), holding: false) == .all,
+          "sliding: the full lists go on as before")
+    check(sliding.next(now: 0.40, app: 1, tracked: moved(1260), holding: false) == .one(20), "sliding: settling")
+    check(sliding.next(now: 0.41, app: 1, tracked: moved(1260), holding: false) == .one(20),
+          "sliding: under half a second after it stopped, still every frame")
+    check(sliding.next(now: 0.72, app: 1, tracked: moved(1260), holding: false) == .all, "sliding: a full list")
+    check(sliding.next(now: 0.73, app: 1, tracked: moved(1260), holding: false) == nil,
+          "sliding: settled, only 15 times a second again")
+    var switching = WindowLookup()
+    _ = switching.next(now: 0, app: 1, tracked: editor, holding: false)
+    _ = switching.next(now: 0.07, app: 1, tracked: editor, holding: false)
+    check(switching.next(now: 0.08, app: 1, tracked: FrontWindow(pid: 1, id: 21, frame: CGRect(x: 0, y: 0, width: 50, height: 50)),
+                         holding: false) == nil,
+          "sliding: moving to another window is not the window moving")
+
     // One window's description as the window server gives it.
     let info: [String: Any] = [
         kCGWindowOwnerPID as String: Int32(4), kCGWindowLayer as String: 0, kCGWindowAlpha as String: 1.0,
@@ -612,6 +640,27 @@ func goldenPixels(_ url: URL) -> [UInt8]? {
     return Array(UnsafeBufferPointer(start: context.data!.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
 }
 
+// A shorthair's tail is edged in the outline colour, as its body is; the tail lies under the body, so the edge stops
+// where the tail goes in. The tail hangs down past the window corner, below the rest of the cat.
+do {
+    var spec = BuiltinSkins.spec(.orangeTabby)
+    spec.outline = Argb(255, 255, 0, 0)
+    spec.tail = Argb(255, 0, 0, 255)
+    spec.tailBands = []
+    let pixels = render(Pose.awake, spec: spec)
+    var red = 0, blue = 0
+    for y in (CatGeometry.height - 40)..<CatGeometry.height {
+        for x in 0..<CatGeometry.width {
+            let i = (y * CatGeometry.width + x) * 4
+            let (r, g, b, a) = (Int(pixels[i]), Int(pixels[i + 1]), Int(pixels[i + 2]), Int(pixels[i + 3]))
+            if a > 200 && r > 180 && g < 60 && b < 60 { red += 1 }
+            if a > 200 && b > 180 && r < 60 && g < 60 { blue += 1 }
+        }
+    }
+    check(blue > 100, "tail outline: the tail hangs in the bottom rows (\(blue) tail pixels)")
+    check(red > 20, "tail outline: a shorthair tail is edged in the outline colour (\(red) outline pixels)")
+}
+
 do {
     let width = CatGeometry.width, height = CatGeometry.height + 24
     var worst: [(String, Int)] = []
@@ -751,9 +800,11 @@ do {
     }
     for language in Language.all {
         let text = language.musicText
-        check(!text.nodAlong.contains("Spotify") && text.spotifyOnly.contains("Spotify") && text.cantHear.contains("Spotify")
-              && text.cantHear.hasSuffix("…"),
-              "\(language.setting) says music in the item, Spotify only underneath, and opens settings from the note")
+        let chinese = language.setting.hasPrefix("zh")
+        check(!text.nodAlong.contains("Spotify") && text.players.contains("Spotify")
+              && (!chinese || (text.players.contains("QQ") && (text.players.contains("网易云") || text.players.contains("網易雲"))))
+              && !text.cantHear.contains("Spotify") && text.cantHear.hasSuffix("…"),
+              "\(language.setting) says music in the item, the players underneath, and opens settings from the note")
         check(language.setting == "en" || text.nodAlong != Language(setting: "en")!.musicText.nodAlong,
               "\(language.setting) has its own music strings")
         check(!text.nodAlong.contains("(") && !text.nodAlong.contains("（"), "\(language.setting) music item is no longer a test")
@@ -857,6 +908,7 @@ usageTextTests(resources: URL(fileURLWithPath: CommandLine.arguments[2]).deletin
 musicLifeTests(URL(fileURLWithPath: CommandLine.arguments[3]))
 domeTests()
 accessoryTests()
+musicPlayersTests()
 
 print(failures == 0 ? "OK" : "\(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

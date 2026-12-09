@@ -585,6 +585,8 @@ enum CatRenderer {
         let tension: CGFloat = 0.38
         let tail = CGMutablePath()
         tail.addCardinal(points, tension: tension)
+        // Edged as the body is: the outline shows 0.8 wide beyond the fill, and the body hides it where the tail goes in.
+        if let ink = spec.outline { strokePath(g, tail, ink, 9.2 + 2 * 0.8, cap: .round) }
         strokePath(g, tail, spec.tail, 9.2, cap: .round)
         for band in spec.tailBands {
             let stripe = CGMutablePath()

@@ -1,1 +1,1 @@
-"NSAudioCaptureUsageDescription" = "MeltyCat 會聽 Spotify 的聲音，讓貓跟著節拍點頭。聲音只在這台 Mac 上分析，不會錄下或儲存。";
+"NSAudioCaptureUsageDescription" = "MeltyCat 會聽音樂播放器（例如 Spotify、網易雲音樂）的聲音，讓貓跟著節拍點頭。聲音只在這台 Mac 上分析，不會錄下或儲存。";

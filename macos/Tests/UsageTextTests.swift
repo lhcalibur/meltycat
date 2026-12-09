@@ -10,7 +10,8 @@ func usageTextTests(resources: URL) {
         let table = (try? Data(contentsOf: url))
             .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: String] }
         let text = table?["NSAudioCaptureUsageDescription"] ?? ""
-        check(text.contains("Spotify") && text.contains("Mac"), "usage text: \(folder) names Spotify and this Mac")
+        check(text.contains("Spotify") && text.contains("Mac") && (!folder.hasPrefix("zh") || text.contains("网易云") || text.contains("網易雲")),
+              "usage text: \(folder) names music players and this Mac")
         seen.insert(text)
     }
     check(seen.count == folders.count, "usage text: every language has its own sentence")

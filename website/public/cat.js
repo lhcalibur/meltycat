@@ -322,6 +322,8 @@ function drawTail(g, pose, spec, brace) {
   const tension = 0.38;
   const tail = new Path();
   tail.addCardinal(points, tension);
+  // Edged as the body is: the outline shows 0.8 wide beyond the fill, and the body hides it where the tail goes in.
+  if (spec.outline) strokePath(g, tail, spec.outline, 9.2 + 2 * 0.8, 'round');
   strokePath(g, tail, spec.tail, 9.2, 'round');
   for (const band of spec.tailBands) {
     const stripe = new Path();
