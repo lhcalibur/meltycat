@@ -368,6 +368,34 @@ do {
     check(lookup.next(now: 0.41, app: 2, tracked: editor, holding: false) == .all,
           "lookup: a followed window that has gone brings the full list back at once")
 
+    // A window that moves on its own, as when a click on the wallpaper slides every window aside, is followed every
+    // frame until it has been still for a moment, so the cat keeps up without the mouse held.
+    var sliding = WindowLookup()
+    let moved = { (x: CGFloat) in FrontWindow(pid: 1, id: 20, frame: CGRect(origin: CGPoint(x: x, y: editor.frame.minY), size: editor.frame.size)) }
+    check(sliding.next(now: 0, app: 1, tracked: editor, holding: false) == .all, "sliding: a first full list")
+    check(sliding.next(now: 0.07, app: 1, tracked: editor, holding: false) == .one(20), "sliding: following")
+    check(sliding.next(now: 0.08, app: 1, tracked: editor, holding: false) == nil, "sliding: still, so 15 times a second")
+    check(sliding.next(now: 0.14, app: 1, tracked: moved(1100), holding: false) == .one(20), "sliding: it has moved")
+    check(sliding.next(now: 0.15, app: 1, tracked: moved(1180), holding: false) == .one(20),
+          "sliding: while it moves, every frame")
+    check(sliding.next(now: 0.17, app: 1, tracked: moved(1260), holding: false) == .one(20), "sliding: frame after frame")
+    check(sliding.next(now: 0.18, app: 1, tracked: moved(1260), holding: false) == .one(20),
+          "sliding: a frame where it seems to pause keeps up too")
+    check(sliding.next(now: 0.26, app: 1, tracked: moved(1260), holding: false) == .all,
+          "sliding: the full lists go on as before")
+    check(sliding.next(now: 0.40, app: 1, tracked: moved(1260), holding: false) == .one(20), "sliding: settling")
+    check(sliding.next(now: 0.41, app: 1, tracked: moved(1260), holding: false) == .one(20),
+          "sliding: under half a second after it stopped, still every frame")
+    check(sliding.next(now: 0.72, app: 1, tracked: moved(1260), holding: false) == .all, "sliding: a full list")
+    check(sliding.next(now: 0.73, app: 1, tracked: moved(1260), holding: false) == nil,
+          "sliding: settled, only 15 times a second again")
+    var switching = WindowLookup()
+    _ = switching.next(now: 0, app: 1, tracked: editor, holding: false)
+    _ = switching.next(now: 0.07, app: 1, tracked: editor, holding: false)
+    check(switching.next(now: 0.08, app: 1, tracked: FrontWindow(pid: 1, id: 21, frame: CGRect(x: 0, y: 0, width: 50, height: 50)),
+                         holding: false) == nil,
+          "sliding: moving to another window is not the window moving")
+
     // One window's description as the window server gives it.
     let info: [String: Any] = [
         kCGWindowOwnerPID as String: Int32(4), kCGWindowLayer as String: 0, kCGWindowAlpha as String: 1.0,
