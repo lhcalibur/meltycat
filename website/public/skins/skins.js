@@ -28,10 +28,10 @@ const T = {
     badItem: msg => `That accessory can't be worn yet: ${msg}`, itemOn: n => `${n} is on the cat.`,
     itemPrompt: (name, item) => `Please add my MeltyCat accessory "${name}" to the wardrobe at https://github.com/viztopia/meltycat-cattery by pull request. Follow the repository's README: fork it, add accessories/<folder>/item.json with the accessory below and accessories/<folder>/meta.json (licence CC-BY-4.0 unless I say otherwise, today's date), run \`node --test tests/build.test.mjs && node scripts/build.mjs\`, fix anything it reports, and open the pull request. Before you start, ask me for a one-line description and a few tags.\n\nMy accessory:\n\`\`\`json\n${item}\n\`\`\`\n`,
     cat: 'Cat', myCat: 'My cat', wearing: list => 'Wearing: ' + list.join(', '),
-    colors: {coat: 'Coat', face: 'Face', ear: 'Ears', tail: 'Tail', ruff: 'Ruff', iris: 'Eyes', pupil: 'Pupils', eyelid: 'Sleepy eyes', outline: 'Outline', whisker: 'Whiskers', mouth: 'Nose and mouth'},
+    colors: {coat: 'Coat', face: 'Face', ear: 'Ears', tail: 'Tail', ruff: 'Ruff', iris: 'Eyes', pupil: 'Pupils', eyelid: 'Sleepy eyes', outline: 'Outline', faceOutline: 'Face outline', ruffEdge: 'Ruff outline', whisker: 'Whiskers', mouth: 'Mouth (chattering)'},
     parts: {head: 'Face', ear: 'Ears', body: 'Body', farPaw: 'Right front paw', nearPaw: 'Left front paw', paws: 'Paws', ruff: 'Ruff', tail: 'Tail'},
     roles: {main: 'Colour', band: 'Band', trim: 'Trim', metal: 'Metal', gem: 'Gem', stripe: 'Stripe', petal: 'Petals', center: 'Centre', frame: 'Frame', lens: 'Lenses', bell: 'Bell', lining: 'Lining', edge: 'Edge'},
-    fur: 'Fur', moreColors: 'More colours', marks: n => `Markings (${n})`, mark: n => `Marking ${n}`, show: 'Show', hide: 'Hide',
+    fur: 'Fur', moreColors: 'More colours', marks: n => `Markings (${n})`, mark: n => `Marking ${n}`, bands: 'Tail stripes', show: 'Show', hide: 'Hide',
     hatShape: 'Hat shape', rounded: 'Rounded', flat: 'Flat', chinFront: 'In front of the chin', chinBehind: 'Behind the chin',
     along: 'Along the tail', size: 'Size', across: 'Left–right', updown: 'Up–down', tilt: 'Tilt',
     dragHint: 'You can also tune it on the window: drag it to move it, drag a corner of the dashed box to resize it, and drag the orange dot to turn it.',
@@ -77,10 +77,10 @@ const T = {
     badItem: msg => `这件还穿不上：${msg}`, itemOn: n => `${n}穿上了。`,
     itemPrompt: (name, item) => `请通过 PR 把我的 MeltyCat 配饰「${name}」加进 https://github.com/viztopia/meltycat-cattery 的衣柜。按仓库 README 来：fork 仓库，新建 accessories/<文件夹>/item.json（内容是下面这件配饰）和 accessories/<文件夹>/meta.json（协议默认 CC-BY-4.0，除非我另外说明；日期写今天），运行 \`node --test tests/build.test.mjs && node scripts/build.mjs\`，修好它报的问题，然后开 PR。开始之前，先问我要一句介绍和几个标签。\n\n我的配饰：\n\`\`\`json\n${item}\n\`\`\`\n`,
     cat: '猫', myCat: '我的猫', wearing: list => '戴着：' + list.join('、'),
-    colors: {coat: '毛色', face: '脸', ear: '耳朵', tail: '尾巴', ruff: '围脖', iris: '眼睛', pupil: '瞳孔', eyelid: '睡眼', outline: '轮廓线', whisker: '胡须', mouth: '鼻子和嘴'},
+    colors: {coat: '毛色', face: '脸', ear: '耳朵', tail: '尾巴', ruff: '围脖', iris: '眼睛', pupil: '瞳孔', eyelid: '睡眼', outline: '轮廓线', faceOutline: '脸的轮廓线', ruffEdge: '围脖轮廓线', whisker: '胡须', mouth: '嘴里（咔咔咔时）'},
     parts: {head: '脸上', ear: '耳朵', body: '身上', farPaw: '右前爪', nearPaw: '左前爪', paws: '爪子', ruff: '围脖', tail: '尾巴'},
     roles: {main: '颜色', band: '带子', trim: '镶边', metal: '金属', gem: '宝石', stripe: '条纹', petal: '花瓣', center: '花心', frame: '镜框', lens: '镜片', bell: '铃铛', lining: '内衬', edge: '边'},
-    fur: '毛', moreColors: '更多颜色', marks: n => `花纹（${n}）`, mark: n => `花纹 ${n}`, show: '显示', hide: '隐藏',
+    fur: '毛', moreColors: '更多颜色', marks: n => `花纹（${n}）`, mark: n => `花纹 ${n}`, bands: '尾巴条纹', show: '显示', hide: '隐藏',
     hatShape: '帽子的样子', rounded: '立体', flat: '平面', chinFront: '露在下巴前', chinBehind: '藏在下巴后',
     along: '在尾巴上', size: '大小', across: '左右', updown: '上下', tilt: '歪一点',
     dragHint: '也可以在左边窗口里调：拖它移动，拖虚线框的角改大小，拖上面的橙色圆点转。',
@@ -195,6 +195,7 @@ function undress(raw) {
 const HEX = /^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$/;
 const hex7 = c => typeof c === 'string' && HEX.test(c) ? c.slice(0, 7) : '#000000';
 const LONG_ONLY = ['ear', 'ruff', 'tail'];
+const HEAD_TO_TAIL = ['head', 'ear', 'ruff', 'body', 'farPaw', 'nearPaw', 'paws', 'tail'];
 
 // `state` is the cat on the stage. Browsing, it's the chosen gallery cat as its card shows it; editing, it's the copy
 // being changed, with its own line (`desc`).
@@ -263,7 +264,7 @@ function output(forFile = true, st = state) {
   raw.format = 'meltycat-skin';
   raw.formatVersion = 1;
   raw.marks = (raw.marks || []).filter((m, i) => !st.hidden.includes(i) && (raw.body === 'longhair' || !LONG_ONLY.includes(m.part)));
-  if (raw.body === 'longhair') delete raw.tailBands;
+  if (raw.body === 'longhair' || st.hidden.includes('bands')) delete raw.tailBands;
   raw.accessories = [...ownOnly(raw.accessories), ...dressed(st.outfit)];
   if (!raw.accessories.length) delete raw.accessories;
   if (st.outfit.length) raw.outfit = st.outfit.map(({about, ...w}) => w); else delete raw.outfit;
@@ -687,9 +688,22 @@ function renderTune() {
   if (focus === 'cat' || !state.outfit[focus]) {
     focus = 'cat';
     const long = state.raw.body === 'longhair';
-    const main = long ? ['coat', 'face', 'ear', 'tail', 'iris'] : ['coat', 'ear', 'tail', 'iris'];
-    const more = long ? ['ruff', 'pupil', 'eyelid', 'outline', 'whisker', 'mouth'] : ['pupil', 'eyelid', 'outline', 'whisker', 'mouth'];
-    const marks = (state.raw.marks || []).map((m, i) => [m, i]).filter(([m]) => fits(m));
+    // A shorthair's ears are part of its head, drawn in the coat colour; only a longhair has ear and face colours.
+    const main = long ? ['coat', 'face', 'ear', 'tail', 'iris'] : ['coat', 'tail', 'iris'];
+    const more = long ? ['ruff', 'pupil', 'eyelid', 'outline', 'faceOutline', 'ruffEdge', 'whisker', 'mouth'] : ['pupil', 'eyelid', 'outline', 'whisker', 'mouth'];
+    // Listed head to tail and numbered within each part; the file keeps its own order, which sets what lies on top.
+    const where = m => m.space === 'ear' ? 'ear' : m.part;
+    const marks = (state.raw.marks || []).map((m, i) => [m, i]).filter(([m]) => fits(m))
+      .sort(([a, i], [b, j]) => HEAD_TO_TAIL.indexOf(where(a)) - HEAD_TO_TAIL.indexOf(where(b)) || i - j);
+    const nth = marks.map(([m], k) => marks.slice(0, k + 1).filter(([n]) => where(n) === where(m)).length);
+    // Shorthair tail stripes are kept apart from the marks; they share one colour here, as every built-in cat has.
+    const bands = !long && state.raw.tailBands?.length ? state.raw.tailBands : null;
+    const markRow = (swatchAttrs, color, label, key) => {
+      const off = state.hidden.includes(key);
+      return `<div class="mark${off ? ' off' : ''}">${swatch('', color, swatchAttrs)}<span>${esc(label)}</span><button type="button" class="icon" data-t="${key}" aria-label="${off ? T.show : T.hide}: ${esc(label)}">${off
+          ? '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-2.7 3.2M6.4 7.6C4.2 9.1 3 12 3 12s4 6 9 6a8.6 8.6 0 0 0 3.3-.7"/></svg>'
+          : '<svg viewBox="0 0 24 24"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></svg>'}</button></div>`;
+    };
     box.innerHTML = `<div class="fields">
         <input class="itemname" data-cat="name" value="${esc(state.raw.name || '')}" maxlength="40" aria-label="${esc(T.catName)}">
         <label class="field"><span>${T.catBy}</span><input data-cat="author" value="${esc(state.raw.author || '')}" placeholder="${esc(T.anon)}" maxlength="40"></label>
@@ -699,12 +713,9 @@ function renderTune() {
       <div class="sec"><div class="seg" id="body" role="group" aria-label="${T.fur}"><button type="button" data-b="shorthair" aria-pressed="${!long}">${T.short}</button><button type="button" data-b="longhair" aria-pressed="${long}">${T.long}</button></div></div>
       <div class="sec"><div class="swatches">${main.map(k => swatch(COLORS[k], currentColor(k), `data-k="${k}"`)).join('')}</div></div>
       <details class="sec" data-d="colors"><summary>${T.moreColors}</summary><div class="swatches">${more.map(k => swatch(COLORS[k], currentColor(k), `data-k="${k}"`)).join('')}</div></details>
-      <details class="sec" data-d="marks"${marks.length ? '' : ' hidden'}><summary>${T.marks(marks.length)}</summary><div class="marks">${marks.map(([m, i]) => {
-        const off = state.hidden.includes(i), label = `${PARTS[m.part] || m.part} · ${i + 1}`;
-        return `<div class="mark${off ? ' off' : ''}">${swatch('', m.color, `data-m="${i}" aria-label="${T.mark(i + 1)}"`)}<span>${esc(label)}</span><button type="button" class="icon" data-t="${i}" aria-label="${off ? T.show : T.hide}: ${esc(label)}">${off
-          ? '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-2.7 3.2M6.4 7.6C4.2 9.1 3 12 3 12s4 6 9 6a8.6 8.6 0 0 0 3.3-.7"/></svg>'
-          : '<svg viewBox="0 0 24 24"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></svg>'}</button></div>`;
-      }).join('')}</div></details>
+      <details class="sec" data-d="marks"${marks.length || bands ? '' : ' hidden'}><summary>${T.marks(marks.length + (bands ? 1 : 0))}</summary><div class="marks">${
+        marks.map(([m, i], k) => markRow(`data-m="${i}" aria-label="${T.mark(i + 1)}"`, m.color, `${PARTS[where(m)] || m.part} · ${nth[k]}`, i)).join('')}${
+        bands ? markRow(`data-bands aria-label="${esc(T.bands)}"`, bands[0].color, T.bands, 'bands') : ''}</div></details>
       <div class="acts"><button type="button" class="pill ghost" data-copycat>${T.copyBare}</button><button type="button" class="pill ghost" data-savecat>${T.saveBare}</button></div>`;
     return;
   }
@@ -727,12 +738,15 @@ function renderTune() {
     <p class="hint2">${T.dragHint}</p>
     <div class="acts"><button type="button" class="pill ghost" data-copyitem="${key}">${T.copyItem}</button><button type="button" class="pill ghost" data-saveitem="${key}">${T.saveItem}</button><button type="button" class="pill ghost" data-off="${key}">${T.takeOff}</button></div>`;
 }
+$('tunebox').addEventListener('focusin', e => {
+  if (e.target.matches('input[data-k="mouth"]:not([data-s])') && poseMode !== 'hunt') document.querySelector('#poses [data-p="hunt"]').click();
+});
 $('tunebox').addEventListener('click', e => {
   const t = e.target;
   const body = t.closest('[data-b]');
   if (body) { state.raw.body = body.dataset.b; refresh(); return; }
   const eye = t.closest('[data-t]');
-  if (eye) { const i = +eye.dataset.t; state.hidden = state.hidden.includes(i) ? state.hidden.filter(x => x !== i) : [...state.hidden, i]; refresh(); return; }
+  if (eye) { const i = eye.dataset.t === 'bands' ? 'bands' : +eye.dataset.t; state.hidden = state.hidden.includes(i) ? state.hidden.filter(x => x !== i) : [...state.hidden, i]; refresh(); return; }
   const flat = t.closest('[data-flat]'), hat = flat && tuneOf(+flat.dataset.s);
   if (hat) { if (flat.dataset.flat) hat.flat = true; else delete hat.flat; refresh(); return; }
   const tk = t.closest('[data-tk]'), neck = tk && tuneOf(+tk.dataset.s);
@@ -778,7 +792,11 @@ $('tunebox').addEventListener('input', e => {
     return;
   }
   if (t.dataset.k && !t.dataset.s) {
-    state.raw.palette = {...state.raw.palette, [t.dataset.k]: t.value.toUpperCase()};
+    const was = state.raw.palette?.[t.dataset.k] || '', alpha = was.length === 9 ? was.slice(7) : '';
+    state.raw.palette = {...state.raw.palette, [t.dataset.k]: t.value.toUpperCase() + alpha};
+    t.previousElementSibling.style.background = t.value;
+  } else if (t.dataset.bands !== undefined) {
+    for (const b of state.raw.tailBands) b.color = t.value.toUpperCase() + (b.color.length === 9 ? b.color.slice(7) : '');
     t.previousElementSibling.style.background = t.value;
   } else if (t.dataset.m !== undefined) {
     const m = state.raw.marks[+t.dataset.m], alpha = m.color.length === 9 ? m.color.slice(7) : '';
@@ -1238,7 +1256,7 @@ function tick(ms) {
   if (first || poseMode !== 'asleep' && poseMode !== 'live') anim.lastActivity = now;
   first = false;
   if (poseMode === 'asleep') anim.dozeForGuest(null);
-  else if (poseMode === 'hunt') anim.attendGuest({x: -30, y: 40 + 10 * Math.sin(now * 2.2)}, 2);
+  else if (poseMode === 'hunt') anim.attendGuest({x: -30, y: 40 + (holding() ? 0 : 10 * Math.sin(now * 2.2))}, 2);
   if (poseMode === 'nod' && now >= nextBeat) { groove.add([now]); nextBeat = now + .5; }
   anim.groove = groove.update(now, poseMode === 'nod' ? 'nod' : 'off');
   lastPose = anim.sample(now, here, 1, false);
@@ -1246,6 +1264,8 @@ function tick(ms) {
   if (holding()) {
     Object.assign(lastPose, {swing: TUNE_SWING, curl: 0, tailTwitch: 0, tailWave: 0, tailWavePhase: 0});
     if (poseMode === 'live') lastPose.tailMotion = 0;
+    // The mouth colour shows only when the cat chatters. Held still for editing, Hunting just stands the mouth open.
+    if (poseMode === 'hunt') Object.assign(lastPose, {chatter: 1, chatterAge: Math.PI / 102, chatterCode: ''});
   }
   render(lastPose);
   if (holding() && ms - boxAt > 120) { boxAt = ms; updateBox(); } else if (!holding() && !$('box').hidden) $('box').hidden = true;
