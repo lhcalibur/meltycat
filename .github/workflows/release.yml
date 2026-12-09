@@ -55,6 +55,15 @@ jobs:
       - name: Website wardrobe
         run: node tests/website-wardrobe.mjs
 
+      # node:sqlite stands in for D1 and needs a current Node.
+      - name: Node for the site's functions
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Website functions (language redirect, download counts)
+        run: node tests/website-functions.mjs
+
       - name: Look for macOS sources
         id: probe
         run: |

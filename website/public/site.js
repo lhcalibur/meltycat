@@ -460,3 +460,9 @@ sizeCat();
 onScroll();
 requestAnimationFrame(tick);
 }
+
+// A language picked from the menu is remembered, so the site stops choosing one by country or browser.
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[hreflang]');
+  if (a) document.cookie = `lang=${a.hreflang.startsWith('zh') ? 'zh' : 'en'}; path=/; max-age=31536000; samesite=lax; secure`;
+});
