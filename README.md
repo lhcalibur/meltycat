@@ -95,7 +95,7 @@ Grab the latest build from the [Releases page](../../releases/latest). Each rele
 
 1. Download `meltycat-windows-x64.zip` and extract it to a folder you can write to. Preferences are saved next to the executable, so avoid `Program Files`.
 2. Double-click `meltycat.exe`. No installer or extra runtime is needed.
-3. The cat appears on your active window, and a cat icon appears in the system tray. Right-click it to change skins or the language, or to exit. If you do not see the icon, check the hidden icons under the `^` arrow.
+3. The cat appears on your active window, and a cat icon appears in the system tray. Right-click it to change skins, open **Settings…** to adjust the cat's size or language, or exit. If you do not see the icon, check the hidden icons under the `^` arrow.
 4. If Windows SmartScreen shows "Windows protected your PC", click **More info**, then **Run anyway**. The executable is not code-signed.
 
 To uninstall, choose **Exit** from the tray menu and delete the folder. Imported skins are kept in `%APPDATA%\meltycat\skins`, which you can delete too.
