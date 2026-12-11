@@ -19,7 +19,7 @@ const T = {
     comesWith: (cat, n) => `${cat} comes with ${n} accessor${n > 1 ? 'ies' : 'y'}`,
     full: n => `${n} at most. Take one off first.`,
     noRoom: 'No room for that on this cat: it already wears too many shapes.',
-    licence: l => `Licence: ${l}`, itemName: 'Name of this accessory', catName: 'Name', catBy: 'By', catLine: 'One line', catTags: 'Tags',
+    itemName: 'Name of this accessory', catName: 'Name', catBy: 'By', catLine: 'One line', catTags: 'Tags',
     anon: 'Cat staff', tagsHint: 'Up to 5, with commas',
     remix: 'Remix', tryOn: n => `Try on ${n}`, exit: 'Exit', add: 'Add',
     askExit: "You haven't taken it home yet. Exit and lose it?", exitAnyway: 'Exit anyway', takeHome: 'Take it home',
@@ -28,7 +28,24 @@ const T = {
     itemCopied: 'Copied. Send it to a friend, or paste it into the form to share it.', notFile: "This file isn't a MeltyCat cat or accessory: ",
     noItemInReply: "That doesn't look like an accessory yet: paste the AI's whole reply.",
     badItem: msg => `That accessory can't be worn yet: ${msg}`, itemOn: n => `${n} is on the cat.`,
-    itemPrompt: (name, item) => `Please add my MeltyCat accessory "${name}" to the wardrobe at https://github.com/viztopia/meltycat-cattery by pull request. Follow the repository's README: fork it, add accessories/<folder>/item.json with the accessory below and accessories/<folder>/meta.json (licence CC-BY-4.0 unless I say otherwise, today's date), run \`node --test tests/build.test.mjs && node scripts/build.mjs\`, fix anything it reports, and open the pull request. Before you start, ask me for a one-line description and a few tags.\n\nMy accessory:\n\`\`\`json\n${item}\n\`\`\`\n`,
+    submitPrompt: ({what, name, line, tags, data}) => {
+      const cat = what === 'cat', thing = cat ? 'cat' : 'accessory', file = cat ? 'cats/<folder>/cat.meltycat' : 'accessories/<folder>/item.json';
+      return `Please submit ${data ? `my MeltyCat ${thing} "${name}"` : `the MeltyCat ${thing} in the file I give you`} to the ${cat ? 'gallery' : 'wardrobe'} of the open-source repository meltycat-cattery (https://github.com/viztopia/meltycat-cattery).
+
+Before you start, ask me ${data ? '' : "for the file if I haven't given it, "}for anything still blank below (if any). Also ask whether I'd like to star the repository ⭐ It makes the maker's day and helps more people find these cats.
+
+Then follow the repository's README and do every step:
+1. Fork and clone the repository (if it is already on this computer, update it to the latest main).
+2. Add ${file} with ${data ? `the ${thing} below` : 'my file'}, and a meta.json beside it with the name, the line and the tags. The licence is CC-BY-4.0 unless I say otherwise; the date is today. The folder name uses only lowercase letters, digits and hyphens.
+3. Run \`node --test tests/build.test.mjs && node scripts/build.mjs\` and fix what it reports until there are no errors.
+4. Commit, open a pull request to viztopia/meltycat-cattery, and send me its link.
+
+My ${thing}:
+- Name: ${name || (data ? '(please fill in)' : '(please fill in; if blank, use the one in the file)')}
+- One line: ${line || '(please fill in)'}
+- Tags: ${tags || '(please fill in, up to 5)'}
+${data ? `\n\`\`\`json\n${data}\n\`\`\`\n` : ''}`;
+    },
     cat: 'Cat', myCat: 'My cat', wearing: list => 'Wearing: ' + list.join(', '),
     colors: {coat: 'Coat', face: 'Face', ear: 'Ears', tail: 'Tail', ruff: 'Ruff', iris: 'Eyes', pupil: 'Pupils', eyelid: 'Sleepy eyes', outline: 'Outline', faceOutline: 'Face outline', ruffEdge: 'Ruff outline', whisker: 'Whiskers', mouth: 'Mouth (chattering)'},
     parts: {head: 'Face', ear: 'Ears', body: 'Body', farPaw: 'Right front paw', nearPaw: 'Left front paw', paws: 'Paws', ruff: 'Ruff', tail: 'Tail'},
@@ -41,6 +58,9 @@ const T = {
     nodLater: 'Nods in preview',
     saved: file => `Saved ${file}`, copied: "Copied. Paste it into MeltyCat's Change Skin… window.",
     noCopy: "This browser won't copy here. Use Take it home to download the file instead.",
+    picked: {cat: 'Your cat is copied. Paste it into the form.', item: 'The accessory is copied. Paste it into the form.'},
+    wrongKind: {cat: "That's an accessory. Share it under Your accessory.", item: "That's a cat. Share it under Your cat."},
+    copyNow: n => `Copy “${n}”`,
     steps: ['Press <b>Take it home</b> to save the .meltycat file, or <b>Copy text</b>.', 'In the MeltyCat menu, choose <b>Change Skin…</b>.',
       'Drop the file on that window or press <b>Choose File…</b>; you can also paste the text.', 'To change it later, drop the file on this page.'],
     itemHow: 'Wear it in MeltyCat',
@@ -52,10 +72,8 @@ const T = {
     copiedWhat: {guide: 'AI guide copied. Paste it into your AI with a photo of your cat.', cat: 'Your cat is copied. Paste it into the form.', prompt: 'Prompt copied. Give it to your coding agent.',
       itemGuide: 'Accessory guide copied. Paste it into your AI and say what you would like.', item: 'The accessory is copied. Paste it into the form.', itemPrompt: 'Prompt copied. Give it to your coding agent.',
       fileCatPrompt: 'Prompt copied. Give it to your coding agent with the file.', fileItemPrompt: 'Prompt copied. Give it to your coding agent with the file.'},
-    filePrompt: what => `Please add the MeltyCat ${what === 'cat' ? 'cat' : 'accessory'} in the file I give you to https://github.com/viztopia/meltycat-cattery by pull request. Follow the repository's README: fork it, add it under ${what === 'cat' ? 'cats/<folder>/cat.meltycat' : 'accessories/<folder>/item.json'} with a meta.json beside it (licence CC-BY-4.0 unless I say otherwise, today's date), run \`node --test tests/build.test.mjs && node scripts/build.mjs\`, fix anything it reports, and open the pull request. Before you start, ask me for the file if I haven't given it, a one-line description and a few tags.\n`,
     noSkinInReply: "That doesn't look like a cat yet: paste the AI's whole reply.",
     replyOn: 'Your new cat is on the window.',
-    agentPrompt: (name, skin) => `Please add my MeltyCat cat "${name}" to the gallery at https://github.com/viztopia/meltycat-cattery by pull request. Follow the repository's README: fork it, add cats/<folder>/cat.meltycat with the cat below and cats/<folder>/meta.json (licence CC-BY-4.0 unless I say otherwise, today's date), run \`node --test tests/build.test.mjs && node scripts/build.mjs\`, fix anything it reports, and open the pull request. Before you start, ask me for a one-line description and a few tags.\n\nMy cat:\n\`\`\`json\n${skin}\n\`\`\`\n`,
     looks: [['left', 'Look left'], ['front', 'Face front'], ['right', 'Look right']],
   },
   'zh-CN': {
@@ -70,7 +88,7 @@ const T = {
     comesWith: (cat, n) => `${cat} 自带了 ${n} 件配饰`,
     full: n => `最多 ${n} 件，先摘下一件。`,
     noRoom: '这只猫身上放不下这件了：形状太多。',
-    licence: l => `协议：${l}`, itemName: '这件配饰的名字', catName: '名字', catBy: '作者', catLine: '一句话简介', catTags: '标签',
+    itemName: '这件配饰的名字', catName: '名字', catBy: '作者', catLine: '一句话简介', catTags: '标签',
     anon: '无名铲屎官', tagsHint: '最多 5 个，用逗号分开',
     remix: '二创', tryOn: n => `试戴到「${n}」`, exit: '退出', add: '加一件',
     askExit: '还没带走，退出就没了。', exitAnyway: '直接退出', takeHome: '带它回家',
@@ -79,7 +97,24 @@ const T = {
     itemCopied: '复制好了，可以发给朋友，或者贴进投稿表单。', notFile: '这个文件不是 MeltyCat 的猫或配饰：',
     noItemInReply: '这里还没有配饰：把 AI 的整段回答都贴进来。',
     badItem: msg => `这件还穿不上：${msg}`, itemOn: n => `${n}穿上了。`,
-    itemPrompt: (name, item) => `请通过 PR 把我的 MeltyCat 配饰「${name}」加进 https://github.com/viztopia/meltycat-cattery 的衣柜。按仓库 README 来：fork 仓库，新建 accessories/<文件夹>/item.json（内容是下面这件配饰）和 accessories/<文件夹>/meta.json（协议默认 CC-BY-4.0，除非我另外说明；日期写今天），运行 \`node --test tests/build.test.mjs && node scripts/build.mjs\`，修好它报的问题，然后开 PR。开始之前，先问我要一句介绍和几个标签。\n\n我的配饰：\n\`\`\`json\n${item}\n\`\`\`\n`,
+    submitPrompt: ({what, name, line, tags, data}) => {
+      const cat = what === 'cat', thing = cat ? '猫' : '配饰', file = cat ? 'cats/<文件夹>/cat.meltycat' : 'accessories/<文件夹>/item.json';
+      return `请帮我把${data ? `我的 MeltyCat ${thing}「${name}」` : `我给你的文件里的 MeltyCat ${thing}`}投稿到开源项目 meltycat-cattery（https://github.com/viztopia/meltycat-cattery）的${cat ? '猫列表' : '衣柜'}。
+
+开始之前，先问我：${data ? '' : '如果我还没给你文件，先要文件；'}下面没填的信息（如果有）。也顺便问问我要不要给这个仓库点个 Star ⭐ 作者会很开心，也能让更多人看到这些猫。
+
+然后按仓库 README 完成以下全部步骤：
+1. Fork 并 clone 这个仓库（电脑上已经有的话，先同步到最新的 main）。
+2. 新建 ${file}，内容是${data ? `下面这${cat ? '只猫' : '件配饰'}` : '我给你的文件'}；旁边加一个 meta.json，写名字、介绍和标签。协议默认 CC-BY-4.0，除非我另外说明；日期写今天。文件夹名只用小写字母、数字和连字符。
+3. 运行 \`node --test tests/build.test.mjs && node scripts/build.mjs\`，修好它报的问题，直到 0 报错。
+4. 提交，向 viztopia/meltycat-cattery 发起 Pull Request，把 PR 链接发给我。
+
+我的${thing}：
+- 名字：${name || (data ? '（请填写）' : '（请填写；不填就用文件里的）')}
+- 一句话介绍：${line || '（请填写）'}
+- 标签：${tags || '（请填写，最多 5 个）'}
+${data ? `\n\`\`\`json\n${data}\n\`\`\`\n` : ''}`;
+    },
     cat: '猫', myCat: '我的猫', wearing: list => '戴着：' + list.join('、'),
     colors: {coat: '毛色', face: '脸', ear: '耳朵', tail: '尾巴', ruff: '围脖', iris: '眼睛', pupil: '瞳孔', eyelid: '睡眼', outline: '轮廓线', faceOutline: '脸的轮廓线', ruffEdge: '围脖轮廓线', whisker: '胡须', mouth: '嘴里（咔咔咔时）'},
     parts: {head: '脸上', ear: '耳朵', body: '身上', farPaw: '右前爪', nearPaw: '左前爪', paws: '爪子', ruff: '围脖', tail: '尾巴'},
@@ -92,6 +127,9 @@ const T = {
     nodLater: '预览时才点头',
     saved: file => `已保存 ${file}`, copied: '复制好了，去 MeltyCat 的「换皮肤…」里粘贴。',
     noCopy: '这个浏览器不让复制，用「带它回家」下载文件吧。',
+    picked: {cat: '你的猫复制好了，去表单里粘贴。', item: '配饰复制好了，去表单里粘贴。'},
+    wrongKind: {cat: '这是一件配饰，请到「你的配饰」里投稿。', item: '这是一只猫，请到「你的猫」里投稿。'},
+    copyNow: n => `复制「${n}」`,
     steps: ['点<b>带它回家</b>保存 .meltycat 文件，或者点<b>复制文本</b>。', '在 MeltyCat 的菜单里选<b>换皮肤…</b>。',
       '把文件拖进那个窗口，或者点<b>选择文件…</b>，也可以直接粘贴文本。', '以后想改，把文件拖进这个页面。'],
     itemHow: '戴到 App 里的猫身上',
@@ -100,13 +138,11 @@ const T = {
       '点<b>带它回家</b>，把猫拖进 MeltyCat 的<b>换皮肤…</b>窗口。',
       '下载的配饰文件也能在这个页面打开：拖进来就行，也可以发给朋友。'],
     poses: [['live', '平常'], ['asleep', '睡着'], ['hunt', '捕猎'], ['nod', '点头']],
-    copiedWhat: {guide: 'AI 指南复制好了，连同猫的照片一起发给 AI。', cat: '你的猫复制好了，去表单里粘贴。', prompt: '提示词复制好了，交给你的编程 Agent。',
-      itemGuide: '配饰指南复制好了，发给 AI，再说你想要什么。', item: '配饰复制好了，去表单里粘贴。', itemPrompt: '提示词复制好了，交给你的编程 Agent。',
-      fileCatPrompt: '提示词复制好了，连同文件交给你的编程 Agent。', fileItemPrompt: '提示词复制好了，连同文件交给你的编程 Agent。'},
-    filePrompt: what => `请通过 PR 把我给你的文件里的 MeltyCat ${what === 'cat' ? '猫' : '配饰'}加进 https://github.com/viztopia/meltycat-cattery。按仓库 README 来：fork 仓库，放到 ${what === 'cat' ? 'cats/<文件夹>/cat.meltycat' : 'accessories/<文件夹>/item.json'}，旁边加一个 meta.json（协议默认 CC-BY-4.0，除非我另外说明；日期写今天），运行 \`node --test tests/build.test.mjs && node scripts/build.mjs\`，修好它报的问题，然后开 PR。开始之前，如果我还没给你文件，先问我要，再问我要一句介绍和几个标签。\n`,
+    copiedWhat: {guide: 'AI 指南复制好了，连同猫的照片一起发给 AI。', cat: '你的猫复制好了，去表单里粘贴。', prompt: '提示词复制好了，交给你的 AI。',
+      itemGuide: '配饰指南复制好了，发给 AI，再说你想要什么。', item: '配饰复制好了，去表单里粘贴。', itemPrompt: '提示词复制好了，交给你的 AI。',
+      fileCatPrompt: '提示词复制好了，连同文件交给你的 AI。', fileItemPrompt: '提示词复制好了，连同文件交给你的 AI。'},
     noSkinInReply: '这里还没有猫：把 AI 的整段回答都贴进来。',
     replyOn: '你的新猫已经在窗口上了。',
-    agentPrompt: (name, skin) => `请通过 PR 把我的 MeltyCat 猫「${name}」加进 https://github.com/viztopia/meltycat-cattery 的猫列表。按仓库 README 来：fork 仓库，新建 cats/<文件夹>/cat.meltycat（内容是下面这只猫）和 cats/<文件夹>/meta.json（协议默认 CC-BY-4.0，除非我另外说明；日期写今天），运行 \`node --test tests/build.test.mjs && node scripts/build.mjs\`，修好它报的问题，然后开 PR。开始之前，先问我要一句介绍和几个标签。\n\n我的猫：\n\`\`\`json\n${skin}\n\`\`\`\n`,
     looks: [['left', '向左看'], ['front', '正脸'], ['right', '向右看']],
   },
 }[LANG];
@@ -123,7 +159,7 @@ async function loadCats() {
     const res = await fetch(`${DATA}/index.json`);
     if (!res.ok) throw new Error(res.status);
     const cats = (await res.json()).cats.map(c => ({id: c.id, url: `${DATA}/${c.file}`, name: name(c.name), author: c.author,
-      desc: c.line ? name(c.line) : '', date: c.date, tags: (c.tags || []).map(name)}));
+      desc: c.line ? name(c.line) : '', date: c.date, tags: (c.tags || []).map(name), licence: c.licence}));
     if (!cats.some(c => c.id === 'scottish-fold')) cats.push(localCat('scottish-fold'));
     return cats;
   } catch (e) {
@@ -327,15 +363,16 @@ function rebuild() {
 // The stage's window shows what's chosen: the cat's name, line, maker and tags, or, on the accessories, the accessory's.
 function renderDesc() {
   const cat = CATS.find(c => c.id === state.cat), item = standIn() && find(pick);
-  const about = item ? {name: name(item.name), desc: item.line ? name(item.line) : '', by: item.author, date: item.date, tags: (item.tags || []).map(name)}
-    : {name: state.raw?.name || '', desc: state.desc, by: editing ? state.raw?.author || T.anon : cat?.author, date: editing ? '' : cat?.date, tags: splitTags(state.tags)};
+  const about = item ? {name: name(item.name), desc: item.line ? name(item.line) : '', by: item.author, date: item.date, tags: (item.tags || []).map(name), licence: item.licence}
+    : {name: state.raw?.name || '', desc: state.desc, by: editing ? state.raw?.author || T.anon : cat?.author, date: editing ? '' : cat?.date, tags: splitTags(state.tags), licence: editing ? '' : cat?.licence};
   $('name').readOnly = !editing;
   if (document.activeElement !== $('name')) $('name').value = about.name;
   $('page').classList.toggle('told', !!about.desc);
   $('desc').textContent = about.desc || '';
-  $('by').textContent = [about.by && `by ${about.by}`, about.date].filter(Boolean).join(' · ');
+  $('by').textContent = [about.by && `by ${about.by}`, about.date, about.licence && licenceName(about.licence)].filter(Boolean).join(' · ');
   $('tags').innerHTML = about.tags.map(t => `<span>#${esc(t)}</span>`).join('');
 }
+const licenceName = l => l.replace(/-/g, ' ').replace(' 1.0', '');
 function refresh() { rebuild(); renderWorn(); renderTune(); markCats(); renderDesc(); syncButtons(); }
 
 // Raw skins, fetched once.
@@ -730,7 +767,6 @@ function renderTune() {
       <label class="field"><span>${T.catBy}</span><input data-about="author" value="${esc(a.author)}" placeholder="${esc(T.anon)}" maxlength="40"></label>
       <label class="field"><span>${T.catLine}</span><input data-about="line" value="${esc(a.line)}" maxlength="80"></label>
       <label class="field"><span>${T.catTags}</span><input data-about="tags" value="${esc(a.tags)}" placeholder="${esc(T.tagsHint)}" maxlength="80"></label>
-      ${item.licence ? `<p class="hint2">${esc(T.licence(item.licence.replace(/-/g, ' ').replace(' 1.0', '')))}</p>` : ''}
     </div>
     <div class="swatches">${Object.entries(colors).map(([role, c]) => swatch(ROLE[role] || role, c, `data-s="${key}" data-r="${esc(role)}"`)).join('')}</div>
     ${slot === 'head' ? `<div class="seg" role="group" aria-label="${T.hatShape}"><button type="button" data-s="${key}" data-flat="" aria-pressed="${!tune.flat}">${T.rounded}</button><button type="button" data-s="${key}" data-flat="1" aria-pressed="${!!tune.flat}">${T.flat}</button></div>` : ''}
@@ -972,9 +1008,12 @@ async function itemGuideText() {
   return text;
 }
 const shared = () => +$('wornSel').value;
-const COPY = {guide: guideText, cat: async () => catText(), prompt: async () => T.agentPrompt(state.raw.name || T.myCat, catText()),
-  itemGuide: itemGuideText, item: async () => bakedText(shared()), itemPrompt: async () => T.itemPrompt(aboutOf(shared()).name, bakedText(shared())),
-  fileCatPrompt: async () => T.filePrompt('cat'), fileItemPrompt: async () => T.filePrompt('item')};
+const itemAbout = () => aboutOf(shared());
+const COPY = {guide: guideText, cat: async () => catText(),
+  prompt: async () => T.submitPrompt({what: 'cat', name: state.raw.name || T.myCat, line: state.desc, tags: splitTags(state.tags).join(', '), data: catText()}),
+  itemGuide: itemGuideText, item: async () => bakedText(shared()),
+  itemPrompt: async () => T.submitPrompt({what: 'item', ...itemAbout(), data: bakedText(shared())}),
+  fileCatPrompt: async () => T.submitPrompt({what: 'cat'}), fileItemPrompt: async () => T.submitPrompt({what: 'item'})};
 // Copying the cat or one of its accessories to share counts as taking it home.
 const KEEPS = ['cat', 'prompt', 'item', 'itemPrompt'];
 // A new or removed item changes its slot's card frame, so that slot's pictures are drawn again.
@@ -1062,6 +1101,28 @@ $('useItem').addEventListener('click', () => {
   try { raw = JSON.parse(t.slice(a, z + 1)); } catch (e) { toast(T.badItem(e.message)); return; }
   if (addItem(raw, true)) { $('make').close(); $('itemReply').value = ''; }
 });
+// Sharing by form from a file not opened here: the page reads the file and checks it is the kind asked for, then a
+// button copies its text. Copying waits for that click: browsers don't reliably copy once the file picker took one.
+let pickKind = null, pickText = null;
+for (const b of document.querySelectorAll('[data-pick]')) b.addEventListener('click', () => { pickKind = b.dataset.pick; $('pickFile').click(); });
+for (const b of document.querySelectorAll('[data-pickcopy]')) b.addEventListener('click', () => {
+  navigator.clipboard.writeText(pickText).then(() => toast(T.picked[b.dataset.pickcopy]), () => toast(T.noCopy));
+});
+$('pickFile').addEventListener('change', async e => {
+  const f = e.target.files[0], b = document.querySelector(`[data-pickcopy="${pickKind}"]`);
+  e.target.value = ''; b.hidden = true;
+  if (!f) return;
+  const text = await f.text();
+  let raw;
+  try { raw = JSON.parse(text); } catch (e) { toast(T.notFile + e.message); return; }
+  if (isItem(raw) !== (pickKind === 'item')) { toast(T.wrongKind[pickKind]); return; }
+  try { if (pickKind === 'item') Wardrobe.checkItem(raw); else MeltyCat.parseSkin(text); }
+  catch (e) { toast((pickKind === 'item' ? T.badItem : m => T.notSkin + m)(e.message)); return; }
+  pickText = text;
+  b.textContent = T.copyNow(raw.name ? name(raw.name) : f.name);
+  b.hidden = false;
+});
+
 // Import, or a file dropped anywhere: a cat or an accessory, told apart by what's in it.
 async function openFile(f) {
   const text = await f.text();

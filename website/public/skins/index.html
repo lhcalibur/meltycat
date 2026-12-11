@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://meltycat.app/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,600..900,100,1&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/skins/skins.css?v=33">
+<link rel="stylesheet" href="/skins/skins.css?v=34">
 </head>
 <body>
 <canvas id="halftone" aria-hidden="true"></canvas>
@@ -130,7 +130,7 @@
   </ol>
   <h4>With your coding agent</h4>
   <p class="sub">Claude Code, Codex or another agent that can use Git. The prompt has your cat in it; the agent opens the pull request for you.</p>
-  <button type="button" class="pill" data-copy="prompt">Copy the prompt</button>
+  <button type="button" class="pill" data-copy="prompt">Copy the prompt for your agent</button>
   </div>
   <div data-dp="item" hidden>
     <p>It joins the accessories here, for anyone's cat to wear.</p>
@@ -146,26 +146,34 @@
       </ol>
       <h4>With your coding agent</h4>
       <p class="sub">The prompt has your accessory in it; the agent opens the pull request for you.</p>
-      <button type="button" class="pill" data-copy="itemPrompt">Copy the prompt</button>
+      <button type="button" class="pill" data-copy="itemPrompt">Copy the prompt for your agent</button>
     </div>
   </div>
   <div data-dp="file-cat" hidden>
     <p>It joins the gallery here, for anyone to take home.</p>
     <h4>With a form</h4>
-    <p><b>Open the form</b>, paste the whole text of your .meltycat file into “The cat”, and add a line and a few tags.<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-cat.yml" target="_blank" rel="noopener">Open the form ↗</a></p>
+    <p class="sub">Needs a GitHub account, no Git.</p>
+    <ol class="steps">
+      <li><b>Choose your cat</b>, the .meltycat file, then copy it.<span class="pickrow"><button type="button" class="pill ghost" data-pick="cat">Choose file…</button><button type="button" class="pill" data-pickcopy="cat" hidden></button></span></li>
+      <li><b>Open the form</b>, paste it into “The cat”, and add a line and a few tags.<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-cat.yml" target="_blank" rel="noopener">Open the form ↗</a></li>
+    </ol>
     <p class="sub">Want to see it first? <button type="button" class="linkish" data-openfile>Open the file</button> here; once it looks right, share it from there.</p>
     <h4>With your coding agent</h4>
     <p class="sub">Give it the file and this prompt; it opens the pull request for you.</p>
-    <button type="button" class="pill" data-copy="fileCatPrompt">Copy the prompt</button>
+    <button type="button" class="pill" data-copy="fileCatPrompt">Copy the prompt for your agent</button>
   </div>
   <div data-dp="file-item" hidden>
     <p>It joins the accessories here, for anyone's cat to wear.</p>
     <h4>With a form</h4>
-    <p><b>Open the form</b>, paste the whole text of your accessory's .json file into “The accessory”, and add a line and a few tags.<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-accessory.yml" target="_blank" rel="noopener">Open the form ↗</a></p>
+    <p class="sub">Needs a GitHub account, no Git.</p>
+    <ol class="steps">
+      <li><b>Choose your accessory</b>, the .json file, then copy it.<span class="pickrow"><button type="button" class="pill ghost" data-pick="item">Choose file…</button><button type="button" class="pill" data-pickcopy="item" hidden></button></span></li>
+      <li><b>Open the form</b>, paste it into “The accessory”, and add a line and a few tags.<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-accessory.yml" target="_blank" rel="noopener">Open the form ↗</a></li>
+    </ol>
     <p class="sub">Want to see it on a cat first? <button type="button" class="linkish" data-openfile>Open the file</button> here; once it looks right, share it from there.</p>
     <h4>With your coding agent</h4>
     <p class="sub">Give it the file and this prompt; it opens the pull request for you.</p>
-    <button type="button" class="pill" data-copy="fileItemPrompt">Copy the prompt</button>
+    <button type="button" class="pill" data-copy="fileItemPrompt">Copy the prompt for your agent</button>
   </div>
   <p class="needs">Licence: <b>CC BY 4.0</b> unless you choose otherwise. Anyone may use, share and change what you made, as long as they credit you. <a href="https://github.com/viztopia/meltycat-cattery#which-licence--选哪个协议" target="_blank" rel="noopener">Other choices</a></p>
   <button type="button" class="pill ghost" data-close>Close</button>
@@ -174,8 +182,9 @@
 <dialog id="ask" class="ask"><p id="askText"></p><div class="acts"><button type="button" class="pill" id="askAlt" hidden></button><button type="button" class="pill" id="askYes"></button><button type="button" class="pill ghost" data-close autofocus>Cancel</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="file" accept=".meltycat,.json,application/json,text/plain" hidden>
+<input type="file" id="pickFile" accept=".meltycat,.json,application/json,text/plain" hidden>
 <script src="/cat.js?v=10"></script>
 <script src="/skins/items.js?v=7"></script>
-<script src="/skins/skins.js?v=52"></script>
+<script src="/skins/skins.js?v=53"></script>
 </body>
 </html>
