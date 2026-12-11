@@ -231,6 +231,8 @@ dialog.guide .sub{font-size:14px;opacity:.65}
 .steps{margin:6px 0 14px;padding-left:22px;display:grid;gap:12px}
 .steps li b{font-weight:900}
 .steps .pill{display:flex;width:fit-content;margin-top:8px;min-height:38px;padding:0 16px;font-size:14px}
+.steps .pickrow{display:flex;flex-wrap:wrap;gap:8px}
+.steps .pill[hidden]{display:none}
 .steps textarea{display:block;width:100%;margin-top:8px;padding:10px 12px;border:0;border-radius:12px;background:var(--tile);font:500 13px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
 .steps textarea:focus{outline:2px solid var(--ink)}
 dialog.guide > .pill{margin-top:6px}

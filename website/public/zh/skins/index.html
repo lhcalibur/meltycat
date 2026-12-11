@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://meltycat.app/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,600..900,100,1&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/skins/skins.css?v=33">
+<link rel="stylesheet" href="/skins/skins.css?v=34">
 </head>
 <body>
 <canvas id="halftone" aria-hidden="true"></canvas>
@@ -128,9 +128,9 @@
     <li><b>复制你的猫</b>，就是窗口上现在这只。<button type="button" class="pill" data-copy="cat">复制我的猫</button></li>
     <li><b>打开表单</b>，粘贴到「猫」那一栏，再写一句介绍和几个标签。<a class="pill ghost" id="formLink" target="_blank" rel="noopener">打开表单 ↗</a></li>
   </ol>
-  <h4>交给你的编程 Agent</h4>
-  <p class="sub">Claude Code、Codex 或其他会用 Git 的 Agent。提示词里已经带着你的猫，Agent 会帮你开好 PR。</p>
-  <button type="button" class="pill" data-copy="prompt">复制提示词</button>
+  <h4>交给你的 AI</h4>
+  <p class="sub">WorkBuddy、豆包电脑版的「工作任务」这类能操作电脑的 AI 都行，Claude Code、Codex 也可以。提示词里已经带着你的猫，它会帮你开好 PR。</p>
+  <button type="button" class="pill" data-copy="prompt">复制给 AI 的提示词</button>
   </div>
   <div data-dp="item" hidden>
     <p>投稿的配饰会出现在这里的配饰列表里，谁家的猫都能穿。</p>
@@ -144,28 +144,36 @@
         <li><b>复制这件配饰。</b><button type="button" class="pill" data-copy="item">复制这件</button></li>
         <li><b>打开表单</b>，粘贴到「配饰」那一栏，再写一句介绍和几个标签。<a class="pill ghost" id="itemFormLink" target="_blank" rel="noopener">打开表单 ↗</a></li>
       </ol>
-      <h4>交给你的编程 Agent</h4>
-      <p class="sub">提示词里已经带着你的配饰，Agent 会帮你开好 PR。</p>
-      <button type="button" class="pill" data-copy="itemPrompt">复制提示词</button>
+      <h4>交给你的 AI</h4>
+      <p class="sub">提示词里已经带着你的配饰，它会帮你开好 PR。</p>
+      <button type="button" class="pill" data-copy="itemPrompt">复制给 AI 的提示词</button>
     </div>
   </div>
   <div data-dp="file-cat" hidden>
     <p>投稿的猫会出现在这里的猫列表里，谁都可以领回家。</p>
     <h4>填表单</h4>
-    <p><b>打开表单</b>，把 .meltycat 文件里的文字整段粘贴到「猫」那一栏，再写一句介绍和几个标签。<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-cat.yml" target="_blank" rel="noopener">打开表单 ↗</a></p>
+    <p class="sub">要有 GitHub 账号，不用会 Git。</p>
+    <ol class="steps">
+      <li><b>选择你的猫</b>，就是那个 .meltycat 文件，再点复制。<span class="pickrow"><button type="button" class="pill ghost" data-pick="cat">选择文件…</button><button type="button" class="pill" data-pickcopy="cat" hidden></button></span></li>
+      <li><b>打开表单</b>，粘贴到「猫」那一栏，再写一句介绍和几个标签。<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-cat.yml" target="_blank" rel="noopener">打开表单 ↗</a></li>
+    </ol>
     <p class="sub">想先看看效果？在这里<button type="button" class="linkish" data-openfile>打开文件</button>，调好了从编辑里投稿。</p>
-    <h4>交给你的编程 Agent</h4>
+    <h4>交给你的 AI</h4>
     <p class="sub">把文件给它，再贴上这段提示词，它会帮你开好 PR。</p>
-    <button type="button" class="pill" data-copy="fileCatPrompt">复制提示词</button>
+    <button type="button" class="pill" data-copy="fileCatPrompt">复制给 AI 的提示词</button>
   </div>
   <div data-dp="file-item" hidden>
     <p>投稿的配饰会出现在这里的配饰列表里，谁家的猫都能穿。</p>
     <h4>填表单</h4>
-    <p><b>打开表单</b>，把配饰 .json 文件里的文字整段粘贴到「配饰」那一栏，再写一句介绍和几个标签。<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-accessory.yml" target="_blank" rel="noopener">打开表单 ↗</a></p>
+    <p class="sub">要有 GitHub 账号，不用会 Git。</p>
+    <ol class="steps">
+      <li><b>选择你的配饰</b>，就是那个 .json 文件，再点复制。<span class="pickrow"><button type="button" class="pill ghost" data-pick="item">选择文件…</button><button type="button" class="pill" data-pickcopy="item" hidden></button></span></li>
+      <li><b>打开表单</b>，粘贴到「配饰」那一栏，再写一句介绍和几个标签。<a class="pill ghost" href="https://github.com/viztopia/meltycat-cattery/issues/new?template=submit-accessory.yml" target="_blank" rel="noopener">打开表单 ↗</a></li>
+    </ol>
     <p class="sub">想先穿到猫身上看看？在这里<button type="button" class="linkish" data-openfile>打开文件</button>，调好了从编辑里投稿。</p>
-    <h4>交给你的编程 Agent</h4>
+    <h4>交给你的 AI</h4>
     <p class="sub">把文件给它，再贴上这段提示词，它会帮你开好 PR。</p>
-    <button type="button" class="pill" data-copy="fileItemPrompt">复制提示词</button>
+    <button type="button" class="pill" data-copy="fileItemPrompt">复制给 AI 的提示词</button>
   </div>
   <p class="needs">协议：默认 <b>CC BY 4.0</b>，别人可以使用、转发、修改，但要署上你的名字。<a href="https://github.com/viztopia/meltycat-cattery#which-licence--选哪个协议" target="_blank" rel="noopener">其他选择</a></p>
   <button type="button" class="pill ghost" data-close>关闭</button>
@@ -174,8 +182,9 @@
 <dialog id="ask" class="ask"><p id="askText"></p><div class="acts"><button type="button" class="pill" id="askAlt" hidden></button><button type="button" class="pill" id="askYes"></button><button type="button" class="pill ghost" data-close autofocus>取消</button></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="file" accept=".meltycat,.json,application/json,text/plain" hidden>
+<input type="file" id="pickFile" accept=".meltycat,.json,application/json,text/plain" hidden>
 <script src="/cat.js?v=7"></script>
 <script src="/skins/items.js?v=7"></script>
-<script src="/skins/skins.js?v=50"></script>
+<script src="/skins/skins.js?v=51"></script>
 </body>
 </html>
