@@ -309,7 +309,9 @@ std::wstring Label(std::wstring text) {
 
 SkinSpec ParseObject(const JsonObject& object) {
     constexpr std::pair<std::wstring_view, bool> bodies[]{{L"shorthair", false}, {L"longhair", true}};
-    constexpr std::pair<std::wstring_view, bool> ears[]{{L"plain", false}, {L"tufted", true}};
+    constexpr std::pair<std::wstring_view, Ears> ears[]{
+        {L"plain", Ears::Plain}, {L"tufted", Ears::Tufted}, {L"folded", Ears::Folded}
+    };
     constexpr std::pair<std::wstring_view, bool> faces[]{{L"fluffy", false}, {L"round", true}};
     const Fields root(object);
     if (const auto format = root.Value(L"format", JsonValueType::String, L"must be a string")) {
@@ -324,7 +326,7 @@ SkinSpec ParseObject(const JsonObject& object) {
     if (spec.name.empty()) root.Fail(L"name", L"required");
     spec.author = Label(root.Text(L"author"));
     spec.longhair = root.Choice(L"body", bodies);
-    spec.tufted = root.Choice(L"ears", ears, std::optional{false});
+    spec.ears = root.Choice(L"ears", ears, std::optional{Ears::Plain});
     spec.roundFace = root.Choice(L"face", faces, std::optional{false});
     spec.faceOutlineWidth = static_cast<float>(std::clamp(root.Number(L"faceOutlineWidth", 1), 0.5, 2.0));
     spec.eyeShine = static_cast<float>(std::clamp(root.Number(L"eyeShine", 0), 0.0, 1.0));

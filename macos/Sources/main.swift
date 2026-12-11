@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var screensAsleep = false
     var sessionLocked = false
     var appearanceObservation: NSKeyValueObservation?
+    private var lastMenuIcon: (skinRevision: Int, dark: Bool)?
     var skin = Settings.skin
     var encounters: EncounterRuntime?
     // At most one imported encounter plays at a time, and never beside the crab.
@@ -105,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rebuildMenu()
         // The menu bar turns dark or light with the wallpaper and system appearance.
         appearanceObservation = statusItem?.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.rebuildMenu() }
+            DispatchQueue.main.async { self?.updateMenuIcon() }
         }
 
         autoCheckForUpdates()
@@ -254,15 +255,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         skinWindow.update(current: skin, spec: spec)
     }
 
-    func rebuildMenu() {
+    private func updateMenuIcon() {
+        guard let button = statusItem?.button else { return }
+        let dark = button.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        // Assigning the image can post another effectiveAppearance notification on the same button.
+        guard lastMenuIcon?.skinRevision != skinRevision || lastMenuIcon?.dark != dark else { return }
+        lastMenuIcon = (skinRevision, dark)
         let spec = spec
-        let language = Settings.language
-        statusItem?.button?.image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+        button.image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             guard let g = NSGraphicsContext.current?.cgContext else { return false }
-            let dark = NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             drawMenuIcon(in: g, size: 18, spec: spec, darkBar: dark)
             return true
         }
+    }
+
+    func rebuildMenu() {
+        updateMenuIcon()
+        let language = Settings.language
         let menu = NSMenu()
         let addSkin = { (title: String, choice: SkinChoice) in
             let item = menu.addItem(withTitle: title, action: #selector(self.chooseSkin(_:)), keyEquivalent: "")

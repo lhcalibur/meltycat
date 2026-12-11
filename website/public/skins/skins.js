@@ -10,7 +10,9 @@ const T = {
   en: {
     slots: {head: 'Head', face: 'Face', neck: 'Neck', back: 'Back', tail: 'Tail'},
     all: 'All', short: 'Shorthair', long: 'Longhair',
+    earShape: 'Ear shape', ears: {plain: 'Upright', folded: 'Folded', tufted: 'Tufted'}, scottishFold: 'Scottish Fold',
     cantSave: "This cat can't be saved yet: ",
+    foldedNeeds: 'This skin requires a build with folded-ear support. MeltyCat 0.6.3 and earlier cannot import it.',
     needs: 'Accessories show in MeltyCat 0.6 and later; older versions show the cat without them.',
     notSkin: "This file isn't a MeltyCat skin: ",
     wears: n => `wearing ${n}`,
@@ -59,7 +61,9 @@ const T = {
   'zh-CN': {
     slots: {head: '头顶', face: '脸部', neck: '脖子', back: '背上', tail: '尾巴'},
     all: '全部', short: '短毛', long: '长毛',
+    earShape: '耳形', ears: {plain: '立耳', folded: '折耳', tufted: '簇毛耳'}, scottishFold: '折耳猫',
     cantSave: '这只猫还存不了：',
+    foldedNeeds: '请用支持折耳的新版 MeltyCat 导入。0.6.3 及更早版本无法导入这份皮肤。',
     needs: '配饰要 MeltyCat 0.6 及以后才看得到，旧版本里猫会光着身子出现。',
     notSkin: '这个文件不是 MeltyCat 皮肤：',
     wears: n => `戴着 ${n} 件配饰`,
@@ -110,16 +114,20 @@ const T = {
 // Cats come from the Cattery data repo (github.com/viztopia/meltycat-cattery). If it can't be reached, the page still
 // works with the app's own cats from this site, without their lines and dates.
 const DATA = 'https://data.meltycat.app';
-const BUILT_IN = ['tuxedo', 'orange-tabby', 'classic-tuxedo', 'black', 'li-hua', 'ragdoll', 'ragdoll-mix', 'maine-coon', 'siberian'];
+const BUILT_IN = ['tuxedo', 'orange-tabby', 'classic-tuxedo', 'black', 'li-hua', 'ragdoll', 'ragdoll-mix', 'maine-coon', 'siberian', 'scottish-fold'];
+const localCat = id => ({id, url: `/skins/${id}.meltycat`, author: 'MeltyCat',
+  name: id === 'scottish-fold' ? T.scottishFold : undefined});
 let CATS = [];
 async function loadCats() {
   try {
     const res = await fetch(`${DATA}/index.json`);
     if (!res.ok) throw new Error(res.status);
-    return (await res.json()).cats.map(c => ({id: c.id, url: `${DATA}/${c.file}`, name: name(c.name), author: c.author,
+    const cats = (await res.json()).cats.map(c => ({id: c.id, url: `${DATA}/${c.file}`, name: name(c.name), author: c.author,
       desc: c.line ? name(c.line) : '', date: c.date, tags: (c.tags || []).map(name)}));
+    if (!cats.some(c => c.id === 'scottish-fold')) cats.push(localCat('scottish-fold'));
+    return cats;
   } catch (e) {
-    return BUILT_IN.map(file => ({id: file, url: `/skins/${file}.meltycat`, author: 'MeltyCat'}));
+    return BUILT_IN.map(localCat);
   }
 }
 
@@ -312,7 +320,7 @@ function rebuild() {
   if (editing) snapTimer = setTimeout(checkpoint, 400);
   try { spec = MeltyCat.parseSkin(JSON.stringify(output(false))); specError = null; } catch (e) { specError = e.message; }
   drawn = '';
-  $('takeNote').textContent = specError ? T.cantSave + specError : '';
+  $('takeNote').textContent = specError ? T.cantSave + specError : !standIn() && spec?.ears === 'folded' ? T.foldedNeeds : '';
   $('takeNote').classList.toggle('bad', !!specError);
   $('download').disabled = $('copy').disabled = !!specError;
 }
@@ -680,6 +688,8 @@ function renderTune() {
   if (focus === 'cat' || !state.outfit[focus]) {
     focus = 'cat';
     const long = state.raw.body === 'longhair';
+    const earOptions = long ? ['plain', 'folded', 'tufted'] : ['plain', 'folded'];
+    const ears = earOptions.includes(state.raw.ears) ? state.raw.ears : 'plain';
     // A shorthair's ears are part of its head, drawn in the coat colour; only a longhair has ear and face colours.
     const main = long ? ['coat', 'face', 'ear', 'tail', 'iris'] : ['coat', 'tail', 'iris'];
     const more = long ? ['ruff', 'pupil', 'eyelid', 'outline', 'faceOutline', 'ruffEdge', 'whisker', 'mouth'] : ['pupil', 'eyelid', 'outline', 'whisker', 'mouth'];
@@ -703,6 +713,8 @@ function renderTune() {
         <label class="field"><span>${T.catTags}</span><input data-cat="tags" value="${esc(state.tags || '')}" placeholder="${esc(T.tagsHint)}" maxlength="80"></label>
       </div>
       <div class="sec"><div class="seg" id="body" role="group" aria-label="${T.fur}"><button type="button" data-b="shorthair" aria-pressed="${!long}">${T.short}</button><button type="button" data-b="longhair" aria-pressed="${long}">${T.long}</button></div></div>
+      <div class="sec"><div class="seg" role="group" aria-label="${T.earShape}">${earOptions.map(value =>
+        `<button type="button" data-ears="${value}" aria-pressed="${value === ears}">${T.ears[value]}</button>`).join('')}</div></div>
       <div class="sec"><div class="swatches">${main.map(k => swatch(COLORS[k], currentColor(k), `data-k="${k}"`)).join('')}</div></div>
       <details class="sec" data-d="colors"><summary>${T.moreColors}</summary><div class="swatches">${more.map(k => swatch(COLORS[k], currentColor(k), `data-k="${k}"`)).join('')}</div></details>
       <details class="sec" data-d="marks"${marks.length || bands ? '' : ' hidden'}><summary>${T.marks(marks.length + (bands ? 1 : 0))}</summary><div class="marks">${
@@ -737,6 +749,14 @@ $('tunebox').addEventListener('click', e => {
   const t = e.target;
   const body = t.closest('[data-b]');
   if (body) { state.raw.body = body.dataset.b; refresh(); return; }
+  const ears = t.closest('[data-ears]');
+  if (ears) {
+    if (ears.dataset.ears === 'plain') delete state.raw.ears;
+    else state.raw.ears = ears.dataset.ears;
+    refresh();
+    $('tunebox').querySelector(`[data-ears="${ears.dataset.ears}"]`).focus({preventScroll: true});
+    return;
+  }
   const eye = t.closest('[data-t]');
   if (eye) { const i = eye.dataset.t === 'bands' ? 'bands' : +eye.dataset.t; state.hidden = state.hidden.includes(i) ? state.hidden.filter(x => x !== i) : [...state.hidden, i]; refresh(); return; }
   const flat = t.closest('[data-flat]'), hat = flat && tuneOf(+flat.dataset.s);

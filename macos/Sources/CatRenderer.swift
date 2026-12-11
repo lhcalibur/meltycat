@@ -232,7 +232,6 @@ enum CatRenderer {
         let tucks = pawTucks(pose, spec)
         let brace = upperBodyBrace(pose, headroom)
         drawTail(g, pose, spec, brace)
-        drawTailAccessories(g, pose, spec)
         let paintBody = { (g: CGContext) in
             let body = bodyOutline(brace, spec)
             let farPaw = drawFarFrontPaw(g, spec, lift: brace,
@@ -440,7 +439,7 @@ enum CatRenderer {
                 where longhairEarOutline(side, pose.earTwitch, spec.ears).contains(local, using: .evenOdd) {
                     return true
                 }
-            } else if shorthairHeadOutline(pose, settle: head.settle).contains(local, using: .evenOdd) {
+            } else if shorthairHeadOutline(pose, settle: head.settle, ears: spec.ears).contains(local, using: .evenOdd) {
                 return true
             }
         }
@@ -490,10 +489,8 @@ enum CatRenderer {
     }
 
     // Tail accessories: x along the tail toward the tip, y across it, from the spine point they are tied at.
-    private static func drawTailAccessories(_ g: CGContext, _ pose: Pose, _ spec: SkinSpec) {
+    private static func drawTailAccessories(_ g: CGContext, _ spine: [CGPoint], _ spec: SkinSpec) {
         let worn = spec.accessories.filter { $0.mark.part == .tail }
-        if worn.isEmpty { return }
-        let spine = tailSpine(pose, longhair: spec.isLonghair)
         for item in worn {
             let i = Int(item.at.rounded())
             let before = spine[max(0, i - 1)], after = spine[min(tailSegments, i + 1)]
@@ -557,7 +554,8 @@ enum CatRenderer {
                 + 7.3 * pose.curl * u * u.squareRoot() + wave
             let tip = max(0, (u - 0.65) / 0.35)
             let straightAngle = raisedAngle - 0.22 * (1 - blend)
-            var angle = blend * normalAngle * (1 - pose.brace) + straightAngle * pose.brace
+            // Lift the short tail along a curve from the base so it does not straighten into a rigid line.
+            var angle = blend * normalAngle * (1 - pose.brace) + (0.72 + 1.16 * u) * pose.brace
             if longhair {
                 let turn = u * u * (3 - 2 * u)
                 let asleep = 0.07 + 0.49 * turn
@@ -598,6 +596,7 @@ enum CatRenderer {
                 g.fillEllipse(in: CGRect(x: points[band.to].x - 4.6, y: points[band.to].y - 4.6, width: 9.2, height: 9.2))
             }
         }
+        drawTailAccessories(g, points, spec)
     }
 
     private static func drawLonghairTail(_ g: CGContext, _ spine: [CGPoint], inward: Bool, _ spec: SkinSpec,
@@ -649,6 +648,7 @@ enum CatRenderer {
         drawMarks(g, marks(spec, [.tail]), MarkFrame(settle: 0, brace: brace, place: tuft))
         g.restoreGState()
         drawFurOutline(g, plume, spec)
+        drawTailAccessories(g, spine, spec)
     }
 
     // MARK: Head
@@ -741,7 +741,7 @@ enum CatRenderer {
             silhouette = longhairFaceOutline(head.settle, spec.face)
             fill(g, spec.faceColor, silhouette)
         } else {
-            silhouette = shorthairHeadOutline(pose, settle: head.settle)
+            silhouette = shorthairHeadOutline(pose, settle: head.settle, ears: spec.ears)
             fill(g, spec.coat, silhouette)
         }
         g.saveGState()
@@ -754,6 +754,20 @@ enum CatRenderer {
             drawFurOutline(g, silhouette, spec)
         }
 
+        if spec.ears == .folded {
+            g.saveGState()
+            defer { g.restoreGState() }
+            if !spec.isLonghair { clip(g, to: silhouette) }
+            for side: CGFloat in [-1, 1] {
+                let offset: CGFloat = !spec.isLonghair && side < 0 ? -3 : 0
+                let p = { (x: CGFloat, y: CGFloat) in earPoint(side, side * (x + offset), y, pose.earTwitch) }
+                if spec.isLonghair {
+                    stroke(g, [p(16, -25), p(20, -17), p(27, -16), p(28, -24)], spec.crease, 1.4)
+                } else {
+                    stroke(g, [p(15, -23), p(18, -19), p(24, -17), p(28, -23)], spec.crease, 1.2)
+                }
+            }
+        }
         drawChatterMouth(g, gaze, pose, spec)
         for side: CGFloat in [-1, 1] {
             drawEye(g, side, gaze, pose, spec)
@@ -827,20 +841,30 @@ enum CatRenderer {
         }
     }
 
-    private static func shorthairHeadOutline(_ pose: Pose, settle: CGFloat) -> CGMutablePath {
+    private static func shorthairHeadOutline(_ pose: Pose, settle: CGFloat, ears: SkinSpec.Ears) -> CGMutablePath {
         let squash = settle * cheekSpread
         let cheekEdge = -31 - 1.5 * squash
         // The two lowest curves flatten and widen the cheek as the head settles onto the ledge.
         let ear = { (side: CGFloat, x: CGFloat, y: CGFloat) in earPoint(side, x, y, pose.earTwitch) }
         let path = CGMutablePath()
-        path.addBeziers([pt(cheekEdge, 4), pt(-32, -5), pt(-28, -12), pt(-24, -17),
-                         ear(-1, -25, -24), ear(-1, -24, -34), ear(-1, -22, -39),
-                         ear(-1, -21, -42), ear(-1, -18, -41), ear(-1, -16, -38),
-                         ear(-1, -12, -33), ear(-1, -8.5, -26), pt(-5.5, -22),
-                         pt(0, -23.5), pt(7, -23.8), pt(12, -22),
-                         ear(1, 16, -28), ear(1, 23, -35), ear(1, 28, -37),
-                         ear(1, 31, -38.4), ear(1, 33, -36.4), ear(1, 33, -33),
-                         ear(1, 33, -26), pt(32, -20), pt(30, -15), pt(35, -10), pt(38, -3), pt(38, 5)])
+        if ears == .folded {
+            path.addBeziers([pt(cheekEdge, 4), pt(-32, -5), pt(-28, -12), pt(-24, -17),
+                             ear(-1, -27, -23), ear(-1, -25, -27), ear(-1, -20, -27),
+                             ear(-1, -16, -27), ear(-1, -13, -24), pt(-9, -23),
+                             pt(-3, -24), pt(6, -24), pt(12, -22),
+                             ear(1, 16, -24), ear(1, 22, -28), ear(1, 27, -28),
+                             ear(1, 32, -28), ear(1, 34, -24), pt(30, -15),
+                             pt(35, -10), pt(38, -3), pt(38, 5)])
+        } else {
+            path.addBeziers([pt(cheekEdge, 4), pt(-32, -5), pt(-28, -12), pt(-24, -17),
+                             ear(-1, -25, -24), ear(-1, -24, -34), ear(-1, -22, -39),
+                             ear(-1, -21, -42), ear(-1, -18, -41), ear(-1, -16, -38),
+                             ear(-1, -12, -33), ear(-1, -8.5, -26), pt(-5.5, -22),
+                             pt(0, -23.5), pt(7, -23.8), pt(12, -22),
+                             ear(1, 16, -28), ear(1, 23, -35), ear(1, 28, -37),
+                             ear(1, 31, -38.4), ear(1, 33, -36.4), ear(1, 33, -33),
+                             ear(1, 33, -26), pt(32, -20), pt(30, -15), pt(35, -10), pt(38, -3), pt(38, 5)])
+        }
         path.addBeziers([pt(38, 5), pt(38.5, 14), pt(33, 21.5), pt(25, 24),
                          pt(10, 28 - 0.5 * settle), pt(-9 - 5 * squash, 27 - 8.3 * settle),
                          pt(-20 - 3 * squash, 22 - 6 * settle), pt(-27 - 4 * squash, 19 - 5.5 * settle),
@@ -851,6 +875,11 @@ enum CatRenderer {
 
     private static func longhairEarOutline(_ side: CGFloat, _ twitch: CGFloat, _ ears: SkinSpec.Ears) -> CGMutablePath {
         let p = { (x: CGFloat, y: CGFloat) in earPoint(side, x * side, y, twitch) }
+        if ears == .folded {
+            return outline([p(12, -20), p(15, -25), p(21, -33), p(28, -33),
+                            p(36, -33), p(37, -25), p(32, -17),
+                            p(28, -12), p(19, -14), p(12, -20)])
+        }
         if ears == .tufted {
             return outline([p(10, -20), p(14, -27), p(23, -35), p(26, -39),
                             p(27, -41), p(28, -43), p(28, -45),

@@ -490,8 +490,8 @@ final class Animation {
         attentionOnGuest = guest != nil
         bracedAtGuest = guest != nil && guestLevel == 2 && brace >= 1
         tailTipPhase = smoothBrace > 0
-            ? fmod(tailTipPhase + dt * (5 + 34 * smoothBrace), 2 * .pi) : 0
-        let tailTwitch = 0.62 * smoothBrace * (0.45 + 0.55 * smoothBrace) * sin(tailTipPhase)
+            ? fmod(tailTipPhase + dt * (5 + 15 * smoothBrace), 2 * .pi) : 0
+        let tailTwitch = 0.36 * smoothBrace * (0.45 + 0.55 * smoothBrace) * sin(tailTipPhase)
 
         chatter = approach(chatter, chattering ? 1 : 0, dt / (chattering ? 0.16 : 0.23))
         var chatterCode = ""

@@ -16,6 +16,7 @@ constexpr int tailSegments = 24;
 
 enum class Part { Head, Ear, Body, FarPaw, NearPaw, Paws, Ruff, Tail };
 enum class Space { Head, Skull, Ear, Body, Foot, Tail };
+enum class Ears { Plain, Tufted, Folded };
 enum class PathKind { Move, Line, Quad, Cubic, Close };
 
 struct PathCommand {
@@ -65,7 +66,7 @@ struct SkinSpec {
     std::wstring name;
     std::wstring author;
     bool longhair = false;
-    bool tufted = false;
+    Ears ears = Ears::Plain;
     bool roundFace = false;
     bool missingLeftFrontPaw = false;
     bool missingRightFrontPaw = false;

@@ -376,8 +376,8 @@ Pose Animation::Sample(Clock::time_point now, Gdiplus::PointF cursor, float tail
     catLooking_ = alert_ > 0.05f || peek_ > 0.05f;
     bracedAtGuest_ = guestBracing && brace_ == 1.0f;
     const float brace = brace_ * brace_ * (3.0f - 2.0f * brace_);
-    tailTipPhase_ = brace > 0 ? std::fmod(tailTipPhase_ + poseDt * (5.0f + 34.0f * brace), 2.0f * pi) : 0.0f;
-    const float tailTwitch = 0.62f * brace * (0.45f + 0.55f * brace) * std::sin(tailTipPhase_);
+    tailTipPhase_ = brace > 0 ? std::fmod(tailTipPhase_ + poseDt * (5.0f + 15.0f * brace), 2.0f * pi) : 0.0f;
+    const float tailTwitch = 0.36f * brace * (0.45f + 0.55f * brace) * std::sin(tailTipPhase_);
 
     chatter_ = Approach(chatter_, chattering ? 1.0f : 0.0f, poseDt / (chattering ? 0.16f : 0.23f));
     std::string_view chatterCode;

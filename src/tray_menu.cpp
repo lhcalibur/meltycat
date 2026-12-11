@@ -38,7 +38,7 @@ void RegisterStartup() {
 
 constexpr struct { UINT command; const char* setting; } skinChoices[]{
     {22, "ragdoll"}, {26, "ragdoll-mix"}, {23, "maine-coon"}, {24, "siberian"}, {9, "orange-tabby"},
-    {2, "black"}, {21, "li-hua"}, {10, "classic-tuxedo"}, {3, "tuxedo"}
+    {2, "black"}, {21, "li-hua"}, {10, "classic-tuxedo"}, {3, "tuxedo"}, {35, "scottish-fold"}
 };
 
 constexpr struct { const char* setting; PoofMode mode; } poofChoices[]{
@@ -56,28 +56,28 @@ struct LanguageChoice {
 };
 
 constexpr LanguageChoice languageChoices[]{
-    {"zh-CN", L"简体中文", L"语言", {L"布偶猫", L"布偶混血", L"缅因猫", L"西伯利亚猫", L"橘虎斑", L"黑猫", L"狸花猫", L"奶牛猫", L"海胆（Uni）"}, L"退出 meltycat"},
-    {"zh-TW", L"繁體中文", L"語言", {L"布偶貓", L"布偶混血", L"緬因貓", L"西伯利亞貓", L"橘虎斑", L"黑貓", L"狸花貓", L"奶牛貓", L"海膽（Uni）"}, L"結束 meltycat"},
-    {"en", L"English", L"Language", {L"Ragdoll", L"Ragdoll Mix", L"Maine Coon", L"Siberian", L"Orange Tabby", L"Black", L"Li Hua", L"Tuxedo", L"Uni"}, L"Exit meltycat"},
-    {"ja", L"日本語", L"言語", {L"ラグドール", L"ラグドールミックス", L"メインクーン", L"サイベリアン", L"茶トラ", L"黒猫", L"キジトラ", L"白黒猫", L"ウニ（Uni）"}, L"meltycat を終了"},
-    {"ko", L"한국어", L"언어", {L"랙돌", L"랙돌 믹스", L"메인쿤", L"시베리안", L"치즈태비", L"검은 고양이", L"고등어태비", L"흑백 고양이", L"우니 (Uni)"}, L"meltycat 종료"},
+    {"zh-CN", L"简体中文", L"语言", {L"布偶猫", L"布偶混血", L"缅因猫", L"西伯利亚猫", L"橘虎斑", L"黑猫", L"狸花猫", L"奶牛猫", L"海胆（Uni）", L"折耳猫"}, L"退出 meltycat"},
+    {"zh-TW", L"繁體中文", L"語言", {L"布偶貓", L"布偶混血", L"緬因貓", L"西伯利亞貓", L"橘虎斑", L"黑貓", L"狸花貓", L"奶牛貓", L"海膽（Uni）", L"摺耳貓"}, L"結束 meltycat"},
+    {"en", L"English", L"Language", {L"Ragdoll", L"Ragdoll Mix", L"Maine Coon", L"Siberian", L"Orange Tabby", L"Black", L"Li Hua", L"Tuxedo", L"Uni", L"Scottish Fold"}, L"Exit meltycat"},
+    {"ja", L"日本語", L"言語", {L"ラグドール", L"ラグドールミックス", L"メインクーン", L"サイベリアン", L"茶トラ", L"黒猫", L"キジトラ", L"白黒猫", L"ウニ（Uni）", L"スコティッシュフォールド"}, L"meltycat を終了"},
+    {"ko", L"한국어", L"언어", {L"랙돌", L"랙돌 믹스", L"메인쿤", L"시베리안", L"치즈태비", L"검은 고양이", L"고등어태비", L"흑백 고양이", L"우니 (Uni)", L"스코티시 폴드"}, L"meltycat 종료"},
     {"es", L"Español", L"Idioma",
-     {L"Ragdoll", L"Ragdoll mestizo", L"Maine Coon", L"Siberiano", L"Gato atigrado naranja", L"Gato negro", L"Gato atigrado marrón", L"Gato blanco y negro", L"Uni"}, L"Salir de meltycat"},
+     {L"Ragdoll", L"Ragdoll mestizo", L"Maine Coon", L"Siberiano", L"Gato atigrado naranja", L"Gato negro", L"Gato atigrado marrón", L"Gato blanco y negro", L"Uni", L"Fold escocés"}, L"Salir de meltycat"},
     {"fr", L"Français", L"Langue",
-     {L"Ragdoll", L"Ragdoll croisé", L"Maine Coon", L"Sibérien", L"Chat roux tigré", L"Chat noir", L"Chat brun tigré", L"Chat noir et blanc", L"Uni"}, L"Quitter meltycat"},
+     {L"Ragdoll", L"Ragdoll croisé", L"Maine Coon", L"Sibérien", L"Chat roux tigré", L"Chat noir", L"Chat brun tigré", L"Chat noir et blanc", L"Uni", L"Scottish Fold"}, L"Quitter meltycat"},
     {"ru", L"Русский язык", L"Язык",
-     {L"Рэгдолл", L"Метис рэгдолла", L"Мейн-кун", L"Сибирская кошка", L"Рыжий полосатый кот", L"Чёрный кот", L"Коричневый полосатый кот", L"Чёрно-белый кот", L"Уни (Uni)"}, L"Выйти из meltycat"},
-    {"th", L"ภาษาไทย", L"ภาษา", {L"แร็กดอลล์", L"แร็กดอลล์ผสม", L"เมนคูน", L"ไซบีเรียน", L"แมวส้มลายเสือ", L"แมวดำ", L"แมวลายสลิด", L"แมวขาวดำ", L"Uni"}, L"ออกจาก meltycat"},
-    {"vi", L"Tiếng Việt", L"Ngôn ngữ", {L"Mèo Ragdoll", L"Mèo Ragdoll lai", L"Mèo Maine Coon", L"Mèo Siberia", L"Mèo mướp cam", L"Mèo đen", L"Mèo mướp nâu", L"Mèo đen trắng", L"Uni"}, L"Thoát meltycat"},
+     {L"Рэгдолл", L"Метис рэгдолла", L"Мейн-кун", L"Сибирская кошка", L"Рыжий полосатый кот", L"Чёрный кот", L"Коричневый полосатый кот", L"Чёрно-белый кот", L"Уни (Uni)", L"Шотландская вислоухая"}, L"Выйти из meltycat"},
+    {"th", L"ภาษาไทย", L"ภาษา", {L"แร็กดอลล์", L"แร็กดอลล์ผสม", L"เมนคูน", L"ไซบีเรียน", L"แมวส้มลายเสือ", L"แมวดำ", L"แมวลายสลิด", L"แมวขาวดำ", L"Uni", L"สก็อตติชโฟลด์"}, L"ออกจาก meltycat"},
+    {"vi", L"Tiếng Việt", L"Ngôn ngữ", {L"Mèo Ragdoll", L"Mèo Ragdoll lai", L"Mèo Maine Coon", L"Mèo Siberia", L"Mèo mướp cam", L"Mèo đen", L"Mèo mướp nâu", L"Mèo đen trắng", L"Uni", L"Mèo tai cụp Scotland"}, L"Thoát meltycat"},
     {"de", L"Deutsch", L"Sprache",
-     {L"Ragdoll", L"Ragdoll-Mix", L"Maine Coon", L"Sibirische Katze", L"Orange getigerte Katze", L"Schwarze Katze", L"Braun getigerte Katze", L"Schwarz-weiße Katze", L"Uni"}, L"meltycat beenden"},
+     {L"Ragdoll", L"Ragdoll-Mix", L"Maine Coon", L"Sibirische Katze", L"Orange getigerte Katze", L"Schwarze Katze", L"Braun getigerte Katze", L"Schwarz-weiße Katze", L"Uni", L"Schottische Faltohrkatze"}, L"meltycat beenden"},
     {"id", L"Bahasa Indonesia", L"Bahasa",
-     {L"Ragdoll", L"Ragdoll campuran", L"Maine Coon", L"Kucing Siberia", L"Kucing jingga belang", L"Kucing hitam", L"Kucing belang cokelat", L"Kucing hitam putih", L"Uni"}, L"Keluar dari meltycat"},
+     {L"Ragdoll", L"Ragdoll campuran", L"Maine Coon", L"Kucing Siberia", L"Kucing jingga belang", L"Kucing hitam", L"Kucing belang cokelat", L"Kucing hitam putih", L"Uni", L"Scottish Fold"}, L"Keluar dari meltycat"},
     {"pt", L"Português", L"Idioma",
-     {L"Ragdoll", L"Ragdoll mestiço", L"Maine Coon", L"Siberiano", L"Gato laranja tigrado", L"Gato preto", L"Gato tigrado castanho", L"Gato preto e branco", L"Uni"}, L"Sair do meltycat"},
-    {"tr", L"Türkçe", L"Dil", {L"Ragdoll", L"Ragdoll melezi", L"Maine Coon", L"Sibirya kedisi", L"Turuncu tekir", L"Siyah kedi", L"Kahverengi tekir", L"Siyah beyaz kedi", L"Uni"}, L"meltycat’i kapat"},
+     {L"Ragdoll", L"Ragdoll mestiço", L"Maine Coon", L"Siberiano", L"Gato laranja tigrado", L"Gato preto", L"Gato tigrado castanho", L"Gato preto e branco", L"Uni", L"Scottish Fold"}, L"Sair do meltycat"},
+    {"tr", L"Türkçe", L"Dil", {L"Ragdoll", L"Ragdoll melezi", L"Maine Coon", L"Sibirya kedisi", L"Turuncu tekir", L"Siyah kedi", L"Kahverengi tekir", L"Siyah beyaz kedi", L"Uni", L"Scottish Fold"}, L"meltycat’i kapat"},
     {"it", L"Italiano", L"Lingua",
-     {L"Ragdoll", L"Ragdoll meticcio", L"Maine Coon", L"Siberiano", L"Gatto arancione tigrato", L"Gatto nero", L"Gatto soriano marrone", L"Gatto bianco e nero", L"Uni"}, L"Esci da meltycat"},
+     {L"Ragdoll", L"Ragdoll meticcio", L"Maine Coon", L"Siberiano", L"Gatto arancione tigrato", L"Gatto nero", L"Gatto soriano marrone", L"Gatto bianco e nero", L"Uni", L"Scottish Fold"}, L"Esci da meltycat"},
 };
 
 constexpr struct {

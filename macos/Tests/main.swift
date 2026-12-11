@@ -241,6 +241,9 @@ do {
     let levelThree = d.shake(9.5)
     check(levelThree.prefix(70).contains { $0.chatter > 0.9 }, "about 3.5 s more starts chattering (Level 3)")
     check(levelThree.last!.chatter > 0.9 && levelThree.last!.brace > 0.99, "keeps chattering while the shaking goes on")
+    let raisedTips = levelThree.suffix(120).map { CatRenderer.tailSpine($0, longhair: false).last! }
+    let fastestTip = zip(raisedTips, raisedTips.dropFirst()).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
+    check(fastestTip > 0 && fastestTip < 2, "the raised tail tip flicks gently during sustained hunting")
     var codes: [String] = []
     for pose in levelThree where codes.last != pose.chatterCode { codes.append(pose.chatterCode) }
     codes.removeAll { $0.isEmpty }
@@ -470,7 +473,7 @@ do {
 
 do {
     check(Skin.menuOrder.map(\.setting) == ["ragdoll", "ragdoll-mix", "maine-coon", "siberian", "orange-tabby", "black",
-                                           "li-hua", "classic-tuxedo", "tuxedo"], "menu order and saved values match Windows")
+                                           "li-hua", "classic-tuxedo", "tuxedo", "scottish-fold"], "menu order and saved values match Windows")
     check(Skin(setting: "tuxedo") == .uni && Skin(setting: "unknown") == nil, "legacy and unknown settings")
     check(Skin.menuOrder.filter(\.isLonghair) == [.ragdoll, .ragdollMix, .maineCoon, .siberian], "four longhair skins")
 

@@ -5,21 +5,21 @@ const FW = 224, FH = 230, PAD = 40, HEADROOM = 24;
 // Words the script writes, by the page's language. Cat names match the app's own translations.
 const TEXT = {
   en: {
-    names: ['Uni', 'Orange Tabby', 'Tuxedo', 'Black', 'Li Hua', 'Ragdoll', 'Ragdoll Mix', 'Maine Coon', 'Siberian'],
+    names: ['Uni', 'Orange Tabby', 'Tuxedo', 'Black', 'Li Hua', 'Ragdoll', 'Ragdoll Mix', 'Maine Coon', 'Siberian', 'Scottish Fold'],
     downloadWindows: 'Download for Windows', napping: 'Napping. Move to wake it.', hunting: 'Not now, it’s hunting.',
     holdStill: 'Hold still…', ask: '> tidy up the settings page', done: '● Done. The page is tidier now.',
     catLabel: name => `${name}, on the corner of the window`,
     play: 'Play', pause: 'Pause', previous: 'Previous song', next: 'Next song', soundOn: 'Turn the sound on', mute: 'Mute',
   },
   'zh-CN': {
-    names: ['海胆（Uni）', '橘虎斑', '奶牛猫', '黑猫', '狸花猫', '布偶猫', '布偶混血', '缅因猫', '西伯利亚猫'],
+    names: ['海胆（Uni）', '橘虎斑', '奶牛猫', '黑猫', '狸花猫', '布偶猫', '布偶混血', '缅因猫', '西伯利亚猫', '折耳猫'],
     downloadWindows: '下载 Windows 版', napping: '睡着了，动一动鼠标叫醒它。', hunting: '现在不行，它在捕猎。',
     holdStill: '先别动……', ask: '> 把设置页整理一下', done: '● 好了，设置页清爽多了。',
     catLabel: name => `${name}，趴在窗口的角上`,
     play: '播放', pause: '暂停', previous: '上一首', next: '下一首', soundOn: '打开声音', mute: '静音',
   },
 }[document.documentElement.lang];
-const SKINS = [['uni', 'tuxedo'], ['orange-tabby', 'orange-tabby'], ['tuxedo', 'classic-tuxedo'], ['black', 'black'], ['li-hua', 'li-hua'], ['ragdoll', 'ragdoll'], ['ragdoll-mix', 'ragdoll-mix'], ['maine-coon', 'maine-coon'], ['siberian', 'siberian']].map(([id, file], i) => [id, TEXT.names[i], file]);
+const SKINS = [['uni', 'tuxedo'], ['orange-tabby', 'orange-tabby'], ['tuxedo', 'classic-tuxedo'], ['black', 'black'], ['li-hua', 'li-hua'], ['ragdoll', 'ragdoll'], ['ragdoll-mix', 'ragdoll-mix'], ['maine-coon', 'maine-coon'], ['siberian', 'siberian'], ['scottish-fold', 'scottish-fold']].map(([id, file], i) => [id, TEXT.names[i], file]);
 let skin = 'uni';
 try { const saved = localStorage.getItem('meltycat-skin'); if (SKINS.some(([id]) => id === saved)) skin = saved; } catch (e) {}
 const SPECS = {};
@@ -397,7 +397,7 @@ tryOn.addEventListener('click', e => {
 showTry();
 
 const heads = $('heads');
-heads.innerHTML = SKINS.map(([id, name], i) => `<button type="button" data-id="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === skin}" style="background-position:${i * 12.5}% 0"></button>`).join('');
+heads.innerHTML = SKINS.map(([id, name], i) => `<button type="button" data-id="${id}" aria-label="${name}" title="${name}" aria-pressed="${id === skin}" style="background-position:${i * 100 / (SKINS.length - 1)}% 0"></button>`).join('');
 heads.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;

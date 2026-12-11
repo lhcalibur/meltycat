@@ -2,9 +2,9 @@ import Foundation
 
 // The built-in skins, kept with the saved values of the Windows build; the Ragdoll Mix is new on the Mac.
 enum Skin {
-    case black, uni, orangeTabby, tuxedo, liHua, ragdoll, ragdollMix, maineCoon, siberian
+    case black, uni, orangeTabby, tuxedo, liHua, ragdoll, ragdollMix, maineCoon, siberian, scottishFold
 
-    static let menuOrder: [Skin] = [.ragdoll, .ragdollMix, .maineCoon, .siberian, .orangeTabby, .black, .liHua, .tuxedo, .uni]
+    static let menuOrder: [Skin] = [.ragdoll, .ragdollMix, .maineCoon, .siberian, .orangeTabby, .black, .liHua, .tuxedo, .uni, .scottishFold]
 
     init?(setting: String) {
         guard let skin = Skin.menuOrder.first(where: { $0.setting == setting }) else { return nil }
@@ -17,6 +17,7 @@ enum Skin {
         case .ragdollMix: "ragdoll-mix"
         case .maineCoon: "maine-coon"
         case .siberian: "siberian"
+        case .scottishFold: "scottish-fold"
         case .orangeTabby: "orange-tabby"
         case .black: "black"
         case .liHua: "li-hua"

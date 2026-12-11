@@ -5,7 +5,7 @@ import Foundation
 // The format is specified in skins/AI-GUIDE.md; built-in skins in skins/ use it too.
 struct SkinSpec {
     enum Body: String { case shorthair, longhair }
-    enum Ears: String { case plain, tufted }
+    enum Ears: String { case plain, tufted, folded }
     enum Face: String { case fluffy, round }
 
     var name: String

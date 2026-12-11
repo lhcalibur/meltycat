@@ -17,7 +17,8 @@ constexpr wchar_t skinExtension[] = L".meltycat";
 constexpr struct { const char* id; WORD resource; } builtins[]{
     {"ragdoll", ID_SKIN_RAGDOLL}, {"ragdoll-mix", ID_SKIN_RAGDOLL_MIX}, {"maine-coon", ID_SKIN_MAINE_COON},
     {"siberian", ID_SKIN_SIBERIAN}, {"orange-tabby", ID_SKIN_ORANGE_TABBY}, {"black", ID_SKIN_BLACK},
-    {"li-hua", ID_SKIN_LI_HUA}, {"classic-tuxedo", ID_SKIN_CLASSIC_TUXEDO}, {"tuxedo", ID_SKIN_TUXEDO}
+    {"li-hua", ID_SKIN_LI_HUA}, {"classic-tuxedo", ID_SKIN_CLASSIC_TUXEDO}, {"tuxedo", ID_SKIN_TUXEDO},
+    {"scottish-fold", ID_SKIN_SCOTTISH_FOLD}
 };
 
 std::string_view Resource(WORD id) {

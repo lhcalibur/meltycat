@@ -67,10 +67,11 @@ private func outputLatency() -> Double {
           let rate = value(device, kAudioDevicePropertyNominalSampleRate, Float64(0)), rate > 0 else { return 0 }
     let out = kAudioObjectPropertyScopeOutput
     let stream = objects(device, kAudioDevicePropertyStreams, scope: out).first
-    let frames = (value(device, kAudioDevicePropertyLatency, UInt32(0), scope: out) ?? 0)
-        + (value(device, kAudioDevicePropertySafetyOffset, UInt32(0), scope: out) ?? 0)
-        + (value(device, kAudioDevicePropertyBufferFrameSize, UInt32(0), scope: out) ?? 0)
-        + (stream.flatMap { value($0, kAudioStreamPropertyLatency, UInt32(0)) } ?? 0)
+    let deviceLatency = value(device, kAudioDevicePropertyLatency, UInt32(0), scope: out) ?? 0
+    let safetyOffset = value(device, kAudioDevicePropertySafetyOffset, UInt32(0), scope: out) ?? 0
+    let bufferSize = value(device, kAudioDevicePropertyBufferFrameSize, UInt32(0), scope: out) ?? 0
+    let streamLatency = stream.flatMap { value($0, kAudioStreamPropertyLatency, UInt32(0)) } ?? 0
+    let frames = deviceLatency + safetyOffset + bufferSize + streamLatency
     return Double(frames) / rate
 }
 

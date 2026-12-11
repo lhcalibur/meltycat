@@ -13,7 +13,7 @@ BuiltinSkins.directory = repo.appendingPathComponent("skins")
 // Shorthairs first, then longhairs: their heads are different shapes and read oddly mixed.
 let skins: [(String, Skin)] = [("uni", .uni), ("orange-tabby", .orangeTabby), ("tuxedo", .tuxedo), ("black", .black),
                                ("li-hua", .liHua), ("ragdoll", .ragdoll), ("ragdoll-mix", .ragdollMix),
-                               ("maine-coon", .maineCoon), ("siberian", .siberian)]
+                               ("maine-coon", .maineCoon), ("siberian", .siberian), ("scottish-fold", .scottishFold)]
 
 let scale: CGFloat = 2
 // The page draws the cat with 40 units of headroom above the app's canvas, so the poof frames get it too.

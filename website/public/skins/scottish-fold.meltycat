@@ -1,0 +1,18 @@
+{
+ "format": "meltycat-skin",
+ "formatVersion": 1,
+ "name": "Scottish Fold",
+ "author": "meltycat",
+ "body": "shorthair",
+ "ears": "folded",
+ "palette": {
+  "coat": "#848B9A",
+  "outline": "#616979",
+  "iris": "#E8B865",
+  "pupil": "#30323A",
+  "eyelid": "#505867",
+  "whisker": "#C9CBD3",
+  "crease": "#565F71D9",
+  "mouth": "#946B79"
+ }
+}

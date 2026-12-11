@@ -30,7 +30,7 @@ anything you are not changing on purpose: they were tuned by hand.
 | `name` | yes | Shown in the menu, at most 40 characters |
 | `author` | no | At most 40 characters |
 | `body` | yes | `"shorthair"` or `"longhair"` |
-| `ears` | no | Longhair only: `"plain"` (default) or `"tufted"` (lynx tips, like a Maine Coon) |
+| `ears` | no | `"plain"` (default), `"folded"` (short ears that fold forward, on either body), or `"tufted"` (longhair lynx tips, like a Maine Coon) |
 | `face` | no | Longhair only: `"fluffy"` (default; long cheek locks, like a Ragdoll) or `"round"` (full round cheeks, like a Siberian) |
 | `palette` | yes | Colours, below |
 | `marks` | no | Up to 200 marks, below |
@@ -62,7 +62,7 @@ Colours are `"#RRGGBB"` or `"#RRGGBBAA"` (AA is opacity, FF opaque).
 | `ruffEdge` | Longhair ruff edge | `outline` |
 | `faceOutline` | Longhair face edge | `outline` |
 | `whisker` | Whiskers | light grey on dark coats, warm grey on light coats |
-| `crease` | Lines between the toes | as whisker |
+| `crease` | Lines between the toes and along the ear folds | as whisker |
 | `mouth` | Inside of the mouth when it chatters | `#0E0C11` |
 
 Pick colours from the photo in good light, not from deep shadows or highlights. Outlines look best a little darker
@@ -92,7 +92,8 @@ patches at the edge of the face, such as cheeks.
 
 ### `ear` — the ears
 
-Same origin as the head, with each ear's tip folding when it twitches. On shorthair, ear marks use part `head`
+Same origin as the head, with each ear's tip moving when it twitches. Folded ears reach about y = −28
+on shorthairs and y = −32 on longhairs. On shorthair, ear marks use part `head`
 (the ears are part of the head shape) and either `"side": "left"` with the left ear's coordinates or
 `"side": "right"`. On longhair, use part `ear` with `"mirror": true` and right-ear coordinates: the ear runs from
 its base (10, −20) to (29, −13) up to the tip near (28, −39), or (32, −47) when `tufted`.

@@ -36,7 +36,7 @@
 
 There are a few more little details. We'll leave those for you to find!
 
-Nine built-in skins, 15 interface languages.
+Ten built-in skins, 15 interface languages.
 
 ## Nod Along to Music
 
