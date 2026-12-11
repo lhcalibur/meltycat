@@ -1,9 +1,12 @@
 #pragma once
 
+#include "cat_size.h"
+
 #include "music.h"
 #include "poof.h"
 #include "skin_library.h"
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
@@ -58,9 +61,20 @@ struct EncountersText {
     const wchar_t* copied;
 };
 
+struct SettingsText {
+    const wchar_t* menuTitle;
+    const wchar_t* size;
+    const wchar_t* language;
+    const wchar_t* poof;
+    std::array<const wchar_t*, 3> poofModes;
+    const wchar_t* startup;
+    const wchar_t* automatically;
+    const wchar_t* colon;
+};
+
 class TrayMenu {
 public:
-    enum class Action { None, SkinChanged, ChangeSkin, OpenEncounters, OpenMusicPrivacy, CheckForUpdates, Exit };
+    enum class Action { None, SkinChanged, ChangeSkin, OpenEncounters, OpenMusicPrivacy, OpenSettings, CheckForUpdates, Exit };
 
     explicit TrayMenu(const SkinLibrary& library);
 
@@ -72,8 +86,20 @@ public:
     const SkinText& Text() const;
     const UpdateText& UpdateLabels() const;
     const EncountersText& EncountersLabels() const;
+    SettingsText SettingsLabels() const;
     bool SetEncountersEnabled(bool enabled);
     std::wstring Language() const;
+    std::size_t SelectedLanguage() const { return languageIndex_; }
+    static std::size_t LanguageCount();
+    static const wchar_t* LanguageName(std::size_t index);
+    bool SetLanguage(std::size_t index);
+    std::size_t SelectedPoofMode() const;
+    void SetPoofMode(std::size_t index);
+    int CatSize() const { return catSize_; }
+    bool PreviewCatSize(int sliderPosition);
+    void SaveCatSize();
+    bool StartsWithWindows() const;
+    void SetStartsWithWindows(bool enabled) const;
     bool AutoCheckUpdates() const { return autoCheckUpdates_; }
     std::optional<std::chrono::seconds> LastUpdateCheck() const { return lastUpdateCheck_; }
     void SetAutoCheckUpdates(bool enabled);
@@ -85,6 +111,7 @@ public:
 
 private:
     std::filesystem::path skinSettings_;
+    std::filesystem::path catSizeSettings_;
     std::filesystem::path languageSettings_;
     std::filesystem::path poofSettings_;
     std::filesystem::path encountersSettings_;
@@ -95,6 +122,8 @@ private:
     std::string skinId_;
     Skin skin_;
     std::size_t languageIndex_;
+    int catSize_ = cat_size::normal;
+    int savedCatSize_ = cat_size::normal;
     PoofMode poofMode_ = PoofMode::Quiet;
     bool encountersEnabled_ = false;
     bool musicEnabled_ = false;

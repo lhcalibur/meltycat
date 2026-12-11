@@ -160,6 +160,7 @@ func findPerch(on window: FrontWindow) -> Perch? {
             ?? screens.filter({ $0.frame.intersects(frame) }).max(by: {
                 area($0.frame.intersection(frame)) < area($1.frame.intersection(frame))
             }),
-          let placement = findPlacement(frame: frame, screen: screen.frame, work: screen.work) else { return nil }
+          let placement = findPlacement(frame: frame, screen: screen.frame, work: screen.work, size: Settings.catSize)
+          else { return nil }
     return Perch(windowID: window.id, placement: placement)
 }

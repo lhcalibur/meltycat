@@ -16,7 +16,7 @@ constexpr UINT checkForUpdatesCommand = 30;
 constexpr UINT encountersCommand = 31;
 constexpr UINT musicCommand = 32;
 constexpr UINT musicPrivacyCommand = 33;
-constexpr UINT startWithWindowsCommand = 34;
+constexpr UINT settingsCommand = 34;
 constexpr UINT firstCustomCommand = 1000;
 
 constexpr wchar_t startupKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -41,43 +41,42 @@ constexpr struct { UINT command; const char* setting; } skinChoices[]{
     {2, "black"}, {21, "li-hua"}, {10, "classic-tuxedo"}, {3, "tuxedo"}
 };
 
-constexpr struct { UINT command; const char* setting; PoofMode mode; } poofChoices[]{
-    {27, "quiet", PoofMode::Quiet},
-    {28, "always", PoofMode::Always},
-    {29, "off", PoofMode::Off},
+constexpr struct { const char* setting; PoofMode mode; } poofChoices[]{
+    {"quiet", PoofMode::Quiet},
+    {"always", PoofMode::Always},
+    {"off", PoofMode::Off},
 };
 
 struct LanguageChoice {
-    UINT command;
     const char* setting;
     const wchar_t* name;
-    const wchar_t* menuLabel;
+    const wchar_t* languageLabel;
     const wchar_t* skinLabels[std::size(skinChoices)];
     const wchar_t* exitLabel;
 };
 
 constexpr LanguageChoice languageChoices[]{
-    {4, "zh-CN", L"简体中文", L"语言", {L"布偶猫", L"布偶混血", L"缅因猫", L"西伯利亚猫", L"橘虎斑", L"黑猫", L"狸花猫", L"奶牛猫", L"海胆（Uni）"}, L"退出 meltycat"},
-    {5, "zh-TW", L"繁體中文", L"語言", {L"布偶貓", L"布偶混血", L"緬因貓", L"西伯利亞貓", L"橘虎斑", L"黑貓", L"狸花貓", L"奶牛貓", L"海膽（Uni）"}, L"結束 meltycat"},
-    {6, "en", L"English", L"Language", {L"Ragdoll", L"Ragdoll Mix", L"Maine Coon", L"Siberian", L"Orange Tabby", L"Black", L"Li Hua", L"Tuxedo", L"Uni"}, L"Exit meltycat"},
-    {7, "ja", L"日本語", L"言語", {L"ラグドール", L"ラグドールミックス", L"メインクーン", L"サイベリアン", L"茶トラ", L"黒猫", L"キジトラ", L"白黒猫", L"ウニ（Uni）"}, L"meltycat を終了"},
-    {8, "ko", L"한국어", L"언어", {L"랙돌", L"랙돌 믹스", L"메인쿤", L"시베리안", L"치즈태비", L"검은 고양이", L"고등어태비", L"흑백 고양이", L"우니 (Uni)"}, L"meltycat 종료"},
-    {11, "es", L"Español", L"Idioma",
+    {"zh-CN", L"简体中文", L"语言", {L"布偶猫", L"布偶混血", L"缅因猫", L"西伯利亚猫", L"橘虎斑", L"黑猫", L"狸花猫", L"奶牛猫", L"海胆（Uni）"}, L"退出 meltycat"},
+    {"zh-TW", L"繁體中文", L"語言", {L"布偶貓", L"布偶混血", L"緬因貓", L"西伯利亞貓", L"橘虎斑", L"黑貓", L"狸花貓", L"奶牛貓", L"海膽（Uni）"}, L"結束 meltycat"},
+    {"en", L"English", L"Language", {L"Ragdoll", L"Ragdoll Mix", L"Maine Coon", L"Siberian", L"Orange Tabby", L"Black", L"Li Hua", L"Tuxedo", L"Uni"}, L"Exit meltycat"},
+    {"ja", L"日本語", L"言語", {L"ラグドール", L"ラグドールミックス", L"メインクーン", L"サイベリアン", L"茶トラ", L"黒猫", L"キジトラ", L"白黒猫", L"ウニ（Uni）"}, L"meltycat を終了"},
+    {"ko", L"한국어", L"언어", {L"랙돌", L"랙돌 믹스", L"메인쿤", L"시베리안", L"치즈태비", L"검은 고양이", L"고등어태비", L"흑백 고양이", L"우니 (Uni)"}, L"meltycat 종료"},
+    {"es", L"Español", L"Idioma",
      {L"Ragdoll", L"Ragdoll mestizo", L"Maine Coon", L"Siberiano", L"Gato atigrado naranja", L"Gato negro", L"Gato atigrado marrón", L"Gato blanco y negro", L"Uni"}, L"Salir de meltycat"},
-    {12, "fr", L"Français", L"Langue",
+    {"fr", L"Français", L"Langue",
      {L"Ragdoll", L"Ragdoll croisé", L"Maine Coon", L"Sibérien", L"Chat roux tigré", L"Chat noir", L"Chat brun tigré", L"Chat noir et blanc", L"Uni"}, L"Quitter meltycat"},
-    {13, "ru", L"Русский язык", L"Язык",
+    {"ru", L"Русский язык", L"Язык",
      {L"Рэгдолл", L"Метис рэгдолла", L"Мейн-кун", L"Сибирская кошка", L"Рыжий полосатый кот", L"Чёрный кот", L"Коричневый полосатый кот", L"Чёрно-белый кот", L"Уни (Uni)"}, L"Выйти из meltycat"},
-    {14, "th", L"ภาษาไทย", L"ภาษา", {L"แร็กดอลล์", L"แร็กดอลล์ผสม", L"เมนคูน", L"ไซบีเรียน", L"แมวส้มลายเสือ", L"แมวดำ", L"แมวลายสลิด", L"แมวขาวดำ", L"Uni"}, L"ออกจาก meltycat"},
-    {15, "vi", L"Tiếng Việt", L"Ngôn ngữ", {L"Mèo Ragdoll", L"Mèo Ragdoll lai", L"Mèo Maine Coon", L"Mèo Siberia", L"Mèo mướp cam", L"Mèo đen", L"Mèo mướp nâu", L"Mèo đen trắng", L"Uni"}, L"Thoát meltycat"},
-    {16, "de", L"Deutsch", L"Sprache",
+    {"th", L"ภาษาไทย", L"ภาษา", {L"แร็กดอลล์", L"แร็กดอลล์ผสม", L"เมนคูน", L"ไซบีเรียน", L"แมวส้มลายเสือ", L"แมวดำ", L"แมวลายสลิด", L"แมวขาวดำ", L"Uni"}, L"ออกจาก meltycat"},
+    {"vi", L"Tiếng Việt", L"Ngôn ngữ", {L"Mèo Ragdoll", L"Mèo Ragdoll lai", L"Mèo Maine Coon", L"Mèo Siberia", L"Mèo mướp cam", L"Mèo đen", L"Mèo mướp nâu", L"Mèo đen trắng", L"Uni"}, L"Thoát meltycat"},
+    {"de", L"Deutsch", L"Sprache",
      {L"Ragdoll", L"Ragdoll-Mix", L"Maine Coon", L"Sibirische Katze", L"Orange getigerte Katze", L"Schwarze Katze", L"Braun getigerte Katze", L"Schwarz-weiße Katze", L"Uni"}, L"meltycat beenden"},
-    {17, "id", L"Bahasa Indonesia", L"Bahasa",
+    {"id", L"Bahasa Indonesia", L"Bahasa",
      {L"Ragdoll", L"Ragdoll campuran", L"Maine Coon", L"Kucing Siberia", L"Kucing jingga belang", L"Kucing hitam", L"Kucing belang cokelat", L"Kucing hitam putih", L"Uni"}, L"Keluar dari meltycat"},
-    {18, "pt", L"Português", L"Idioma",
+    {"pt", L"Português", L"Idioma",
      {L"Ragdoll", L"Ragdoll mestiço", L"Maine Coon", L"Siberiano", L"Gato laranja tigrado", L"Gato preto", L"Gato tigrado castanho", L"Gato preto e branco", L"Uni"}, L"Sair do meltycat"},
-    {19, "tr", L"Türkçe", L"Dil", {L"Ragdoll", L"Ragdoll melezi", L"Maine Coon", L"Sibirya kedisi", L"Turuncu tekir", L"Siyah kedi", L"Kahverengi tekir", L"Siyah beyaz kedi", L"Uni"}, L"meltycat’i kapat"},
-    {20, "it", L"Italiano", L"Lingua",
+    {"tr", L"Türkçe", L"Dil", {L"Ragdoll", L"Ragdoll melezi", L"Maine Coon", L"Sibirya kedisi", L"Turuncu tekir", L"Siyah kedi", L"Kahverengi tekir", L"Siyah beyaz kedi", L"Uni"}, L"meltycat’i kapat"},
+    {"it", L"Italiano", L"Lingua",
      {L"Ragdoll", L"Ragdoll meticcio", L"Maine Coon", L"Siberiano", L"Gatto arancione tigrato", L"Gatto nero", L"Gatto soriano marrone", L"Gatto bianco e nero", L"Uni"}, L"Esci da meltycat"},
 };
 
@@ -206,7 +205,7 @@ static_assert(std::size(startupLabels) == std::size(languageChoices));
 
 struct PoofText {
     const wchar_t* title;
-    const wchar_t* modes[std::size(poofChoices)];
+    std::array<const wchar_t*, std::size(poofChoices)> modes;
 };
 
 constexpr PoofText poofTexts[]{
@@ -228,6 +227,25 @@ constexpr PoofText poofTexts[]{
 };
 
 static_assert(std::size(poofTexts) == std::size(languageChoices));
+
+constexpr struct { const wchar_t* menuTitle; const wchar_t* size; } settingsTexts[]{
+    {L"设置…", L"大小"},
+    {L"設定…", L"大小"},
+    {L"Settings…", L"Size"},
+    {L"設定…", L"大きさ"},
+    {L"설정…", L"크기"},
+    {L"Ajustes…", L"Tamaño"},
+    {L"Réglages…", L"Taille"},
+    {L"Настройки…", L"Размер"},
+    {L"การตั้งค่า…", L"ขนาด"},
+    {L"Cài đặt…", L"Kích thước"},
+    {L"Einstellungen…", L"Größe"},
+    {L"Pengaturan…", L"Ukuran"},
+    {L"Ajustes…", L"Tamanho"},
+    {L"Ayarlar…", L"Boyut"},
+    {L"Impostazioni…", L"Dimensione"},
+};
+static_assert(std::size(settingsTexts) == std::size(languageChoices));
 
 constexpr EncountersText encountersTexts[]{
     {L"际遇", L"启用际遇", L"螃蟹", L"小猫睡着时，螃蟹偶尔会悄悄溜过来。接上 Claude Code 或 Codex 后，你用它们干活时螃蟹也会来。",
@@ -366,6 +384,7 @@ constexpr std::optional<std::size_t> LanguageIndex(std::string_view setting) {
 constexpr auto englishLanguage = *LanguageIndex("en");
 constexpr auto simplifiedChinese = *LanguageIndex("zh-CN");
 constexpr auto traditionalChinese = *LanguageIndex("zh-TW");
+constexpr auto japaneseLanguage = *LanguageIndex("ja");
 
 std::size_t PreferredLanguage(const wchar_t* languages) {
     for (const wchar_t* tag = languages; *tag; tag += std::char_traits<wchar_t>::length(tag) + 1) {
@@ -453,6 +472,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
     if (!executable.empty()) {
         const auto directory = executable.parent_path();
         skinSettings_ = directory / L"meltycat-skin.txt";
+        catSizeSettings_ = directory / L"meltycat-size.txt";
         languageSettings_ = directory / L"meltycat-language.txt";
         poofSettings_ = directory / L"meltycat-poof.txt";
         encountersSettings_ = directory / L"meltycat-encounters.txt";
@@ -467,6 +487,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
         skin_ = library_.Find(skinId_);
     }
     languageIndex_ = LoadLanguage(languageSettings_);
+    catSize_ = savedCatSize_ = cat_size::Stored(ReadSetting(catSizeSettings_));
     const auto poofSetting = ReadSetting(poofSettings_);
     for (const auto& choice : poofChoices) {
         if (poofSetting == choice.setting) {
@@ -489,6 +510,16 @@ const SkinText& TrayMenu::Text() const { return skinTexts[languageIndex_]; }
 const UpdateText& TrayMenu::UpdateLabels() const { return updateTexts[languageIndex_]; }
 const EncountersText& TrayMenu::EncountersLabels() const { return encountersTexts[languageIndex_]; }
 
+SettingsText TrayMenu::SettingsLabels() const {
+    const auto& text = settingsTexts[languageIndex_];
+    const auto& poof = poofTexts[languageIndex_];
+    const bool fullWidth = languageIndex_ == simplifiedChinese || languageIndex_ == traditionalChinese ||
+                           languageIndex_ == japaneseLanguage;
+    return {text.menuTitle, text.size, languageChoices[languageIndex_].languageLabel, poof.title,
+            poof.modes, startupLabels[languageIndex_],
+            UpdateLabels().automatically, fullWidth ? L"：" : L":"};
+}
+
 bool TrayMenu::SetEncountersEnabled(bool enabled) {
     if (encountersEnabled_ == enabled) return true;
     if (!SaveSetting(encountersSettings_, enabled ? "on" : "off")) return false;
@@ -499,6 +530,51 @@ bool TrayMenu::SetEncountersEnabled(bool enabled) {
 std::wstring TrayMenu::Language() const {
     const std::string_view code = languageChoices[languageIndex_].setting;
     return {code.begin(), code.end()};
+}
+
+std::size_t TrayMenu::LanguageCount() { return std::size(languageChoices); }
+
+const wchar_t* TrayMenu::LanguageName(std::size_t index) { return languageChoices[index].name; }
+
+bool TrayMenu::SetLanguage(std::size_t index) {
+    if (index >= LanguageCount() || languageIndex_ == index) return false;
+    languageIndex_ = index;
+    SaveSetting(languageSettings_, languageChoices[index].setting);
+    return true;
+}
+
+std::size_t TrayMenu::SelectedPoofMode() const {
+    const auto found = std::find_if(std::begin(poofChoices), std::end(poofChoices),
+                                    [this](const auto& choice) { return choice.mode == poofMode_; });
+    return static_cast<std::size_t>(found - std::begin(poofChoices));
+}
+
+void TrayMenu::SetPoofMode(std::size_t index) {
+    if (index >= std::size(poofChoices) || poofMode_ == poofChoices[index].mode) return;
+    poofMode_ = poofChoices[index].mode;
+    SaveSetting(poofSettings_, poofChoices[index].setting);
+}
+
+bool TrayMenu::PreviewCatSize(int sliderPosition) {
+    const int percent = cat_size::Snap(sliderPosition);
+    if (catSize_ == percent) return false;
+    catSize_ = percent;
+    return true;
+}
+
+void TrayMenu::SaveCatSize() {
+    if (catSize_ == savedCatSize_) return;
+    if (SaveSetting(catSizeSettings_, std::to_string(catSize_))) {
+        savedCatSize_ = catSize_;
+    }
+}
+
+bool TrayMenu::StartsWithWindows() const { return StartupRegistrationStatus() == ERROR_SUCCESS; }
+
+void TrayMenu::SetStartsWithWindows(bool enabled) const {
+    const auto status = StartupRegistrationStatus();
+    if (enabled && (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND)) RegisterStartup();
+    if (!enabled && status == ERROR_SUCCESS) RegDeleteKeyValueW(HKEY_CURRENT_USER, startupKey, startupValue);
 }
 
 void TrayMenu::RefreshStartupRegistration() const {
@@ -571,29 +647,7 @@ HMENU TrayMenu::Create(std::wstring_view availableUpdate, music::CaptureStatus m
         AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, text.unavailable);
     }
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    if (const HMENU languages = CreatePopupMenu()) {
-        for (const auto& choice : languageChoices) {
-            const UINT flags = MF_STRING | (&choice == &language ? MF_CHECKED : MF_UNCHECKED);
-            AppendMenuW(languages, flags, choice.command, choice.name);
-        }
-        if (!AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(languages), language.menuLabel)) {
-            DestroyMenu(languages);
-        }
-    }
-    if (const HMENU poof = CreatePopupMenu()) {
-        const auto& labels = poofTexts[languageIndex_];
-        for (std::size_t i = 0; i < std::size(poofChoices); ++i) {
-            const auto& choice = poofChoices[i];
-            const UINT flags = MF_STRING | (poofMode_ == choice.mode ? MF_CHECKED : MF_UNCHECKED);
-            AppendMenuW(poof, flags, choice.command, labels.modes[i]);
-        }
-        if (!AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(poof), labels.title)) {
-            DestroyMenu(poof);
-        }
-    }
-    const UINT startupFlags = StartupRegistrationStatus() == ERROR_SUCCESS ? MF_CHECKED : MF_UNCHECKED;
-    AppendMenuW(menu, MF_STRING | startupFlags, startWithWindowsCommand, startupLabels[languageIndex_]);
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, settingsCommand, settingsTexts[languageIndex_].menuTitle);
     const auto& update = UpdateLabels();
     const std::wstring updateTitle = availableUpdate.empty() ? update.checkNow : update.Available(availableUpdate);
     AppendMenuW(menu, MF_STRING, checkForUpdatesCommand, updateTitle.c_str());
@@ -606,31 +660,13 @@ TrayMenu::Action TrayMenu::Select(UINT command) {
     if (command == changeSkinCommand) return Action::ChangeSkin;
     if (command == checkForUpdatesCommand) return Action::CheckForUpdates;
     if (command == encountersCommand) return Action::OpenEncounters;
-    if (command == startWithWindowsCommand) {
-        const auto status = StartupRegistrationStatus();
-        if (status == ERROR_SUCCESS) RegDeleteKeyValueW(HKEY_CURRENT_USER, startupKey, startupValue);
-        else if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND) RegisterStartup();
-        return Action::None;
-    }
+    if (command == settingsCommand) return Action::OpenSettings;
     if (command == musicPrivacyCommand && musicEnabled_ && music::Supported()) return Action::OpenMusicPrivacy;
     if (command == musicCommand && music::Supported()) {
         if (SaveSetting(musicSettings_, musicEnabled_ ? "off" : "on")) musicEnabled_ = !musicEnabled_;
         return Action::None;
     }
 
-    for (std::size_t i = 0; i < std::size(languageChoices); ++i) {
-        const auto& choice = languageChoices[i];
-        if (choice.command != command) continue;
-        languageIndex_ = i;
-        SaveSetting(languageSettings_, choice.setting);
-        return Action::None;
-    }
-    for (const auto& choice : poofChoices) {
-        if (choice.command != command) continue;
-        poofMode_ = choice.mode;
-        SaveSetting(poofSettings_, choice.setting);
-        return Action::None;
-    }
     for (const auto& choice : skinChoices) {
         if (choice.command == command && SetSkin(choice.setting)) return Action::SkinChanged;
     }

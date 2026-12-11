@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var scripted: ScriptedPlayer?
     var scriptedClock: TimeInterval?
     var encountersOpened = false
+    var settingsOpened = false
     var couldPlay = false
     var trashWatcher: TrashWatcher?
     // The view keeps the cat's body and head as images of this skin. A reimported skin keeps its id, so frames
@@ -68,6 +69,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onWorksChanged = { [weak self] in self?.updateTrashWatch() }
         controller.onCancel = { [weak self] id in
             if self?.scripted?.spec.id == id { self?.endScripted() }
+        }
+        return controller
+    }()
+
+    lazy var settingsWindow: SettingsWindowController = {
+        let controller = SettingsWindowController()
+        controller.onSize = { [weak self] in
+            guard let self, !screensAsleep else { return }
+            frame()
+        }
+        controller.onLanguage = { [weak self] in self?.rebuildMenu() }
+        controller.onLogin = { [weak self] in
+            if #available(macOS 13.0, *) { self?.toggleOpenAtLogin() }
         }
         return controller
     }()
@@ -285,28 +299,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         menu.addItem(.separator())
-        let languages = NSMenu()
-        for choice in Language.all {
-            let item = languages.addItem(withTitle: choice.name, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = choice.setting
-            item.state = choice == language ? .on : .off
-        }
-        menu.addItem(withTitle: language.menuLabel, action: nil, keyEquivalent: "").submenu = languages
-        let poofMenu = NSMenu()
-        for (mode, title) in zip(PoofMode.allCases, language.poofText.modes) {
-            let item = poofMenu.addItem(withTitle: title, action: #selector(choosePoof(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = mode.setting
-            item.state = mode == Settings.poof ? .on : .off
-        }
-        menu.addItem(withTitle: language.poofText.title, action: nil, keyEquivalent: "").submenu = poofMenu
-        if #available(macOS 13.0, *) {
-            let item = menu.addItem(withTitle: language.loginText.openAtLogin, action: #selector(toggleOpenAtLogin), keyEquivalent: "")
-            item.target = self
-            item.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        }
-        menu.addItem(.separator())
+        // Size, language, the poof, login and update checks live in the Settings window.
+        menu.addItem(withTitle: language.settingsText.menuTitle, action: #selector(openSettingsWindow),
+                     keyEquivalent: ",").target = self
         // One item: it names a newer release once one is known, and the automatic toggle lives in its alert.
         let updates = language.updateText
         let updateTitle = availableUpdate.map { updates.available(versionName($0)) } ?? updates.checkNow
@@ -320,11 +315,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         skinWindow.show(current: skin, spec: spec)
     }
 
-    @objc func chooseLanguage(_ sender: NSMenuItem) {
-        guard let setting = sender.representedObject as? String, let language = Language(setting: setting) else { return }
-        Settings.language = language
-        rebuildMenu()
-    }
 
     func versionName(_ tag: String) -> String { String(tag.drop(while: { $0 == "v" })) }
 
@@ -398,10 +388,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rebuildMenu()
     }
 
-    @objc func choosePoof(_ sender: NSMenuItem) {
-        guard let setting = sender.representedObject as? String, let mode = PoofMode(setting: setting) else { return }
-        Settings.poof = mode
-        rebuildMenu()
+
+    @objc func openSettingsWindow() {
+        settingsOpened = true
+        settingsWindow.show()
     }
 
     @objc func openEncountersWindow() {
@@ -510,8 +500,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func lookUpFrontWindow() {
         let me = ProcessInfo.processInfo.processIdentifier
         guard let pid = frontPID, pid != me else {
-            // Of MeltyCat's own windows the cat sits only on the Encounters window, so Try plays right there.
-            let own = encountersOpened ? encountersWindow.perchWindow : nil
+            // Of MeltyCat's own windows the cat sits on the Encounters window, so Try plays right there, and on the
+            // Settings window, so the size slider shows on the cat itself.
+            let own = (encountersOpened ? encountersWindow.perchWindow : nil) ?? (settingsOpened ? settingsWindow.perchWindow : nil)
             frontWindow = own.map {
                 FrontWindow(pid: me, id: CGWindowID($0.windowNumber),
                             frame: flipToTopLeft($0.frame, primaryHeight: primaryScreenHeight))

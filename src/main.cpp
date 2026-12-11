@@ -5,6 +5,7 @@
 #include "poof.h"
 #include "skin_window.h"
 #include "encounters_window.h"
+#include "settings_window.h"
 #include "updates.h"
 
 #include <commctrl.h>
@@ -235,7 +236,36 @@ struct Placement {
     }
 };
 
-bool FindPlacement(HWND foreground, HWND overlay, Placement& placement) {
+bool PlaceOnFrame(HWND target, const RECT& frame, const RECT& work, float dpiFactor, int catSize,
+                  Placement& placement) {
+    const float scale = std::min({dpiFactor * (catSize / 100.0f),
+                                  (work.right - work.left) / static_cast<float>(cat::width),
+                                  (work.bottom - work.top) / static_cast<float>(cat::height)});
+    if (scale <= 0) return false;
+
+    const auto pixels = [scale](int value) { return std::lround(value * scale); };
+    const LONG desiredX = frame.right - pixels(cat::cornerX);
+    const LONG normalTop = frame.top - pixels(cat::cornerY);
+    if (frame.right <= work.left || frame.left >= work.right ||
+        frame.bottom <= work.top || frame.top >= work.bottom) {
+        return false;
+    }
+    // A perch moved away from the corner would leave the cat floating over the window.
+    constexpr LONG slack = 1;
+    if (frame.right > work.right + slack || desiredX < work.left - slack ||
+        normalTop < work.top - slack || normalTop + pixels(cat::height) > work.bottom + slack) {
+        return false;
+    }
+    const bool tailOutside = desiredX + pixels(cat::width) <= work.right;
+    const LONG rightLimit = work.right - pixels(tailOutside ? cat::width : cat::foldedRight);
+    const LONG topPadding = std::clamp(normalTop - work.top, 0L, pixels(cat::topPadding));
+    placement = {target,
+                 {std::clamp(desiredX, work.left, rightLimit), normalTop - topPadding},
+                 scale, tailOutside ? 1.0f : -1.0f, topPadding, std::max(work.left, frame.left), work};
+    return true;
+}
+
+bool FindPlacement(HWND foreground, HWND overlay, int catSize, Placement& placement) {
     const HWND target = GetAncestor(foreground, GA_ROOTOWNER);
     if (!target || target == overlay || !IsWindowVisible(target) || IsIconic(target) ||
         IsZoomed(target) || IsShellSurface(target)) {
@@ -269,31 +299,7 @@ bool FindPlacement(HWND foreground, HWND overlay, Placement& placement) {
 
     DEVICE_SCALE_FACTOR factor = SCALE_100_PERCENT;
     GetScaleFactorForMonitor(monitor, &factor);
-    const float scale = std::min({factor / 100.0f,
-                                  (work.right - work.left) / static_cast<float>(cat::width),
-                                  (work.bottom - work.top) / static_cast<float>(cat::height)});
-    if (scale <= 0) return false;
-
-    const auto pixels = [scale](int value) { return std::lround(value * scale); };
-    const LONG desiredX = frame.right - pixels(cat::cornerX);
-    const LONG normalTop = frame.top - pixels(cat::cornerY);
-    if (frame.right <= work.left || frame.left >= work.right ||
-        frame.bottom <= work.top || frame.top >= work.bottom) {
-        return false;
-    }
-    // A perch moved away from the corner would leave the cat floating over the window.
-    constexpr LONG slack = 1;
-    if (frame.right > work.right + slack || desiredX < work.left - slack ||
-        normalTop < work.top - slack || normalTop + pixels(cat::height) > work.bottom + slack) {
-        return false;
-    }
-    const bool tailOutside = desiredX + pixels(cat::width) <= work.right;
-    const LONG rightLimit = work.right - pixels(tailOutside ? cat::width : cat::foldedRight);
-    const LONG topPadding = std::clamp(normalTop - work.top, 0L, pixels(cat::topPadding));
-    placement = {target,
-                 {std::clamp(desiredX, work.left, rightLimit), normalTop - topPadding},
-                 scale, tailOutside ? 1.0f : -1.0f, topPadding, std::max(work.left, frame.left), work};
-    return true;
+    return PlaceOnFrame(target, frame, work, factor / 100.0f, catSize, placement);
 }
 
 struct DisplayedFrame {
@@ -527,6 +533,15 @@ struct App {
         [this](std::wstring_view id) { scriptedStage.Cancel(id); },
         [this](encounters::InstalledEncounter encounter) { TryEncounter(std::move(encounter)); }
     };
+    SettingsWindow settingsWindow{
+        trayMenu,
+        [this] { Frame(GetForegroundWindow()); },
+        [this] {
+            skinWindow.Refresh();
+            encountersWindow.Refresh();
+        },
+        [this] { StartUpdateCheck(false); }
+    };
     std::future<std::optional<std::wstring>> updateRequest;
     std::wstring availableUpdate;
     bool showUpdateResult = false;
@@ -589,7 +604,8 @@ struct App {
         foreground = PerchForeground(foreground);
         Placement placement{};
         const bool encountersFocused = foreground && foreground == encountersWindow.Handle();
-        const bool observed = foreground != skinWindow.Handle() && FindPlacement(foreground, overlay, placement);
+        const bool observed = foreground != skinWindow.Handle() &&
+                              FindPlacement(foreground, overlay, trayMenu.CatSize(), placement);
         const auto now = Clock::now();
         const int primaryButton = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
         const bool holding = observed && !presence.Shown() && (GetAsyncKeyState(primaryButton) & 0x8000) != 0;
@@ -776,6 +792,7 @@ struct App {
         updateDialogOpen = false;
         if (FAILED(result)) return;
         trayMenu.SetAutoCheckUpdates(enabled != FALSE);
+        settingsWindow.RefreshUpdateCheck();
         if (newer && pressed == IDYES) {
             ShellExecuteW(nullptr, L"open", updates::downloadPage, nullptr, nullptr, SW_SHOWNORMAL);
         }
@@ -794,6 +811,11 @@ struct App {
         }
         if (action == TrayMenu::Action::OpenEncounters) {
             encountersWindow.Show();
+            return;
+        }
+        if (action == TrayMenu::Action::OpenSettings) {
+            settingsWindow.Show();
+            Frame(GetForegroundWindow());
             return;
         }
         if (action == TrayMenu::Action::OpenMusicPrivacy) {
@@ -996,7 +1018,8 @@ int Run(HINSTANCE instance, const std::filesystem::path& file) {
         MSG message{};
         for (int i = 0; i < 64 && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE); ++i) {
             if (message.message == WM_QUIT) return static_cast<int>(message.wParam);
-            if (app.skinWindow.HandleKey(message) || app.encountersWindow.HandleKey(message)) continue;
+            if (app.skinWindow.HandleKey(message) || app.encountersWindow.HandleKey(message) ||
+                app.settingsWindow.HandleKey(message)) continue;
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }

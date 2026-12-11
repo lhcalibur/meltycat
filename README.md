@@ -95,7 +95,7 @@ Grab the latest build from the [Releases page](../../releases/latest). Each rele
 
 1. Download `meltycat-windows-x64.zip` and extract it to a folder you can write to. Preferences are saved next to the executable, so avoid `Program Files`.
 2. Double-click `meltycat.exe`. No installer or extra runtime is needed.
-3. The cat appears on your active window, and a cat icon appears in the system tray. Right-click it to change skins or the language, or to exit. If you do not see the icon, check the hidden icons under the `^` arrow.
+3. The cat appears on your active window, and a cat icon appears in the system tray. Right-click it to change skins, open **Settings…** to adjust the cat's size or language, or exit. If you do not see the icon, check the hidden icons under the `^` arrow.
 4. If Windows SmartScreen shows "Windows protected your PC", click **More info**, then **Run anyway**. The executable is not code-signed.
 
 To uninstall, choose **Exit** from the tray menu and delete the folder. Imported skins are kept in `%APPDATA%\meltycat\skins`, which you can delete too.
@@ -104,7 +104,7 @@ To uninstall, choose **Exit** from the tray menu and delete the folder. Imported
 
 1. Download `meltycat-macos-universal.zip`, unzip it, and drag `meltycat.app` into **Applications**.
 2. On first launch macOS may say the app cannot be verified, because it is not notarized. On macOS 15 or later, open **System Settings > Privacy & Security**, scroll to the Security section, and click **Open Anyway**. On earlier versions, right-click the app and choose **Open**.
-3. The cat appears on your active window, and its menu lives in the menu bar, where you can change skins or the language, or quit. The app does not show a Dock icon.
+3. The cat appears on your active window, and its menu lives in the menu bar, where you can change skins or quit. **Settings…** in that menu sets the cat's size, the language and more. The app does not show a Dock icon.
 
 To uninstall, quit from the menu bar and move `meltycat.app` to the Trash. Imported skins are kept in `~/Library/Application Support/meltycat`, which you can delete too.
 
