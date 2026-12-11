@@ -22,6 +22,46 @@ void Check(bool passed, std::wstring_view description) {
     std::wcout << (passed ? L"PASS " : L"FAIL ") << description << L'\n';
 }
 
+void CheckCatSize() {
+    Check(cat_size::Snap(500) == 50 && cat_size::Snap(750) == 75 && cat_size::Snap(1000) == 100 &&
+          cat_size::Snap(1250) == 125 && cat_size::Snap(1500) == 150, L"all five size ticks are stable");
+    Check(cat_size::Snap(200) == 50 && cat_size::Snap(9000) == 150, L"size stays within 50% to 150%");
+    Check(cat_size::Snap(965) == 100 && cat_size::Snap(964) == 95 &&
+          cat_size::Snap(1285) == 125 && cat_size::Snap(1286) == 130,
+          L"ticks attract sizes within exactly 3.5 percentage points");
+    Check(cat_size::Snap(860) == 85 && cat_size::Snap(1110) == 110, L"size rounds in 5% steps between ticks");
+    Check(cat_size::Stored("") == 100 && cat_size::Stored("NaN") == 100 &&
+          cat_size::Stored("85%") == 100 && cat_size::Stored("999999999999999999999") == 100,
+          L"a missing or invalid size file defaults to 100%");
+    Check(cat_size::Stored("300") == 150 && cat_size::Stored("-10") == 50 &&
+          cat_size::Stored("75") == 75 && cat_size::Stored("86") == 85,
+          L"stored whole percentages are clamped and snapped");
+
+    const RECT work{0, 25, 1440, 900};
+    const RECT frame{100, 400, 900, 800};
+    for (const int percent : {50, 100, 150}) {
+        const float expectedScale = percent / 100.0f;
+        Placement placement;
+        Check(PlaceOnFrame(nullptr, frame, work, 1.0f, percent, placement) && placement.scale == expectedScale &&
+              placement.topPadding == std::lround(cat::topPadding * expectedScale),
+              L"perch scale and top padding follow " + std::to_wstring(percent) + L"%");
+        Check(placement.origin.x + std::lround(cat::cornerX * placement.scale) == frame.right &&
+              placement.origin.y + placement.topPadding + std::lround(cat::cornerY * placement.scale) == frame.top,
+              L"the paws stay on the window corner at " + std::to_wstring(percent) + L"%");
+    }
+    Placement placement;
+    Check(PlaceOnFrame(nullptr, frame, work, 1.25f, 150, placement) && placement.scale == 1.875f,
+          L"cat size multiplies monitor DPI");
+    Check(PlaceOnFrame(nullptr, {10, 145, 150, 245}, {0, 0, 200, 300}, 1.0f, 150, placement) &&
+          placement.scale == 200.0f / cat::width, L"a large cat scales down to fit a narrow monitor");
+    Check(PlaceOnFrame(nullptr, {80, 57, 490, 150}, {0, 0, 600, 150}, 1.0f, 150, placement) &&
+          placement.scale == 150.0f / cat::height, L"a large cat scales down to fit a short monitor");
+    const RECT smallWindow{10, 110, 160, 250};
+    Check(PlaceOnFrame(nullptr, smallWindow, work, 1.0f, 100, placement) &&
+          !PlaceOnFrame(nullptr, smallWindow, work, 1.0f, 150, placement),
+          L"the large cat hides when its paws cannot reach the corner from the work area");
+}
+
 std::string Read(const fs::path& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) throw std::runtime_error("could not read test fixture");
@@ -410,6 +450,7 @@ int main() {
         Gdiplus::GdiplusStartupInput options;
         ULONG_PTR graphics = 0;
         if (Gdiplus::GdiplusStartup(&graphics, &options, nullptr) != Gdiplus::Ok) return 1;
+        CheckCatSize();
         CheckSharedFiles();
         CheckLibraryAndStage();
         CheckNativeStage();
