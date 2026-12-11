@@ -111,6 +111,7 @@ public:
 
 private:
     std::filesystem::path skinSettings_;
+    std::filesystem::path catSizeSettings_;
     std::filesystem::path languageSettings_;
     std::filesystem::path poofSettings_;
     std::filesystem::path encountersSettings_;

@@ -30,9 +30,12 @@ void CheckCatSize() {
           cat_size::Snap(1285) == 125 && cat_size::Snap(1286) == 130,
           L"ticks attract sizes within exactly 3.5 percentage points");
     Check(cat_size::Snap(860) == 85 && cat_size::Snap(1110) == 110, L"size rounds in 5% steps between ticks");
-    Check(cat_size::Stored(std::nullopt) == 100 && cat_size::Stored(300) == 150 &&
-          cat_size::Stored(10) == 50 && cat_size::Stored(75) == 75 && cat_size::Stored(86) == 85,
-          L"a missing or invalid size defaults, and stored numbers are clamped and snapped");
+    Check(cat_size::Stored("") == 100 && cat_size::Stored("NaN") == 100 &&
+          cat_size::Stored("85%") == 100 && cat_size::Stored("999999999999999999999") == 100,
+          L"a missing or invalid size file defaults to 100%");
+    Check(cat_size::Stored("300") == 150 && cat_size::Stored("-10") == 50 &&
+          cat_size::Stored("75") == 75 && cat_size::Stored("86") == 85,
+          L"stored whole percentages are clamped and snapped");
 
     const RECT work{0, 25, 1440, 900};
     const RECT frame{100, 400, 900, 800};

@@ -1,7 +1,8 @@
 #pragma once
 
 #include <algorithm>
-#include <optional>
+#include <charconv>
+#include <string_view>
 
 namespace cat_size {
 
@@ -25,11 +26,13 @@ constexpr int Snap(int sliderPosition) {
     return (position + stepInterval / 2) / stepInterval * step;
 }
 
-constexpr int Stored(std::optional<unsigned long> percent) {
-    if (!percent) return normal;
-    const auto clamped = std::clamp(*percent, static_cast<unsigned long>(minimum),
-                                   static_cast<unsigned long>(maximum));
-    return Snap(static_cast<int>(clamped) * sliderUnitsPerPercent);
+inline int Stored(std::string_view setting) {
+    if (setting.empty()) return normal;
+    int percent = 0;
+    const auto end = setting.data() + setting.size();
+    const auto result = std::from_chars(setting.data(), end, percent);
+    if (result.ec != std::errc{} || result.ptr != end) return normal;
+    return Snap(std::clamp(percent, minimum, maximum) * sliderUnitsPerPercent);
 }
 
 } // namespace cat_size

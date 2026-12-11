@@ -21,8 +21,6 @@ constexpr UINT firstCustomCommand = 1000;
 
 constexpr wchar_t startupKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t startupValue[] = L"meltycat";
-constexpr wchar_t preferencesKey[] = L"Software\\meltycat";
-constexpr wchar_t catSizeValue[] = L"CatSizePercent";
 
 LSTATUS StartupRegistrationStatus() {
     DWORD bytes = 0;
@@ -474,6 +472,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
     if (!executable.empty()) {
         const auto directory = executable.parent_path();
         skinSettings_ = directory / L"meltycat-skin.txt";
+        catSizeSettings_ = directory / L"meltycat-size.txt";
         languageSettings_ = directory / L"meltycat-language.txt";
         poofSettings_ = directory / L"meltycat-poof.txt";
         encountersSettings_ = directory / L"meltycat-encounters.txt";
@@ -488,10 +487,7 @@ TrayMenu::TrayMenu(const SkinLibrary& library) : library_(library) {
         skin_ = library_.Find(skinId_);
     }
     languageIndex_ = LoadLanguage(languageSettings_);
-    DWORD percent = 0, bytes = sizeof(percent);
-    const auto status = RegGetValueW(HKEY_CURRENT_USER, preferencesKey, catSizeValue,
-                                     RRF_RT_REG_DWORD, nullptr, &percent, &bytes);
-    catSize_ = savedCatSize_ = cat_size::Stored(status == ERROR_SUCCESS ? std::optional{percent} : std::nullopt);
+    catSize_ = savedCatSize_ = cat_size::Stored(ReadSetting(catSizeSettings_));
     const auto poofSetting = ReadSetting(poofSettings_);
     for (const auto& choice : poofChoices) {
         if (poofSetting == choice.setting) {
@@ -568,9 +564,7 @@ bool TrayMenu::PreviewCatSize(int sliderPosition) {
 
 void TrayMenu::SaveCatSize() {
     if (catSize_ == savedCatSize_) return;
-    const DWORD percent = static_cast<DWORD>(catSize_);
-    if (RegSetKeyValueW(HKEY_CURRENT_USER, preferencesKey, catSizeValue, REG_DWORD,
-                        &percent, sizeof(percent)) == ERROR_SUCCESS) {
+    if (SaveSetting(catSizeSettings_, std::to_string(catSize_))) {
         savedCatSize_ = catSize_;
     }
 }
