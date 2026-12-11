@@ -115,11 +115,34 @@ struct WindowLookup {
     mutating func lost() { lastFull = -.infinity }
 }
 
-func findPlacement(frame: CGRect, screen: CGRect, work: CGRect) -> Placement? {
+// The cat's size as the person sets it, 50%–150% of the usual cat. The slider moves in 5% steps and settles on
+// a tick it comes close to, so the usual size is easy to find again.
+enum CatSize {
+    static let range: ClosedRange<CGFloat> = 0.5...1.5
+    static let ticks: [CGFloat] = [0.5, 0.75, 1, 1.25, 1.5]
+    static let step: CGFloat = 0.05
+    static let pull: CGFloat = 0.035
+
+    static func snapped(_ value: CGFloat) -> CGFloat {
+        let clamped = min(max(value, range.lowerBound), range.upperBound)
+        if let tick = ticks.first(where: { abs($0 - clamped) <= pull }) { return tick }
+        // Whole percents, so 85% is exactly 0.85 rather than seventeen steps of 0.05.
+        return (clamped / step).rounded() * (step * 100) / 100
+    }
+
+    static func stored(_ value: Double?) -> CGFloat {
+        guard let value, value.isFinite else { return 1 }
+        return snapped(CGFloat(value))
+    }
+
+    static func percent(_ value: CGFloat) -> String { "\(Int((value * 100).rounded()))%" }
+}
+
+func findPlacement(frame: CGRect, screen: CGRect, work: CGRect, size: CGFloat = 1) -> Placement? {
     // Zoomed Mac windows fill the work area rather than the whole display.
     if covers(frame, screen) || covers(frame, work) { return nil }
 
-    let scale = min(1, work.width / CGFloat(CatGeometry.width), work.height / CGFloat(CatGeometry.height))
+    let scale = min(size, work.width / CGFloat(CatGeometry.width), work.height / CGFloat(CatGeometry.height))
     if scale <= 0 { return nil }
     if frame.maxX <= work.minX || frame.minX >= work.maxX || frame.maxY <= work.minY || frame.minY >= work.maxY {
         return nil

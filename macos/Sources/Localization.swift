@@ -440,3 +440,31 @@ extension Language {
         "it": LoginText(openAtLogin: "Apri al login", moveFirst: "Per aprire meltycat al login, spostalo prima nella cartella Applicazioni e aprilo da lì."),
     ]
 }
+
+// The Settings window: its menu item and the size slider's label. Its other rows reuse the menu's own words.
+struct SettingsText {
+    var menuTitle: String
+    var size: String
+}
+
+extension Language {
+    var settingsText: SettingsText { Self.settingsTexts[setting] ?? Self.settingsTexts["en"]! }
+
+    private static let settingsTexts: [String: SettingsText] = [
+        "zh-CN": SettingsText(menuTitle: "设置…", size: "大小"),
+        "zh-TW": SettingsText(menuTitle: "設定…", size: "大小"),
+        "en": SettingsText(menuTitle: "Settings…", size: "Size"),
+        "ja": SettingsText(menuTitle: "設定…", size: "大きさ"),
+        "ko": SettingsText(menuTitle: "설정…", size: "크기"),
+        "es": SettingsText(menuTitle: "Ajustes…", size: "Tamaño"),
+        "fr": SettingsText(menuTitle: "Réglages…", size: "Taille"),
+        "ru": SettingsText(menuTitle: "Настройки…", size: "Размер"),
+        "th": SettingsText(menuTitle: "การตั้งค่า…", size: "ขนาด"),
+        "vi": SettingsText(menuTitle: "Cài đặt…", size: "Kích thước"),
+        "de": SettingsText(menuTitle: "Einstellungen…", size: "Größe"),
+        "id": SettingsText(menuTitle: "Pengaturan…", size: "Ukuran"),
+        "pt": SettingsText(menuTitle: "Ajustes…", size: "Tamanho"),
+        "tr": SettingsText(menuTitle: "Ayarlar…", size: "Boyut"),
+        "it": SettingsText(menuTitle: "Impostazioni…", size: "Dimensione"),
+    ]
+}

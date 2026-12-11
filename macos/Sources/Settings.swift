@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 enum Settings {
@@ -42,6 +43,12 @@ enum Settings {
     static var musicTest: Bool {
         get { UserDefaults.standard.bool(forKey: "musicTest") }
         set { UserDefaults.standard.set(newValue, forKey: "musicTest") }
+    }
+
+    // 50%–150% of the usual cat, from the Settings window's slider.
+    static var catSize: CGFloat {
+        get { CatSize.stored(UserDefaults.standard.object(forKey: "catSize") as? Double) }
+        set { UserDefaults.standard.set(Double(newValue), forKey: "catSize") }
     }
 
     // Follows the system until a language is picked from the menu.

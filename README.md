@@ -104,7 +104,7 @@ To uninstall, choose **Exit** from the tray menu and delete the folder. Imported
 
 1. Download `meltycat-macos-universal.zip`, unzip it, and drag `meltycat.app` into **Applications**.
 2. On first launch macOS may say the app cannot be verified, because it is not notarized. On macOS 15 or later, open **System Settings > Privacy & Security**, scroll to the Security section, and click **Open Anyway**. On earlier versions, right-click the app and choose **Open**.
-3. The cat appears on your active window, and its menu lives in the menu bar, where you can change skins or the language, or quit. The app does not show a Dock icon.
+3. The cat appears on your active window, and its menu lives in the menu bar, where you can change skins or quit. **Settings…** in that menu sets the cat's size, the language and more. The app does not show a Dock icon.
 
 To uninstall, quit from the menu bar and move `meltycat.app` to the Trash. Imported skins are kept in `~/Library/Application Support/meltycat`, which you can delete too.
 
